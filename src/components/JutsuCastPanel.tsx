@@ -492,6 +492,7 @@ function montarCompanions(cast: JutsuCast, caster: Character): Companion[] {
     tribeId: pedido.tribeId ?? '',
     rankIndex: pedido.rankIndex ?? 0,
     size: pedido.size ?? 'M',
+    especie: pedido.especie,
   })
   return invocada ? [invocada] : []
 }

@@ -14,6 +14,7 @@ import {
 } from '../lib/companions'
 import { findCatalogEntry } from '../lib/jutsuCast'
 import { summonSize } from '../lib/summon'
+import { EscolhaDaEspecie } from './EscolhaDaEspecie'
 import { alvosDaMesa, motivoDaListaDeAlvos } from './JutsuCastPanel'
 import { CondicoesDoGolpe } from './CondicoesDoGolpe'
 import type { MesaViva } from './JutsuCastPanel'
@@ -74,6 +75,7 @@ export function CompanionCard({
   const [triboId, setTriboId] = useState('')
   const [rankIdx, setRankIdx] = useState(0)
   const [tamanho, setTamanho] = useState<SummonSizeKey>('M')
+  const [especie, setEspecie] = useState('')
   const [marioneteItemId, setMarioneteItemId] = useState('')
   const [aviso, setAviso] = useState('')
   const [todas, setTodas] = useState<Companion[]>([])
@@ -134,7 +136,7 @@ export function CompanionCard({
         aba === 'clone'
           ? { kind: 'clone' as const, count: quantos, cloneJutsu: jutsuClone }
           : aba === 'invocacao'
-            ? { kind: 'summon' as const, count: 1, tribeId: triboId, rankIndex: rankIdx, size: tamanho }
+            ? { kind: 'summon' as const, count: 1, tribeId: triboId, rankIndex: rankIdx, size: tamanho, especie: especie || undefined }
             : {
                 kind: 'puppet' as const,
                 count: 1,
@@ -299,9 +301,15 @@ export function CompanionCard({
       {aba === 'invocacao' && seiInvocar && (
         <div className="flex flex-col gap-2">
           <div className="flex min-w-0 flex-wrap items-end gap-2">
-            <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-orange-400/60">
+            <label className="flex min-w-0 basis-full flex-col gap-1 text-xs text-orange-400/60 sm:basis-0 sm:flex-1">
               tribo
-              <Select value={triboId} onChange={(e) => setTriboId(e.target.value)}>
+              <Select
+                value={triboId}
+                onChange={(e) => {
+                  setTriboId(e.target.value)
+                  setEspecie('')
+                }}
+              >
                 <option value="">Escolha...</option>
                 {SUMMON_BESTIARY.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -334,6 +342,7 @@ export function CompanionCard({
           <p className="text-xs text-orange-300/60">
             O tamanho define CA {10 + t.acBonus}, PR {t.resistancePoints}, ataque +{t.attackBonus} e dano {t.damageDie}.
           </p>
+          {triboId && <EscolhaDaEspecie triboId={triboId} tamanho={tamanho} especie={especie} onEscolher={setEspecie} />}
         </div>
       )}
 

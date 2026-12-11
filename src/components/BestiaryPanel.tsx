@@ -9,6 +9,8 @@ import { ArvoreDePastas, SelectDePasta } from './Pastas'
 import { todasAsPastas } from '../lib/pastas'
 import { npcDaCriatura } from '../lib/bestiario'
 import { summonSize } from '../lib/summon'
+import { ehImagemDoBestiario, especieDaTribo, especiesDaTribo, imagemDaInvocacao, nomeDaEspecie, triboEhEnxame } from '../lib/especies'
+import { EscolhaDaEspecie } from './EscolhaDaEspecie'
 import { EscolherJutsu } from './EscolherJutsu'
 import { ELEMENTS } from '../lib/jutsuAccess'
 import { WEAPONS } from '../data/equipment'
@@ -81,15 +83,20 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
    * Tamanho, como o manual manda — antes o app usava o Dado de Vida da tribo
    * como dado de dano e um PR genérico, o que não era o que está escrito.
    */
-  function doManual(c: SummonCreature, rankIdx: number, size: SummonSizeKey): BestiaryEntry {
+  function doManual(c: SummonCreature, rankIdx: number, size: SummonSizeKey, especieId?: string): BestiaryEntry {
     const r = SUMMON_RANKS[rankIdx]
     const t = summonSize(size)
     const pv = Math.round(r.dice * mediaDoDado(c.hitDie))
+    // A imagem padrão sai da espécie e do tamanho (lib/especies).
+    const especie = especieDaTribo(c.id, especieId)
     return nova({
       kind: 'summon',
       sourceId: c.id,
       size,
-      name: `${c.name} (Rank ${r.rank} · ${r.title})`,
+      especie: especie?.id,
+      enxame: triboEhEnxame(c.id) || undefined,
+      imageUrl: imagemDaInvocacao(c.id, especie?.id, size),
+      name: `${nomeDaEspecie(c.name, c.id, especie?.id)} (Rank ${r.rank} · ${r.title})`,
       description: c.description,
       hp: { current: pv, max: pv },
       armorClass: 10 + t.acBonus,
@@ -211,10 +218,10 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
 
       {aba === 'manual' && (
         <ManualList
-          onUse={(c, r, t) => {
+          onUse={(c, r, t, especie) => {
             // A ficha é editada na aba das criaturas do mestre — sem esta
             // troca, o botão abriria um formulário invisível na outra aba.
-            setEditando(doManual(c, r, t))
+            setEditando(doManual(c, r, t, especie))
             setAba('minhas')
           }}
         />
@@ -223,12 +230,18 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
   )
 }
 
-function ManualList({ onUse }: { onUse: (c: SummonCreature, rankIdx: number, size: SummonSizeKey) => void }) {
+function ManualList({
+  onUse,
+}: {
+  onUse: (c: SummonCreature, rankIdx: number, size: SummonSizeKey, especie?: string) => void
+}) {
   const [busca, setBusca] = useState('')
   const [rankIdx, setRankIdx] = useState(0)
   /** O manual tira CA, PR, bônus de ataque e dado de dano do TAMANHO, não da
    * tribo — então o tamanho é escolhido junto com o rank. */
   const [size, setSize] = useState<SummonSizeKey>('M')
+  /** O bicho escolhido em cada tribo (Tigre ou Leão...). */
+  const [especies, setEspecies] = useState<Record<string, string>>({})
   const lista = useMemo(() => {
     const t = busca.trim().toLowerCase()
     return t ? SUMMON_BESTIARY.filter((c) => c.name.toLowerCase().includes(t) || c.summonType.toLowerCase().includes(t)) : SUMMON_BESTIARY
@@ -270,6 +283,12 @@ function ManualList({ onUse }: { onUse: (c: SummonCreature, rankIdx: number, siz
               <p className="font-display text-sm uppercase tracking-[0.06em] text-white">{c.name}</p>
               <Badge>{c.summonType}</Badge>
             </div>
+            <EscolhaDaEspecie
+              triboId={c.id}
+              tamanho={size}
+              especie={especies[c.id]}
+              onEscolher={(id) => setEspecies((p) => ({ ...p, [c.id]: id }))}
+            />
             <p className="text-xs text-orange-300/60">{c.description}</p>
             <p className="text-xs text-orange-400/60">
               DV {c.hitDie} · DC {c.chakraDie} · atq {c.attackModifier} · resist. {c.saves}
@@ -282,7 +301,7 @@ function ManualList({ onUse }: { onUse: (c: SummonCreature, rankIdx: number, siz
                 {c.specialFeatures && <p><b className="text-orange-200">Características:</b>{'\n'}{c.specialFeatures}</p>}
               </div>
             </details>
-            <Button variant="secondary" className="self-start px-2 py-0.5 text-[11px]" onClick={() => onUse(c, rankIdx, size)}>
+            <Button variant="secondary" className="self-start px-2 py-0.5 text-[11px]" onClick={() => onUse(c, rankIdx, size, especies[c.id])}>
               criar ficha desta tribo
             </Button>
           </Card>
@@ -290,6 +309,26 @@ function ManualList({ onUse }: { onUse: (c: SummonCreature, rankIdx: number, siz
       </div>
     </div>
   )
+}
+
+/**
+ * Imagem padrão da invocação ao mudar tamanho ou espécie. Só troca se a
+ * imagem atual também é do bestiário (ou não há nenhuma): arte que o mestre
+ * colou à mão fica onde está.
+ */
+function imagemPadrao(d: BestiaryEntry, especie: string | undefined, tamanho: SummonSizeKey): Partial<BestiaryEntry> {
+  if (!d.sourceId || (d.imageUrl && !ehImagemDoBestiario(d.imageUrl))) return {}
+  const url = imagemDaInvocacao(d.sourceId, especie, tamanho)
+  return url ? { imageUrl: url } : {}
+}
+
+/** "Tigre (Rank D · Soldado)" → "Leão (Rank D · Soldado)"; nome inventado pelo mestre fica. */
+function trocarEspecieNoNome(d: BestiaryEntry, nova: string): string {
+  const tribo = SUMMON_BESTIARY.find((c) => c.id === d.sourceId)
+  if (!tribo) return d.name
+  const antigo = nomeDaEspecie(tribo.name, tribo.id, d.especie)
+  if (!d.name.startsWith(antigo)) return d.name
+  return nomeDaEspecie(tribo.name, tribo.id, nova) + d.name.slice(antigo.length)
 }
 
 function FichaCriatura({
@@ -395,7 +434,13 @@ function FichaCriatura({
               onChange={(e) => {
                 const chave = e.target.value as SummonSizeKey
                 const t = summonSize(chave)
-                setD({ ...d, size: chave, armorClass: 10 + t.acBonus, resistancePoints: t.resistancePoints })
+                setD({
+                  ...d,
+                  size: chave,
+                  armorClass: 10 + t.acBonus,
+                  resistancePoints: t.resistancePoints,
+                  ...imagemPadrao(d, d.especie, chave),
+                })
               }}
               className="w-72"
             >
@@ -408,6 +453,14 @@ function FichaCriatura({
             </Select>
           </label>
         </div>
+        {d.sourceId && especiesDaTribo(d.sourceId).length > 0 && (
+          <EscolhaDaEspecie
+            triboId={d.sourceId}
+            tamanho={d.size ?? 'M'}
+            especie={d.especie}
+            onEscolher={(id) => setD({ ...d, especie: id, ...imagemPadrao(d, id, d.size ?? 'M'), name: trocarEspecieNoNome(d, id) })}
+          />
+        )}
         <p className="font-display text-[11px] uppercase tracking-[0.12em] text-orange-400/60">
           Pontuações de atributo (valor bruto)
         </p>

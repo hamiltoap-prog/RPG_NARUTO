@@ -4,6 +4,7 @@ import { newId } from './id'
 import { attackAttribute, findCatalogEntry, readArea, readJutsu } from './jutsuCast'
 import type { CastMode } from './jutsuCast'
 import { summonSize } from './summon'
+import { especieDaTribo, imagemDaInvocacao, nomeDaEspecie, triboEhEnxame } from './especies'
 import { SUMMON_RANKS } from '../types'
 import type {
   AttributeKey,
@@ -238,6 +239,8 @@ export interface BuildSummonInput {
   tribeId: string
   rankIndex: number
   size: SummonSizeKey
+  /** O bicho dentro da tribo (Tigre ou Leão...); ausente = o primeiro. */
+  especie?: string
 }
 
 /** Média de um dado, para o PV da invocação sem obrigar ninguém a rolar. */
@@ -279,6 +282,8 @@ export function buildSummon(input: BuildSummonInput): Companion | null {
     damage: t.damageDie,
   }))
   const zero: Modifiers = { strength: 0, dexterity: 0, constitution: 0, intelligence: 0, wisdom: 0, charisma: 0 }
+  // A imagem sai da espécie e do tamanho: bicho maior, imagem de número maior.
+  const especie = especieDaTribo(tribo.id, input.especie)
   return {
     id: newId(),
     tableId: input.owner.tableId,
@@ -286,7 +291,11 @@ export function buildSummon(input: BuildSummonInput): Companion | null {
     ownerCharacterId: input.owner.id,
     ownerName: input.owner.name,
     ownerUid: input.ownerUid,
-    name: `${tribo.name} (Rank ${rank.rank} · ${rank.title})`,
+    name: `${nomeDaEspecie(tribo.name, tribo.id, especie?.id)} (Rank ${rank.rank} · ${rank.title})`,
+    imageUrl: imagemDaInvocacao(tribo.id, especie?.id, input.size),
+    tribeId: tribo.id,
+    especie: especie?.id,
+    enxame: triboEhEnxame(tribo.id) || undefined,
     sourceJutsu: 'Técnica de Invocação',
     hp: { current: pv, max: pv },
     chakra: { current: chakra, max: chakra },

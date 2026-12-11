@@ -20,6 +20,7 @@ import { drawFog, emptyFog, fogRows, isRevealed, paintFog, remapFog, resampleFog
 import { newId } from '../lib/id'
 import { condicoesDe, efeitoDaCondicao, selo } from '../lib/conditions'
 import { arteDaPeca, modoDaPeca, podeUsarPng } from '../lib/tokenArt'
+import { EnxameAtras, EnxameNaFrente } from '../components/Enxame'
 import { useTableJutsus } from '../hooks/useTableJutsus'
 import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
 import { AvisoDoDrive } from '../components/AvisoDoDrive'
@@ -975,6 +976,8 @@ export function ScenePage() {
               // A arte vem da FICHA, não da peça: trocar o PNG de um NPC muda
               // todas as peças dele de uma vez, e o clone acompanha o dono.
               const arte = arteDaPeca(ref, t)
+              // Enxame (insetos invocados): nuvem e pontinhos em volta da peça.
+              const enxame = Boolean(ref && 'enxame' in ref && ref.enxame)
               // Call de voz: a peça de quem está falando ganha um anel que pulsa.
               const falandoAgora = t.refType === 'character' && Boolean(t.refId && voz.personagensFalando.has(t.refId))
               return (
@@ -988,7 +991,9 @@ export function ScenePage() {
                   title={rotuloDe(t)}
                   data-peca={rotuloDe(t)}
                   data-falando={falandoAgora ? 'sim' : undefined}
+                  data-peca-enxame={enxame || undefined}
                 >
+                  {enxame && <EnxameAtras url={arte.recortado ? undefined : arte.url} />}
                   {falandoAgora && <span className="voz-falando-anel pointer-events-none absolute left-0 top-0 z-[1] aspect-square w-full rounded-full" />}
                   {/* Só o mestre recebe peças ocultas: a etiqueta é para ele. */}
                   {t.oculta && (
@@ -1047,6 +1052,7 @@ export function ScenePage() {
                       )}
                     </div>
                   )}
+                  {enxame && <EnxameNaFrente />}
                   {condicoes.length > 0 && (
                     <div className="pointer-events-none absolute -top-1 left-1/2 flex -translate-x-1/2 -translate-y-full gap-0.5">
                       {condicoes.slice(0, 4).map((c) => (

@@ -368,6 +368,8 @@ export interface NPC {
   tokenMode?: TokenMode
   /** Condições pegando na criatura — ver Character.conditions. */
   conditions?: ActiveCondition[]
+  /** Enxame (ex.: insetos): a peça no mapa ganha o visual de enxame. */
+  enxame?: boolean
 }
 
 /* ---------------------------------------------------------------------------
@@ -393,6 +395,8 @@ export interface CompanionRequest {
   tribeId?: string
   rankIndex?: number
   size?: SummonSizeKey
+  /** Invocação: o bicho dentro da tribo (Tigre ou Leão...) — ver lib/especies. */
+  especie?: string
   /** Marionete: o item forjado que está sendo posto em campo. */
   puppetItemId?: string
   puppetName?: string
@@ -487,6 +491,11 @@ export interface Companion {
   summonSize?: SummonSizeKey
   attackModifier?: number
   attributes?: Attributes
+  /** Invocação: tribo e bicho de origem — com o tamanho, decidem a imagem. */
+  tribeId?: string
+  especie?: string
+  /** Enxame: a peça no mapa ganha o visual de enxame. */
+  enxame?: boolean
 
   imageUrl?: string
   notes: string
@@ -1074,6 +1083,10 @@ export interface BestiaryEntry {
   notes: string
   /** Quando nasceu de uma tribo do manual, qual foi. */
   sourceId?: string
+  /** O bicho dentro da tribo (Tigre ou Leão...) — ver lib/especies. */
+  especie?: string
+  /** Enxame: a peça no mapa ganha o visual de enxame. */
+  enxame?: boolean
   /** Tamanho da invocação: define CA, PR, bônus de ataque e dado de dano. */
   size?: SummonSizeKey
   /**

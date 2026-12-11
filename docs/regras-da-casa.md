@@ -774,3 +774,14 @@ Cada ficha tem quantas notas o jogador quiser, cada uma com título e texto form
 - A antiga caixa "Anotações" virou a primeira nota, com o mesmo nome, na primeira vez que a ficha abre.
 - Apagar a ficha ou a mesa apaga as notas junto.
 - No celular, a aba **Notas** mostra as notas primeiro e a descrição logo abaixo.
+
+## Imagens das invocações: espécie, tamanho e enxame
+
+As 17 tribos do manual têm imagem pronta, guardada no próprio site (`public/bestiario/`). Vale para qualquer mesa, sem colar link.
+
+- **Espécie:** tribos com mais de um bicho mostram botões para escolher qual vem. São elas: Cachorro ou Lobo; Tigre ou Leão; Boi ou Carneiro; Falcão, Coruja, Harpia ou Casuar; e nove insetos no Enxame. A ficha já nasce com o nome do bicho ("Leão (Rank D · Soldado)").
+- **Tamanho decide a imagem:** cada bicho tem de 1 a 3 imagens, e quanto maior o número, maior o bicho. Os seis tamanhos são divididos por igual entre elas:
+  - com 3 imagens: Minúsculo e Pequeno → 1; Médio e Grande → 2; Enorme e Gigantesco → 3;
+  - com 2 imagens: até Médio → 1; de Grande para cima → 2.
+- Vale na invocação do jogador e no Bestiário do mestre. No Bestiário, trocar tamanho ou espécie na ficha troca a imagem. Se o mestre colou uma arte própria, ela fica.
+- **Enxame:** os insetos aparecem no mapa com uma nuvem, pontinhos zumbindo em volta e duas cópias pequenas do bicho, para não parecer um inseto só.
