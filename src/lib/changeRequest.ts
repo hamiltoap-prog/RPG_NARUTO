@@ -73,7 +73,3 @@ export async function submitCharacterChange(params: SubmitChangeParams): Promise
   })
   return { applied: false }
 }
-
-export async function updateNotes(tableId: string, characterId: string, notes: string) {
-  await updateCharacterDirect(tableId, characterId, { notes })
-}

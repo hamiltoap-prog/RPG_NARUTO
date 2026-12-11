@@ -32,6 +32,7 @@ import type {
   Companion,
   CompanionKind,
   Character,
+  CharacterNote,
   CombatParticipant,
   BestiaryEntry,
   Clan,
@@ -198,6 +199,13 @@ export async function deleteTableCompletely(tableId: string): Promise<void> {
   const database = requireDb()
   for (const sub of TABLE_SUBCOLLECTIONS) {
     const snap = await getDocs(collection(database, 'tables', tableId, sub))
+    // As notas moram dentro de cada ficha: saem antes dela.
+    if (sub === 'characters') {
+      for (const c of snap.docs) {
+        const notas = await getDocs(collection(c.ref, 'notes'))
+        await Promise.all(notas.docs.map((d) => deleteDoc(d.ref)))
+      }
+    }
     await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)))
   }
   await deleteDoc(doc(database, 'tables', tableId))
@@ -352,7 +360,42 @@ export async function updateCharacterDirect(tableId: string, characterId: string
 }
 
 export async function deleteCharacter(tableId: string, characterId: string) {
+  // As notas vão antes: a regra delas consulta a ficha para saber quem é o
+  // dono, e sem a ficha ninguém mais conseguiria apagá-las.
+  const notas = await getDocs(notasDoPersonagemCol(tableId, characterId))
+  await Promise.all(notas.docs.map((d) => deleteDoc(d.ref)))
   await deleteDoc(doc(charactersCol(tableId), characterId))
+}
+
+// ---------- Notas do personagem ----------
+// Ficam em characters/{id}/notes: só o dono da ficha e o mestre leem.
+
+function notasDoPersonagemCol(tableId: string, characterId: string) {
+  return collection(requireDb(), 'tables', tableId, 'characters', characterId, 'notes')
+}
+
+export async function salvarNota(tableId: string, characterId: string, nota: CharacterNote) {
+  await setDoc(doc(notasDoPersonagemCol(tableId, characterId), nota.id), stripUndefined(nota))
+}
+
+export async function atualizarNota(tableId: string, characterId: string, notaId: string, patch: Partial<CharacterNote>) {
+  await updateDoc(doc(notasDoPersonagemCol(tableId, characterId), notaId), stripUndefined({ ...patch, updatedAt: Date.now() }))
+}
+
+export async function apagarNota(tableId: string, characterId: string, notaId: string) {
+  await deleteDoc(doc(notasDoPersonagemCol(tableId, characterId), notaId))
+}
+
+/** `null` = não deu para ler (sem permissão, sem rede). */
+export function listenNotas(tableId: string, characterId: string, cb: (notas: CharacterNote[] | null) => void) {
+  return onSnapshot(
+    notasDoPersonagemCol(tableId, characterId),
+    (snap) => cb(snap.docs.map((d) => d.data() as CharacterNote)),
+    (err) => {
+      console.error('[Mesa Ninja] Erro ao escutar as notas:', err)
+      cb(null)
+    },
+  )
 }
 
 export function listenCharacters(tableId: string, cb: (chars: Character[]) => void) {

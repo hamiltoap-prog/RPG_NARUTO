@@ -411,6 +411,32 @@ const ICONES = {
       <path fill={P} d="M16 28 C12.5 28 11 25.5 11 23 C11 20 13.5 18.5 14 16 C15.5 17.5 16 19 16 20.5 C17.5 19.5 18.5 17.5 18.6 15.5 C20.8 17.5 21.5 20.5 21.5 22.8 C21.5 25.8 19.5 28 16 28Z" />
     </>
   ),
+  /** Alfinete — nota fixada no topo. */
+  alfinete: (
+    <>
+      <polygon fill={B} points="11,2 21,2 19,5 19,13 24.5,19 7.5,19 13,13 13,5" />
+      <polygon fill={B} points="14.6,19 17.4,19 16,31" />
+      <path d="M15.4 5.5 V12.6" {...traco(1.2)} />
+    </>
+  ),
+  /** Lista de tarefas — caixinhas marcadas. */
+  tarefas: (
+    <>
+      <rect fill={B} x="2" y="3" width="10" height="10" rx="1.2" />
+      <path d="M4.4 8 L6.6 10.2 L10 5.6" {...traco(1.8)} />
+      <rect fill={B} x="2" y="19" width="10" height="10" rx="1.2" />
+      <rect fill={P} x="4" y="21" width="6" height="6" />
+      <rect fill={B} x="15" y="6.6" width="15" height="2.8" rx="1.4" />
+      <rect fill={B} x="15" y="22.6" width="15" height="2.8" rx="1.4" />
+    </>
+  ),
+  /** Aspas — citação. */
+  citacao: (
+    <>
+      <path fill={B} d="M3 17 Q3 7 12 5 L13 8 Q8.6 9.6 8 14 H13.5 V27 H3Z" />
+      <path fill={B} d="M17.5 17 Q17.5 7 26.5 5 L27.5 8 Q23.1 9.6 22.5 14 H28 V27 H17.5Z" />
+    </>
+  ),
   voltar: <polygon fill={B} points="2,16 13.5,4.5 13.5,11.5 30,11.5 30,20.5 13.5,20.5 13.5,27.5" />,
 } satisfies Record<string, ReactNode>
 

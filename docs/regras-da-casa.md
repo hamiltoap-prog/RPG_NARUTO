@@ -761,3 +761,16 @@ Botão **🌏 Mundo** na ficha do jogador, no painel do mestre e na tela de jogo
   - A rodinha do mouse e os botões ＋/－ dão zoom, arrastar o fundo move o mapa e ⤢ volta ao enquadramento. **Ctrl+Z** ou ↶ desfaz.
   - **Salvar** grava as margens da mesa. **Cancelar** descarta, e **Restaurar padrão** volta ao contorno que vem com o app.
 - As informações e margens editadas ficam no documento `mundo/paises` da mesa. Todos da mesa leem, só o mestre grava.
+
+## Notas do personagem
+
+Cada ficha tem quantas notas o jogador quiser, cada uma com título e texto formatado
+(negrito, itálico, sublinhado, riscado, títulos, listas, lista de tarefas, citação e linha divisória).
+
+- **Privadas:** só o dono da ficha e o mestre leem e escrevem (regra no Firestore, subcoleção `notes`).
+- **Salvam sozinhas** um segundo depois de parar de digitar; `Ctrl+S` salva na hora.
+- **Fixar** leva a nota para o topo. A partir de 4 notas aparece a busca (ignora acentos).
+- Nota sem título e sem texto some ao fechar.
+- A antiga caixa "Anotações" virou a primeira nota, com o mesmo nome, na primeira vez que a ficha abre.
+- Apagar a ficha ou a mesa apaga as notas junto.
+- No celular, a aba **Notas** mostra as notas primeiro e a descrição logo abaixo.

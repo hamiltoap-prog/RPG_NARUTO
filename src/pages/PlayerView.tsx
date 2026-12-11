@@ -37,7 +37,8 @@ import {
   weaponFromShopItem,
 } from '../lib/equipment'
 import { rollDice } from '../lib/dice'
-import { submitCharacterChange, updateNotes } from '../lib/changeRequest'
+import { submitCharacterChange } from '../lib/changeRequest'
+import { NotasDoPersonagem } from '../components/notas/NotasDoPersonagem'
 import {
   listenCharacter,
   listenCharacters,
@@ -93,7 +94,6 @@ export function PlayerView({
   const [scene, setScene] = useState<Scene | null>(null)
   const [missions, setMissions] = useState<Mission[]>([])
   const [pendingFields, setPendingFields] = useState<Set<RequestableField>>(new Set())
-  const [noteDraft, setNoteDraft] = useState('')
   const [customClans, setCustomClans] = useState<Clan[]>([])
   const [shopItems, setShopItems] = useState<ShopItem[]>([])
   const [aba, setAba] = useState<AbaDaFicha>(() => abaGuardada(table.id))
@@ -106,10 +106,7 @@ export function PlayerView({
 
   useEffect(() => {
     setCharacter(undefined)
-    return listenCharacter(table.id, characterId, (c) => {
-      setCharacter(c)
-      setNoteDraft((prev) => (c && document.activeElement?.id !== 'notes-field' ? c.notes : prev))
-    })
+    return listenCharacter(table.id, characterId, setCharacter)
   }, [table.id, characterId])
 
   useEffect(() => listenCharacters(table.id, setAllCharacters), [table.id])
@@ -242,19 +239,14 @@ export function PlayerView({
         <div className={naAba('ninja')}>
           <XpCard character={character} charClass={charClass} onSubmit={submit} asGM={asGM} />
         </div>
-        <div className={naAba('perfil')}>
+        {/* No celular a aba abre nas notas, que é o que mais se usa ali; a
+            descrição vem depois. */}
+        <div className={`${naAba('perfil')} max-lg:[&>*]:order-1`}>
           <DescriptionCard character={character} onSubmit={submit} pendingFields={pendingFields} asGM={asGM} />
         </div>
         <Card className={`p-4 ${aba === 'perfil' ? '' : 'hidden lg:block'}`}>
-          <SectionTitle className="mb-2">Anotações (livre, sem aprovação)</SectionTitle>
-          <Textarea
-            id="notes-field"
-            value={noteDraft}
-            onChange={(e) => setNoteDraft(e.target.value)}
-            onBlur={() => updateNotes(table.id, character.id, noteDraft)}
-            rows={4}
-            placeholder="Segredos, objetivos, contatos..."
-          />
+          <SectionTitle className="mb-3">Notas</SectionTitle>
+          <NotasDoPersonagem tableId={table.id} character={character} />
         </Card>
       </div>
 
@@ -279,7 +271,7 @@ const ABAS_DA_FICHA: { id: AbaDaFicha; nome: string; icone: NomeDoIcone }[] = [
   { id: 'ninja', nome: 'Ninja', icone: 'espiral' },
   { id: 'itens', nome: 'Itens', icone: 'bolsa' },
   { id: 'jutsus', nome: 'Jutsus', icone: 'pergaminho' },
-  { id: 'perfil', nome: 'Perfil', icone: 'lapis' },
+  { id: 'perfil', nome: 'Notas', icone: 'lapis' },
   { id: 'mesa', nome: 'Mesa', icone: 'pessoas' },
 ]
 

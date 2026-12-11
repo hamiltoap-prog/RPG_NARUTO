@@ -86,6 +86,15 @@ service cloud.firestore {
             request.resource.data.ownerUid == request.auth.uid &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUid', 'updatedAt']));
         allow delete: if isGM(tableId) || resource.data.ownerUid == request.auth.uid;
+
+        // Notas do personagem: privadas. A ficha é pública para a mesa, mas
+        // as notas só o dono da ficha e o mestre leem e escrevem.
+        match /notes/{noteId} {
+          allow read, write: if signedIn() && (
+            get(/databases/$(database)/documents/tables/$(tableId)/characters/$(characterId)).data.ownerUid == request.auth.uid ||
+            isGM(tableId)
+          );
+        }
       }
 
       match /requests/{requestId} {
