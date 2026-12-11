@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { CombatTracker } from '../components/CombatTracker'
 import { LogFeed } from '../components/LogFeed'
 import { MissionBoard } from '../components/MissionBoard'
@@ -97,6 +97,24 @@ export function GMDashboard({ table }: { table: GameTable }) {
   const fichasDeNPC = characters.filter((c) => c.isNPC)
   const selected = jogadores.find((c) => c.id === selectedId) ?? jogadores[0] ?? null
   const npcAberto = fichasDeNPC.find((c) => c.id === npcAbertoId) ?? null
+
+  // "ficha" no painel de peças da tela de jogo: abre a ficha certa, na aba
+  // certa (jogador em Personagens, NPC de ficha completa em NPCs).
+  const [params, setParams] = useSearchParams()
+  const fichaPedida = params.get('ficha')
+  useEffect(() => {
+    if (!fichaPedida) return
+    const c = characters.find((x) => x.id === fichaPedida)
+    if (!c) return
+    if (c.isNPC) {
+      setTab('npcs')
+      setNpcAbertoId(c.id)
+    } else {
+      setTab('personagens')
+      setSelectedId(c.id)
+    }
+    setParams({}, { replace: true })
+  }, [fichaPedida, characters, setParams])
 
   function copyCode() {
     navigator.clipboard?.writeText(table.code).then(() => {

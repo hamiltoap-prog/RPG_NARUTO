@@ -7,6 +7,7 @@ import { AvisoDoDrive } from './AvisoDoDrive'
 import { createNPC, deleteBestiaryEntry, listenBestiary, moverParaPasta, moverPasta, saveBestiaryEntry } from '../lib/store'
 import { ArvoreDePastas, SelectDePasta } from './Pastas'
 import { todasAsPastas } from '../lib/pastas'
+import { npcDaCriatura } from '../lib/bestiario'
 import { summonSize } from '../lib/summon'
 import { EscolherJutsu } from './EscolherJutsu'
 import { ELEMENTS } from '../lib/jutsuAccess'
@@ -19,7 +20,6 @@ import type {
   BestiaryEntry,
   CreatureKind,
   GameTable,
-  NpcAttack,
   SummonCreature,
   SummonSizeKey,
 } from '../types'
@@ -105,71 +105,11 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
     })
   }
 
-  /**
-   * Nomes das armas naturais, que no manual vêm como títulos soltos antes da
-   * descrição ("Garras", "Mordida"). É o suficiente para montar um golpe
-   * pronto e o mestre não precisar digitar tudo de novo.
-   */
-  function armasDe(texto: string): string[] {
-    return texto
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l && l.length < 28 && !/[.:]$/.test(l) && !/^(ataque|dano|alcance)/i.test(l))
-      .slice(0, 3)
-  }
-
-  /**
-   * Põe a criatura na mesa: vira NPC, e aí o grupo passa a vê-la.
-   *
-   * Leva os golpes prontos junto — sem isso o ataque do bicho ficava só como
-   * texto e o mestre fazia a conta na mão toda vez. O dado de dano parte do
-   * Dado de Vida da tribo, que é o que o manual usa como "Dado de Dano" das
-   * armas naturais; o mestre ajusta se a mesa entender diferente.
-   */
+  /** Põe a criatura na mesa: vira NPC (ver `npcDaCriatura`), e aí o grupo passa a vê-la. */
   async function porNaMesa(e: BestiaryEntry) {
-    const t = summonSize(e.size)
-    // O Dado de Dano da arma natural vem do tamanho (04b-invocacoes.md), e o
-    // bônus de ataque soma o da tribo com o do tamanho.
-    const dadoDeDano = e.kind === 'summon' ? t.damageDie : '1d6'
-    const bonusDeAtaque = e.kind === 'summon' ? e.attackModifier + t.attackBonus : e.attackModifier
-    const golpes: NpcAttack[] = armasDe(e.attacksText).map((nome) => ({
-      id: newId(),
-      name: nome,
-      bonus: bonusDeAtaque,
-      damage: dadoDeDano,
-    }))
-    await createNPC(table.id, {
-      tableId: table.id,
-      name: e.name,
-      armorClass: e.armorClass,
-      hp: { ...e.hp },
-      resistancePoints: e.resistancePoints,
-      attacksText: [e.attacksText, e.specialFeatures].filter(Boolean).join('\n\n'),
-      notes: e.notes,
-      visible: false,
-      createdAt: Date.now(),
-      imageUrl: e.imageUrl,
-      attacks: golpes.length > 0 ? golpes : [{ id: newId(), name: 'Ataque', bonus: bonusDeAtaque, damage: dadoDeDano }],
-      proficiencyBonus: 3,
-      // Levam o tamanho e as pontuações brutas: é com elas que a invocação
-      // faz os próprios testes ("1d4 + atributo bruto contra o próprio PR").
-      summonSize: e.kind === 'summon' ? (e.size ?? 'M') : undefined,
-      attributes: e.attributes,
-      // A ficha inteira vai junto: jutsus, armas, tralha, chakra, afinidade e
-      // a arte da peça. Antes disto a criatura chegava como um resumo e o
-      // mestre remontava tudo à mão a cada encontro.
-      jutsus: e.jutsus,
-      weapons: e.weapons,
-      gearText: e.gearText,
-      chakra: e.chakra,
-      modifiers: e.modifiers,
-      elements: e.elements,
-      level: e.level,
-      tokenUrl: e.tokenUrl,
-      tokenMode: e.tokenMode,
-      // Vai para a mesma pasta em que a criatura está no bestiário.
-      folder: e.folder,
-    })
+    const npc = npcDaCriatura(e, table.id)
+    await createNPC(table.id, npc)
+    const golpes = npc.attacks ?? []
     const levou = [
       `${golpes.length || 1} golpe(s)`,
       (e.jutsus ?? []).length > 0 ? `${e.jutsus!.length} jutsu(s)` : '',

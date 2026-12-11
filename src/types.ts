@@ -711,6 +711,13 @@ export interface SceneToken {
    * próprio círculo e ninguém nota.
    */
   rotation?: number
+  /**
+   * Peça oculta: está no mapa, mas só o mestre a vê. Mora num documento
+   * à parte (`scene/ocultas`), que só o mestre lê — não chega ao navegador
+   * dos jogadores, então também não é alvo, não aparece em lista nenhuma e
+   * não dá para descobrir mexendo no navegador. Revelar a devolve à cena.
+   */
+  oculta?: boolean
 }
 
 export type TimeOfDay = 'day' | 'night'

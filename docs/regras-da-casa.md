@@ -644,3 +644,35 @@ nada.
 - "Novas" é por navegador: o que já foi lido não volta como novo ao
   recarregar.
 - Fica em `tables/{mesa}/chat`; todos leem, cada um escreve as próprias.
+
+---
+
+## Peças do mestre: organizadas, com busca e ocultas
+
+O painel **Peças** da tela de jogo foi reorganizado:
+
+- **Abas por categoria:** Jogadores (com "localizar", luz e atalho para a
+  ficha), NPCs (fichas completas e simples, nas mesmas pastas da aba NPCs),
+  Bestiário (com filtro por tipo: monstro, animal, invocação, chefe, NPC; nas
+  pastas do bestiário), Peças soltas (criar uma peça avulsa e as prontas da
+  biblioteca) e Na cena (tudo o que já está no mapa ou na bandeja, para
+  mexer: tamanho, girar, recolher, ocultar/revelar, remover).
+- **Busca por nome** em cima, valendo para todas as abas (sem precisar de
+  acento).
+- Cada item mostra **onde está**: no mapa, no mapa · oculta, na bandeja, fora.
+- **Colocar clicando no mapa:** escolhe "pôr no mapa", aparece o aviso, e o
+  clique diz onde a peça entra (encaixada na grade). Esc cancela. "Bandeja"
+  deixa pronta, fora do mapa.
+- **Bestiário direto no mapa:** "pôr no mapa" cria o NPC da criatura e a
+  peça de uma vez (ficha inteira, golpes e pasta; tamanho da invocação vira
+  quadrados).
+- **"Localizar"** faz a peça piscar em laranja — só na tela do mestre.
+
+**Peça oculta** ("colocar como: oculta", ou "ocultar" numa peça já no mapa):
+só o mestre vê (meio transparente, com a etiqueta "oculta"). Ela fica fora de
+tudo para os jogadores até ser revelada: não aparece, não é alvo, não entra
+em lista nenhuma. Ela mora em `scene/ocultas`, um documento que **só o mestre
+lê** (regra do banco) — não chega ao navegador do jogador, então nem mexendo
+no navegador dá para descobrir. Na tela do mestre a cena é uma lista só; quem
+separa é a gravação (`saveScene`), então arrastar, girar, guardar na
+biblioteca e enquadrar o mapa funcionam igual com peças ocultas.

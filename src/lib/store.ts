@@ -646,8 +646,42 @@ export function sceneDoc(tableId: string) {
   return doc(requireDb(), 'tables', tableId, 'scene', 'current')
 }
 
+/** As peças ocultas: só o mestre lê (ver `SceneToken.oculta`). */
+export function sceneOcultasDoc(tableId: string) {
+  return doc(requireDb(), 'tables', tableId, 'scene', 'ocultas')
+}
+
+const ultimasOcultasGravadas = new Map<string, string>()
+
+/**
+ * Grava a cena do mestre. As peças ocultas são SEPARADAS aqui: as visíveis
+ * vão para `scene/current` (que todos leem) e as ocultas para
+ * `scene/ocultas` (que só o mestre lê). O resto do app trabalha com a lista
+ * inteira; só a gravação divide.
+ */
 export async function saveScene(tableId: string, scene: Scene) {
-  await setDoc(sceneDoc(tableId), stripUndefined({ ...scene, updatedAt: Date.now() }))
+  const tokens = scene.tokens ?? []
+  const visiveis = tokens.filter((t) => !t.oculta)
+  const ocultas = tokens.filter((t) => t.oculta)
+  const escritas: Promise<void>[] = [setDoc(sceneDoc(tableId), stripUndefined({ ...scene, tokens: visiveis, updatedAt: Date.now() }))]
+  const assinatura = JSON.stringify(ocultas)
+  if (ultimasOcultasGravadas.get(tableId) !== assinatura) {
+    ultimasOcultasGravadas.set(tableId, assinatura)
+    escritas.push(setDoc(sceneOcultasDoc(tableId), stripUndefined({ tokens: ocultas, updatedAt: Date.now() })))
+  }
+  await Promise.all(escritas)
+}
+
+export function listenSceneOcultas(tableId: string, cb: (tokens: SceneToken[]) => void) {
+  return onSnapshot(
+    sceneOcultasDoc(tableId),
+    (snap) => {
+      const tokens = snap.exists() ? ((snap.data().tokens ?? []) as SceneToken[]) : []
+      ultimasOcultasGravadas.set(tableId, JSON.stringify(tokens.map((t) => ({ ...t, oculta: true }))))
+      cb(tokens.map((t) => ({ ...t, oculta: true })))
+    },
+    defaultOnError('peças ocultas'),
+  )
 }
 
 /** Movimento de peça feito por jogador: escreve só `tokens`, que é o único

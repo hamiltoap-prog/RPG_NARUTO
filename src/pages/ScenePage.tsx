@@ -13,6 +13,8 @@ import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
 import { AvisoDoDrive } from '../components/AvisoDoDrive'
 import { SceneLibraryPanel } from '../components/SceneLibraryPanel'
 import { SoundBoard, SoundHost, useMesaDeSom } from '../components/TableSound'
+import { PainelDePecas, type AlvoDeColocar, type PedidoDePeca } from '../components/PainelDePecas'
+import { npcDaCriatura } from '../lib/bestiario'
 import { somDaCena } from '../lib/audioPlan'
 import { mostrarCaminho, paraGravar, todasAsPastas } from '../lib/pastas'
 import { HistoriaNaTela, useHistoriaNoAr } from '../components/ModoHistoria'
@@ -43,11 +45,13 @@ import {
   addScenePing,
   addSceneLibraryItem,
   cleanupOldPings,
+  createNPC,
   updateSceneLibraryItem,
   listenCharacters,
   listenCompanions,
   listenNPCs,
   listenScene,
+  listenSceneOcultas,
   listenSceneLibrary,
   listenScenePings,
   listenTable,
@@ -58,7 +62,7 @@ import {
   updateNPC,
   updateTable,
 } from '../lib/store'
-import { CREATURE_SIZES, DEFAULT_STAGE_ASPECT, PING_LIFETIME_MS, SCENE_TOKEN_LABELS } from '../types'
+import { DEFAULT_STAGE_ASPECT, PING_LIFETIME_MS } from '../types'
 import type {
   Character,
   GameTable,
@@ -154,10 +158,30 @@ export function ScenePage() {
     return listenTable(tableId, setTable)
   }, [tableId])
 
+  // A cena que todos veem + (só para o mestre) as peças ocultas, que moram
+  // num documento à parte. As duas chegam separadas e são juntadas aqui; na
+  // hora de gravar, `saveScene` separa de novo.
+  const cenaVisivel = useRef<Scene | null | undefined>(undefined)
+  const pecasOcultas = useRef<SceneToken[]>([])
+  const recompor = useCallback(() => {
+    const v = cenaVisivel.current
+    if (v === undefined) return
+    const ocultas = pecasOcultas.current
+    if (v === null && ocultas.length === 0) {
+      setSceneState(null)
+      return
+    }
+    const base = v ?? EMPTY_SCENE
+    setSceneState({ ...base, tokens: [...(base.tokens ?? []).filter((t) => !t.oculta), ...ocultas] })
+  }, [])
+
   useEffect(() => {
     if (!firebaseConfigured) return
-    return listenScene(tableId, setSceneState)
-  }, [tableId])
+    return listenScene(tableId, (cena) => {
+      cenaVisivel.current = cena
+      recompor()
+    })
+  }, [tableId, recompor])
 
   useTableJutsus(tableId)
   useEffect(() => listenCharacters(tableId, setCharacters), [tableId])
@@ -166,6 +190,14 @@ export function ScenePage() {
   useEffect(() => listenScenePings(tableId, setPings), [tableId])
 
   const isGM = Boolean(uid && table && table.gmUid === uid)
+
+  useEffect(() => {
+    if (!firebaseConfigured || !isGM) return
+    return listenSceneOcultas(tableId, (tokens) => {
+      pecasOcultas.current = tokens
+      recompor()
+    })
+  }, [tableId, isGM, recompor])
   // O som toca aqui, e só aqui — nas fichas não.
   const { tracks, sceneAudio } = useMesaDeSom(tableId)
   const historiaNoAr = useHistoriaNoAr(tableId)
@@ -313,6 +345,14 @@ export function ScenePage() {
     const point = pointToStage(e)
     if (!point) return
 
+    // Mestre escolheu uma peça no painel: este clique diz onde ela entra.
+    if (colocando && isGM) {
+      const alvo = colocando
+      setColocando(null)
+      void materializar(alvo, point)
+      return
+    }
+
     if (tool === 'marcar') {
       addScenePing(tableId, { x: point.x, y: point.y, label: myCharacter?.name ?? table?.gmName ?? '!' }).catch(() => {})
       return
@@ -364,9 +404,18 @@ export function ScenePage() {
     return snapToGrid(0.5, 0.5, squares, columns, aspect)
   }
 
-  function addToken(partial: Partial<SceneToken> & { label: string; kind: SceneTokenKind }) {
+  /**
+   * Cria uma peça. Sem opções, vai para a bandeja (pronta, fora do mapa);
+   * com `onde`, entra no mapa naquele ponto; com `oculta`, só o mestre vê.
+   * Parte sempre da cena mais recente (`sceneRef`): a criação pode vir depois
+   * de esperar o banco (criatura do bestiário virando NPC).
+   */
+  function addToken(
+    partial: Partial<SceneToken> & { label: string; kind: SceneTokenKind },
+    opcoes: { onde?: { x: number; y: number } | null; oculta?: boolean; noMapa?: boolean } = {},
+  ) {
     const squares = partial.squares ?? 1
-    const spot = freeSpot(squares)
+    const spot = opcoes.onde ? snapToGrid(opcoes.onde.x, opcoes.onde.y, squares, columns, aspect) : freeSpot(squares)
     const token: SceneToken = {
       id: newId(),
       label: partial.label,
@@ -378,21 +427,60 @@ export function ScenePage() {
       squares,
       refType: partial.refType,
       refId: partial.refId,
-      onBoard: false,
+      onBoard: opcoes.noMapa ?? false,
+      oculta: opcoes.oculta || undefined,
     }
-    persist({ ...scene, tokens: [...scene.tokens, token] })
+    const atual = sceneRef.current
+    persist({ ...atual, tokens: [...atual.tokens, token] })
   }
+
+  /* --- Colocar peças clicando no mapa (mestre) ----------------------------- */
+
+  const [colocando, setColocando] = useState<AlvoDeColocar | null>(null)
+  const [destaque, setDestaque] = useState<string | null>(null)
+
+  /** "Localizar": a peça pisca no mapa do mestre por alguns segundos. */
+  function localizar(id: string) {
+    setDestaque(id)
+    window.setTimeout(() => setDestaque((d) => (d === id ? null : d)), 3500)
+  }
+
+  /** A peça que um pedido vira (criatura do bestiário vira NPC antes). */
+  async function pecaDoAlvo(alvo: AlvoDeColocar): Promise<PedidoDePeca | null> {
+    if (alvo.tipo === 'nova') return alvo.peca
+    if (alvo.tipo !== 'criatura') return null
+    const e = alvo.criatura
+    const npc = await createNPC(tableId, npcDaCriatura(e, tableId))
+    const quadrados = ({ G: 2, E: 3, GG: 4 } as Record<string, number>)[e.size ?? ''] ?? 1
+    return { label: e.name, kind: e.kind === 'boss' ? 'boss' : 'monster', imageUrl: e.imageUrl, refType: 'npc', refId: npc.id, squares: quadrados }
+  }
+
+  /** Põe no mapa (`onde`) ou na bandeja (`onde` nulo). */
+  async function materializar(alvo: AlvoDeColocar, onde: { x: number; y: number } | null) {
+    if (alvo.tipo === 'existente') {
+      const t = sceneRef.current.tokens.find((x) => x.id === alvo.tokenId)
+      if (!t) return
+      const squares = t.squares ?? 1
+      const p = onde ? snapToGrid(onde.x, onde.y, squares, columns, aspect) : freeSpot(squares)
+      const atual = sceneRef.current
+      persist({ ...atual, tokens: atual.tokens.map((x) => (x.id === t.id ? { ...x, ...p, onBoard: true, oculta: alvo.oculta || undefined } : x)) })
+      return
+    }
+    const peca = await pecaDoAlvo(alvo)
+    if (peca) addToken(peca, { onde, oculta: alvo.oculta, noMapa: Boolean(onde) })
+  }
+
+  // Esc cancela o "clique para colocar".
+  useEffect(() => {
+    if (!colocando) return
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setColocando(null)
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [colocando])
 
   function updateToken(id: string, patch: Partial<SceneToken>) {
-    persist({ ...scene, tokens: scene.tokens.map((t) => (t.id === id ? { ...t, ...patch } : t)) })
-  }
-
-  /** Pôr no mapa é também achar onde: mesma regra da peça nova. */
-  function putOnBoard(id: string) {
-    const token = scene.tokens.find((t) => t.id === id)
-    if (!token) return
-    const spot = freeSpot(token.squares ?? 1)
-    updateToken(id, { onBoard: true, x: spot.x, y: spot.y })
+    const atual = sceneRef.current
+    persist({ ...atual, tokens: atual.tokens.map((t) => (t.id === id ? { ...t, ...patch, ...(patch.oculta === false ? { oculta: undefined } : {}) } : t)) })
   }
 
   function removeToken(id: string) {
@@ -415,7 +503,6 @@ export function ScenePage() {
 
   // ---------- Visibilidade ----------
   const boardTokens = scene.tokens.filter((t) => t.onBoard !== false)
-  const stagedTokens = scene.tokens.filter((t) => t.onBoard === false)
 
   /** A ficha por trás da peça: personagem, NPC ou ficha temporária. */
   function fichaDaPeca(t: SceneToken): Ficha | undefined {
@@ -443,7 +530,9 @@ export function ScenePage() {
       (t) => t.refType === 'companion' && t.refId && !vivas.has(t.refId),
     )
     if (sobrando.length === 0) return
-    void saveSceneTokens(tableId, (sceneState.tokens ?? []).filter((t) => !sobrando.includes(t)))
+    // Pelo `saveScene`, que separa as ocultas: gravar a lista inteira direto
+    // na cena mandaria as peças ocultas para a tela dos jogadores.
+    void saveScene(tableId, { ...sceneState, tokens: (sceneState.tokens ?? []).filter((t) => !sobrando.includes(t)) })
   }, [isGM, companions, sceneState, tableId])
 
   const litTokens = boardTokens.filter((t) => {
@@ -617,18 +706,40 @@ export function ScenePage() {
           library={library}
           tableId={tableId}
           viewportAspect={viewport.width > 0 && viewport.height > 0 ? viewport.width / viewport.height : DEFAULT_STAGE_ASPECT}
-          stagedTokens={stagedTokens}
           addToken={addToken}
           updateToken={updateToken}
-          putOnBoard={putOnBoard}
           removeToken={removeToken}
           toggleTorch={toggleTorch}
           now={now}
+          colocar={setColocando}
+          bandeja={(alvo) => void materializar(alvo, null)}
+          localizar={localizar}
         />
       )}
 
       {/* Palco */}
       <div ref={setWrapEl} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[color:var(--surface-board)] p-2">
+        {colocando && isGM && (
+          <div
+            className="absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-sm border border-[color:var(--orange)] bg-black/90 px-3 py-1.5 text-xs text-white shadow-lg"
+            data-aviso-colocar
+          >
+            <span>
+              📍 Clique no mapa para colocar{' '}
+              <b>
+                {colocando.tipo === 'nova'
+                  ? colocando.peca.label
+                  : colocando.tipo === 'criatura'
+                    ? colocando.criatura.name
+                    : (scene.tokens.find((t) => t.id === colocando.tokenId)?.label ?? 'a peça')}
+              </b>{' '}
+              {colocando.oculta ? <span className="text-sky-300">(oculta — só você vê)</span> : <span className="text-emerald-300">(visível)</span>}
+            </span>
+            <button className="text-orange-300 hover:text-white" onClick={() => setColocando(null)}>
+              cancelar (Esc)
+            </button>
+          </div>
+        )}
         {waiting ? (
           <div className="flex flex-col items-center gap-3 text-center">
             <p className="hero-title font-serif text-3xl font-extrabold">Preparando a cena</p>
@@ -637,11 +748,12 @@ export function ScenePage() {
         ) : (
           <div
             ref={stageRef}
+            data-palco
             onPointerDown={onStagePointerDown}
             onPointerMove={onStagePointerMove}
             onPointerUp={onStagePointerUp}
             onPointerLeave={onStagePointerUp}
-            className="relative overflow-hidden rounded-sm border border-[color:var(--line-strong)]"
+            className={`relative overflow-hidden rounded-sm border border-[color:var(--line-strong)] ${colocando && isGM ? 'cursor-crosshair' : ''}`}
             style={{ width: stage.width || '100%', height: stage.height || 300, touchAction: 'none' }}
           >
             {/* 1. Mapa */}
@@ -688,13 +800,24 @@ export function ScenePage() {
                 <div
                   key={t.id}
                   onPointerDown={(e) => onTokenPointerDown(e, t)}
-                  className={`absolute z-[3] -translate-x-1/2 -translate-y-1/2 select-none ${canDrag(t) ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                  className={`absolute z-[3] -translate-x-1/2 -translate-y-1/2 select-none ${canDrag(t) ? 'cursor-grab active:cursor-grabbing' : ''} ${
+                    t.oculta ? 'opacity-45' : ''
+                  }`}
                   style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, width: `${width * 100}%` }}
                   title={rotuloDe(t)}
                   data-peca={rotuloDe(t)}
                   data-falando={falandoAgora ? 'sim' : undefined}
                 >
                   {falandoAgora && <span className="voz-falando-anel pointer-events-none absolute left-0 top-0 z-[1] aspect-square w-full rounded-full" />}
+                  {/* Só o mestre recebe peças ocultas: a etiqueta é para ele. */}
+                  {t.oculta && (
+                    <span className="pointer-events-none absolute -bottom-3 left-1/2 z-[2] -translate-x-1/2 whitespace-nowrap rounded-sm bg-black/90 px-1 text-[9px] uppercase tracking-wide text-sky-300" data-peca-oculta>
+                      oculta
+                    </span>
+                  )}
+                  {destaque === t.id && (
+                    <span className="peca-destaque pointer-events-none absolute left-0 top-0 z-[1] aspect-square w-full rounded-full" data-destaque />
+                  )}
                   {arte.recortado ? (
                     // PNG sem fundo: desenha inteiro, sem moldura nem recorte
                     // redondo — recortar um PNG recortado joga fora justamente
@@ -840,13 +963,14 @@ function GMPanel({
   library,
   tableId,
   viewportAspect,
-  stagedTokens,
   addToken,
   updateToken,
-  putOnBoard,
   removeToken,
   toggleTorch,
   now,
+  colocar,
+  bandeja,
+  localizar,
 }: {
   panel: 'mapa' | 'pecas' | 'biblioteca'
   sceneAudio: SceneAudio | null
@@ -859,19 +983,16 @@ function GMPanel({
   library: SceneLibraryItem[]
   tableId: string
   viewportAspect: number
-  stagedTokens: SceneToken[]
   addToken: (t: Partial<SceneToken> & { label: string; kind: SceneTokenKind }) => void
   updateToken: (id: string, patch: Partial<SceneToken>) => void
-  putOnBoard: (id: string) => void
   removeToken: (id: string) => void
   toggleTorch: (c: Character) => void
   now: number
+  colocar: (alvo: AlvoDeColocar) => void
+  bandeja: (alvo: AlvoDeColocar) => void
+  localizar: (id: string) => void
 }) {
   const [mapUrl, setMapUrl] = useState(scene.backgroundUrl)
-  const [customLabel, setCustomLabel] = useState('')
-  const [customUrl, setCustomUrl] = useState('')
-  const [customKind, setCustomKind] = useState<SceneTokenKind>('monster')
-  const [customSquares, setCustomSquares] = useState(1)
   const [libLabel, setLibLabel] = useState('')
   const [libFolder, setLibFolder] = useState('')
   const [avisoBiblioteca, setAvisoBiblioteca] = useState('')
@@ -906,12 +1027,6 @@ function GMPanel({
   const map = scene.map ?? EMPTY_MAP
   const limiteDoMapa = mapOffsetLimit(map)
   const aspect = stageAspect(scene)
-
-  /** Mesma regra do palco: ficha renomeada manda no rótulo da peça. */
-  function rotuloDe(t: SceneToken) {
-    const ficha = t.refType === 'character' ? characters.find((c) => c.id === t.refId) : npcs.find((n) => n.id === t.refId)
-    return ficha?.name ?? t.label
-  }
 
   // O input acompanha o que a cena tem de fato (ex: mapa escolhido na
   // biblioteca), desde que o mestre não esteja no meio de uma digitação.
@@ -1208,158 +1323,23 @@ function GMPanel({
       )}
 
       {panel === 'pecas' && (
-        <div className="flex flex-col gap-3">
-          <SectionTitle>Peças</SectionTitle>
-
-          <div className="flex flex-wrap gap-2">
-            {characters.filter((c) => !c.isNPC).map((c) => {
-              const lit = Boolean(c.lightUntil && c.lightUntil > now)
-              return (
-                <div key={c.id} className="well flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs">
-                  <span className="text-orange-100">{c.name}</span>
-                  <Button
-                    variant="secondary"
-                    className="px-2 py-0.5 text-[11px]"
-                    onClick={() => addToken({ label: c.name, kind: 'pc', imageUrl: c.imageUrl, refType: 'character', refId: c.id })}
-                  >
-                    + peça
-                  </Button>
-                  <Button variant={lit ? 'good' : 'ghost'} className="px-2 py-0.5 text-[11px]" onClick={() => toggleTorch(c)}>
-                    {lit ? 'luz acesa' : 'acender luz'}
-                  </Button>
-                </div>
-              )
-            })}
-            {/* NPC de ficha completa vira peça de adversário, ligada à ficha. */}
-            {characters.filter((c) => c.isNPC).map((c) => (
-              <div key={c.id} className="well flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs">
-                <span className="text-orange-100">{c.name}</span>
-                <span className="text-[10px] uppercase text-orange-400/50">NPC</span>
-                <Button
-                  variant="secondary"
-                  className="px-2 py-0.5 text-[11px]"
-                  onClick={() => addToken({ label: c.name, kind: 'npc', imageUrl: c.imageUrl, refType: 'character', refId: c.id })}
-                >
-                  + peça
-                </Button>
-              </div>
-            ))}
-            {npcs.map((n) => (
-              <div key={n.id} className="well flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs">
-                <span className="text-orange-100">{n.name}</span>
-                <Button
-                  variant="secondary"
-                  className="px-2 py-0.5 text-[11px]"
-                  onClick={() => addToken({ label: n.name, kind: 'monster', refType: 'npc', refId: n.id })}
-                >
-                  + peça
-                </Button>
-              </div>
-            ))}
-          </div>
-
-          <ArteDasPecas tableId={tableId} characters={characters} npcs={npcs} companions={companions} />
-
-          <div className="flex flex-wrap items-end gap-2">
-            <Input placeholder="Nome da peça" value={customLabel} onChange={(e) => setCustomLabel(e.target.value)} className="w-40" />
-            <Input
-              placeholder="URL da imagem"
-              value={customUrl}
-              onChange={(e) => setCustomUrl(e.target.value)}
-              onBlur={() => setCustomUrl(normalizeImageUrl(customUrl) ?? '')}
-              className="w-56"
-            />
-            <Select value={customKind} onChange={(e) => setCustomKind(e.target.value as SceneTokenKind)} className="w-32">
-              {/* "companion" não entra aqui: clone e invocação nascem do
-                  jutsu, na ficha de quem lançou, não à mão. */}
-              {(Object.keys(SCENE_TOKEN_LABELS) as SceneTokenKind[]).filter((k) => k !== 'companion').map((k) => (
-                <option key={k} value={k}>
-                  {SCENE_TOKEN_LABELS[k]}
-                </option>
-              ))}
-            </Select>
-            <Select value={customSquares} onChange={(e) => setCustomSquares(Number(e.target.value))} className="w-32">
-              {CREATURE_SIZES.map((s) => (
-                <option key={s.key} value={s.squares}>
-                  {s.label}
-                </option>
-              ))}
-            </Select>
-            <Button
-              variant="primary"
-              disabled={!customLabel.trim()}
-              onClick={() => {
-                addToken({ label: customLabel.trim(), kind: customKind, imageUrl: normalizeImageUrl(customUrl), squares: customSquares })
-                setCustomLabel('')
-                setCustomUrl('')
-              }}
-            >
-              Criar peça
-            </Button>
-          </div>
-
-          <div>
-            <p className="mb-1 text-xs uppercase tracking-wide text-orange-400/60">
-              Bandeja ({stagedTokens.length}) — peças prontas, ainda fora do mapa
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {stagedTokens.map((t) => (
-                <div key={t.id} className="well flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs">
-                  <span className="text-orange-100">{rotuloDe(t)}</span>
-                  <Button variant="good" className="px-2 py-0.5 text-[11px]" onClick={() => putOnBoard(t.id)}>
-                    pôr no mapa
-                  </Button>
-                  <button className="text-[11px] text-red-400 hover:text-red-200" onClick={() => removeToken(t.id)}>
-                    remover
-                  </button>
-                </div>
-              ))}
-              {stagedTokens.length === 0 && <p className="text-xs text-orange-300/50">Nada na bandeja.</p>}
-            </div>
-          </div>
-
-          <div>
-            <p className="mb-1 text-xs uppercase tracking-wide text-orange-400/60">No mapa</p>
-            <div className="flex flex-wrap gap-2">
-              {scene.tokens
-                .filter((t) => t.onBoard !== false)
-                .map((t) => (
-                  <div key={t.id} className="well flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs">
-                    <span className="text-orange-100">{rotuloDe(t)}</span>
-                    <Select
-                      value={t.squares ?? 1}
-                      onChange={(e) => updateToken(t.id, { squares: Number(e.target.value) })}
-                      className="w-24 px-1 py-0.5 text-[11px]"
-                    >
-                      {CREATURE_SIZES.map((s) => (
-                        <option key={s.key} value={s.squares}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </Select>
-                    {/* Girar é da peça, não da ficha: a mesma criatura pode
-                        estar deitada numa cena e de pé em outra. */}
-                    <Button
-                      variant="ghost"
-                      className="px-2 py-0.5 text-[11px]"
-                      title={`Gira a peça 90° (agora em ${t.rotation ?? 0}°)`}
-                      onClick={() => updateToken(t.id, { rotation: ((t.rotation ?? 0) + 90) % 360 })}
-                    >
-                      girar {t.rotation ? `${t.rotation}°` : '90°'}
-                    </Button>
-                    <Button variant="ghost" className="px-2 py-0.5 text-[11px]" onClick={() => updateToken(t.id, { onBoard: false })}>
-                      recolher
-                    </Button>
-                    <button className="text-[11px] text-red-400 hover:text-red-200" onClick={() => removeToken(t.id)}>
-                      remover
-                    </button>
-                  </div>
-                ))}
-            </div>
-          </div>
-        </div>
+        <PainelDePecas
+          tableId={tableId}
+          tableCode={tableId}
+          tokens={scene.tokens}
+          characters={characters}
+          npcs={npcs}
+          library={library}
+          now={now}
+          colocar={colocar}
+          bandeja={bandeja}
+          updateToken={updateToken}
+          removeToken={removeToken}
+          toggleTorch={toggleTorch}
+          localizar={localizar}
+          arte={<ArteDasPecas tableId={tableId} characters={characters} npcs={npcs} companions={companions} />}
+        />
       )}
-
       {panel === 'biblioteca' && (
         <SceneLibraryPanel tableId={tableId} library={library} scene={scene} persist={persist} addToken={addToken} show={historiaNoAr} />
       )}

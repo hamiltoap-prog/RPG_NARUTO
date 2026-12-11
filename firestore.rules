@@ -128,10 +128,12 @@ service cloud.firestore {
       // Tela de jogo: o mestre monta a cena; os jogadores só escrevem quando a
       // mesa libera o arraste das próprias peças — e mesmo aí, apenas o campo
       // "tokens" pode mudar (nada de mexer em névoa, mapa ou iluminação).
+      // As peças OCULTAS moram em scene/ocultas, que só o mestre lê: não
+      // chegam ao navegador dos jogadores de jeito nenhum.
       match /scene/{sceneId} {
-        allow read: if signedIn();
+        allow read: if signedIn() && (sceneId != 'ocultas' || isGM(tableId));
         allow write: if isGM(tableId);
-        allow update: if signedIn() &&
+        allow update: if signedIn() && sceneId == 'current' &&
           tableData(tableId).playersMoveTokens == true &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tokens', 'updatedAt']);
       }
