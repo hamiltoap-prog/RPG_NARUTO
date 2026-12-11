@@ -799,7 +799,7 @@ No Bestiário, o botão **⚡ Criação rápida** monta a ficha de um bicho pela
 - **Dano dos golpes:** dado do tamanho + **modificador** do atributo da arma natural (ex.: Força 18 → 1d12+4). Decisão da casa: o modificador entra, não o valor bruto do atributo.
 - **Jutsus:** sorteados do catálogo, do tipo que a tribo usa (urso, javali e boi → Terra; cobra → Vento ou Fogo; aranha → veneno; e assim por diante). Na ficha, **sortear outros jutsus** troca por outros do mesmo tipo e rank. "Dar jutsu" continua livre.
 - **Invocações do manual:** puxar uma tribo na aba do manual usa a mesma tabela.
-- **Fauna da casa:** seis bichos que não estão no manual ganharam ficha no mesmo molde, para os encontros: Cervo, Escorpião, Camelo, Crocodilo, Caranguejo e Polvo. Também entraram novas espécies nas tribos: Raposa, Águia, Garça, Libélulas, Salamandra e Cabra-montesa. Enquanto não têm imagem, aparecem com as iniciais.
+- **Fauna da casa:** seis bichos que não estão no manual ganharam ficha no mesmo molde, para os encontros: Cervo, Escorpião, Camelo, Crocodilo, Caranguejo e Polvo. Também entraram novas espécies nas tribos: Raposa, Águia, Garça, Libélulas, Salamandra e Cabra-montesa. Todos já têm imagem própria, no mesmo esquema de tamanho das tribos.
 
 ## Sorteio de encontros
 

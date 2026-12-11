@@ -38,7 +38,7 @@ const ok = (c: boolean, m: string) => { if (!c) throw new Error('FALHOU: ' + m) 
     for (const e of arte.especies) for (let n = 1; n <= e.imagens; n++) esperadas.add(`${e.id}-${n}.webp`)
   for (const f of esperadas) ok(noDisco.has(f), `falta a imagem ${f}`)
   for (const f of noDisco) ok(esperadas.has(f), `imagem sem espécie (ou espécie marcada com 0 imagens): ${f}`)
-  ok(esperadas.size === 61, `61 imagens, achei ${esperadas.size}`)
+  ok(esperadas.size === 87, `87 imagens, achei ${esperadas.size}`)
 }
 
 // --- Tamanho → número da imagem: seis tamanhos repartidos por igual
@@ -60,7 +60,13 @@ const ok = (c: boolean, m: string) => { if (!c) throw new Error('FALHOU: ' + m) 
   ok(imagemDaInvocacao('urso', undefined, 'GG') === '/bestiario/urso-3.webp', 'urso gigantesco → 3')
   ok(imagemDaInvocacao('boi-carneiro', 'carneiro', 'GG') === '/bestiario/carneiro-1.webp', 'carneiro só tem a 1')
   ok(imagemDaInvocacao('nao-existe', undefined, 'M') === undefined, 'tribo sem arte: sem imagem')
-  ok(imagemDaInvocacao('cervo', undefined, 'M') === undefined, 'bicho ainda sem imagem: sem link quebrado')
+  ok(imagemDaInvocacao('cervo', undefined, 'M') === '/bestiario/cervo-2.webp', 'cervo médio → 2')
+  ok(imagemDaInvocacao('boi-carneiro', 'cabra', 'GG') === '/bestiario/cabra-2.webp', 'cabra-montesa gigantesca → 2')
+  ok(imagemDaInvocacao('enxame-de-insetos', 'libelula', 'M') === '/bestiario/libelula-1.webp', 'libélulas → 1')
+  ok(imagemDaInvocacao('camelo', undefined, 'GG') === '/bestiario/camelo-1.webp', 'camelo só tem a 1')
+  // Toda espécie tem imagem agora: nenhuma peça fica com as iniciais por falta de arte.
+  for (const [tribo, arte] of Object.entries(ARTE_DAS_TRIBOS))
+    for (const esp of arte.especies) ok(esp.imagens >= 1, `${tribo}/${esp.id} sem imagem`)
   ok(ehImagemDoBestiario('/bestiario/urso-1.webp') && !ehImagemDoBestiario('https://x/y.png'), 'reconhece a imagem padrão')
   ok(nomeDaEspecie('Tigre / Leão', 'tigre-le-o', 'leao') === 'Leão', 'nome com a espécie')
   ok(nomeDaEspecie('Urso', 'urso', undefined) === 'Urso', 'tribo de um bicho só fica com o nome')

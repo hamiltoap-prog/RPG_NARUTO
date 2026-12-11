@@ -36,7 +36,7 @@ const e = (id: string, nome: string, imagens: number): EspecieDeInvocacao => ({ 
 export const ARTE_DAS_TRIBOS: Record<string, ArteDaTribo> = {
   urso: { especies: [e('urso', 'Urso', 3)] },
   javali: { especies: [e('javali', 'Javali', 3)] },
-  'cachorro-lobo': { especies: [e('cachorro', 'Cachorro', 2), e('lobo', 'Lobo', 2), e('raposa', 'Raposa', 0)] },
+  'cachorro-lobo': { especies: [e('cachorro', 'Cachorro', 2), e('lobo', 'Lobo', 2), e('raposa', 'Raposa', 2)] },
   'lebre-coelho': { especies: [e('coelho', 'Coelho', 2)] },
   'falc-o-aves-predadoras': {
     especies: [
@@ -44,8 +44,8 @@ export const ARTE_DAS_TRIBOS: Record<string, ArteDaTribo> = {
       e('coruja', 'Coruja', 3),
       e('harpia', 'Harpia', 3),
       e('casuar', 'Casuar', 2),
-      e('aguia', 'Águia', 0),
-      e('garca', 'Garça', 0),
+      e('aguia', 'Águia', 3),
+      e('garca', 'Garça', 2),
     ],
   },
   'enxame-de-insetos': {
@@ -60,12 +60,12 @@ export const ARTE_DAS_TRIBOS: Record<string, ArteDaTribo> = {
       e('louva-deus', 'Louva-a-deus', 1),
       e('besouro-cervo', 'Besouros-cervo', 1),
       e('besouro-rinoceronte', 'Besouros-rinoceronte', 1),
-      e('libelula', 'Libélulas', 0),
+      e('libelula', 'Libélulas', 1),
     ],
   },
-  lagarto: { especies: [e('lagarto', 'Lagarto', 3), e('salamandra', 'Salamandra', 0)] },
+  lagarto: { especies: [e('lagarto', 'Lagarto', 3), e('salamandra', 'Salamandra', 2)] },
   'macaco-primata': { especies: [e('macaco', 'Macaco', 3)] },
-  'boi-carneiro': { especies: [e('boi', 'Boi', 2), e('carneiro', 'Carneiro', 1), e('cabra', 'Cabra-montesa', 0)] },
+  'boi-carneiro': { especies: [e('boi', 'Boi', 2), e('carneiro', 'Carneiro', 1), e('cabra', 'Cabra-montesa', 2)] },
   rato: { especies: [e('rato', 'Rato', 2)] },
   'tubar-o': { especies: [e('tubarao', 'Tubarão', 2)] },
   lesma: { especies: [e('lesma', 'Lesma', 3)] },
@@ -75,13 +75,13 @@ export const ARTE_DAS_TRIBOS: Record<string, ArteDaTribo> = {
   sapo: { especies: [e('sapo', 'Sapo', 3)] },
   tartaruga: { especies: [e('tartaruga', 'Tartaruga', 2)] },
 
-  // Fauna da casa (src/data/faunaDaCasa.ts) — ainda sem imagem.
-  cervo: { especies: [e('cervo', 'Cervo', 0)] },
-  escorpiao: { especies: [e('escorpiao', 'Escorpião', 0)] },
-  camelo: { especies: [e('camelo', 'Camelo', 0)] },
-  crocodilo: { especies: [e('crocodilo', 'Crocodilo', 0)] },
-  caranguejo: { especies: [e('caranguejo', 'Caranguejo', 0)] },
-  polvo: { especies: [e('polvo', 'Polvo', 0)] },
+  // Fauna da casa (src/data/faunaDaCasa.ts), com imagem própria.
+  cervo: { especies: [e('cervo', 'Cervo', 3)] },
+  escorpiao: { especies: [e('escorpiao', 'Escorpião', 2)] },
+  camelo: { especies: [e('camelo', 'Camelo', 1)] },
+  crocodilo: { especies: [e('crocodilo', 'Crocodilo', 3)] },
+  caranguejo: { especies: [e('caranguejo', 'Caranguejo', 3)] },
+  polvo: { especies: [e('polvo', 'Polvo', 2)] },
 }
 
 /** Pasta das imagens no site. */

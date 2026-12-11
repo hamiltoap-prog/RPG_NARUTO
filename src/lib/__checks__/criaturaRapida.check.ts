@@ -73,10 +73,10 @@ for (const f of FAMILIAS) {
   ok(npc.summonSize === 'M', 'bicho selvagem também usa o subsistema de tamanho')
 }
 
-// --- Fauna da casa, ainda sem imagem
+// --- Fauna da casa (com imagem própria desde a segunda leva)
 {
   const croc = gerarCriatura({ familiaId: 'crocodilo', rank: 'A', rng: rngComSemente(3) })!
-  ok(croc.imageUrl === undefined, 'sem imagem ainda')
+  ok(croc.imageUrl === '/bestiario/crocodilo-3.webp', 'crocodilo Enorme → imagem 3: ' + croc.imageUrl)
   ok(croc.size === 'E' && croc.jutsus!.length === 3, 'crocodilo A: Enorme, 3 jutsus')
   ok(croc.specialFeatures.includes('Giro da Morte') && !croc.specialFeatures.includes('Ápice'), 'características até o A')
   ok(familiaDoBicho('crocodilo')!.origem === 'casa', 'é da casa')
