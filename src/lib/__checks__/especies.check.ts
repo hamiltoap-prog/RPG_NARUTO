@@ -12,6 +12,8 @@ import {
   triboEhEnxame,
 } from '../especies'
 import { SUMMON_SIZES } from '../../types'
+import { quadradosDoTamanho } from '../summon'
+import { pecasSobrepoem, vagaParaPecaGrande } from '../sceneGeometry'
 import type { BestiaryEntry, Character, SummonSizeKey } from '../../types'
 
 const ok = (c: boolean, m: string) => { if (!c) throw new Error('FALHOU: ' + m) }
@@ -88,6 +90,31 @@ const ok = (c: boolean, m: string) => { if (!c) throw new Error('FALHOU: ' + m) 
   } as BestiaryEntry
   const npc = npcDaCriatura(e, 't1')
   ok(npc.enxame === true && npc.imageUrl === '/bestiario/abelha-1.webp', 'o NPC leva o enxame e a imagem')
+}
+
+// --- Tamanho da peça no mapa
+{
+  const q = (['MN', 'P', 'M', 'G', 'E', 'GG'] as SummonSizeKey[]).map(quadradosDoTamanho).join('')
+  ok(q === '111234', `quadrados por tamanho: ${q}`)
+  ok(quadradosDoTamanho(undefined) === 1, 'sem tamanho, um quadrado')
+
+  // Grade 12×12 (aspecto 1), dono de 1 quadrado no meio
+  const col = 12
+  const dono = { x: 6.5 / col, y: 6.5 / col, squares: 1 }
+  for (const sq of [2, 3, 4]) {
+    const p = vagaParaPecaGrande(dono, sq, [], col, 1)
+    ok(!pecasSobrepoem({ ...p, squares: sq }, dono, col, 1), `${sq}×${sq} não cobre o dono`)
+    const encostada = Math.abs(p.x - dono.x) <= ((sq + 1) / 2) * (1 / col) + 1e-9
+    ok(encostada, `${sq}×${sq} nasce encostada no dono`)
+  }
+  // Com alguém do lado direito, vai para outro lado
+  const vizinho = { x: 8.5 / col, y: 6.5 / col, squares: 1 }
+  const p = vagaParaPecaGrande(dono, 2, [vizinho], col, 1)
+  ok(!pecasSobrepoem({ ...p, squares: 2 }, vizinho, col, 1), 'foge de quem já está lá')
+  // Dono no canto: a peça grande não sai do mapa
+  const canto = { x: 0.5 / col, y: 0.5 / col, squares: 1 }
+  const c = vagaParaPecaGrande(canto, 4, [], col, 1)
+  ok(c.x - 2 / col >= -1e-9 && c.y - 2 / col >= -1e-9 && !pecasSobrepoem({ ...c, squares: 4 }, canto, col, 1), 'no canto, cabe no mapa e não cobre o dono')
 }
 
 console.log('espécies e imagens do bestiário: ok')

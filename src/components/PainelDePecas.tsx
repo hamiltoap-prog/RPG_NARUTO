@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { quadradosDoTamanho } from '../lib/summon'
 import { Link } from 'react-router-dom'
 import { Avatar, Button, Input, Select, TabChip } from './ui'
 import { ArvoreDePastas } from './Pastas'
@@ -264,7 +265,15 @@ export function PainelDePecas({
                 </Linha>
               ) : (
                 <Linha imagem={x.n.imageUrl} nome={x.n.name} sub={`CA ${x.n.armorClass} · PV ${x.n.hp.current}/${x.n.hp.max}`}>
-                  <Acoes refType="npc" refId={x.n.id} peca={{ label: x.n.name, kind: 'monster', imageUrl: x.n.imageUrl, refType: 'npc', refId: x.n.id }} />
+                  <Acoes refType="npc" refId={x.n.id} peca={{
+                      label: x.n.name,
+                      kind: 'monster',
+                      imageUrl: x.n.imageUrl,
+                      refType: 'npc',
+                      refId: x.n.id,
+                      // Invocação grande nasce grande no mapa.
+                      squares: x.n.summonSize ? quadradosDoTamanho(x.n.summonSize) : undefined,
+                    }} />
                 </Linha>
               )
             }

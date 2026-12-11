@@ -244,3 +244,53 @@ export function spotsAround(
   while (livres.length < howMany) livres.push(origin)
   return livres
 }
+
+/** Peça com o tamanho dela, para medir sobreposição de verdade. */
+export type PecaNoChao = Pt & { squares: number }
+
+/** As duas caixas se cruzam? (encostar lado a lado não conta) */
+export function pecasSobrepoem(a: PecaNoChao, b: PecaNoChao, columns: number, aspect: number): boolean {
+  const cellX = 1 / columns
+  const cellY = aspect / columns
+  const folga = 1e-6
+  return (
+    Math.abs(a.x - b.x) < ((a.squares + b.squares) / 2) * cellX - folga &&
+    Math.abs(a.y - b.y) < ((a.squares + b.squares) / 2) * cellY - folga
+  )
+}
+
+/**
+ * Vaga para uma peça de vários quadrados (invocação Grande, Enorme,
+ * Gigantesca) encostada no dono, sem cair em cima de ninguém.
+ *
+ * `spotsAround` pensa em peças de um quadrado; um bicho 4×4 posto "ao lado"
+ * por ela cobriria o próprio invocador. Aqui a peça encosta na borda do dono
+ * — direita, esquerda, embaixo, em cima e diagonais —, afastando-se um
+ * quadrado por vez até achar lugar livre dentro do mapa.
+ */
+export function vagaParaPecaGrande(
+  dono: PecaNoChao,
+  squares: number,
+  ocupadas: readonly PecaNoChao[],
+  columns: number,
+  aspect: number,
+): Pt {
+  const cellX = 1 / columns
+  const cellY = aspect / columns
+  const halfX = (squares * cellX) / 2
+  const halfY = (squares * cellY) / 2
+  const direcoes = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const
+  const base = (dono.squares + squares) / 2
+  let primeira: Pt | null = null
+  for (let extra = 0; extra <= 4; extra++) {
+    for (const [dx, dy] of direcoes) {
+      const p = snapToGrid(dono.x + dx * (base + extra) * cellX, dono.y + dy * (base + extra) * cellY, squares, columns, aspect)
+      const cabe = p.x - halfX >= -1e-6 && p.x + halfX <= 1 + 1e-6 && p.y - halfY >= -1e-6 && p.y + halfY <= 1 + 1e-6
+      if (!cabe) continue
+      primeira ??= p
+      const nova = { ...p, squares }
+      if (!pecasSobrepoem(nova, dono, columns, aspect) && !ocupadas.some((o) => pecasSobrepoem(nova, o, columns, aspect))) return p
+    }
+  }
+  return primeira ?? snapToGrid(dono.x, dono.y, squares, columns, aspect)
+}

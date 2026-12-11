@@ -870,7 +870,7 @@ input[type='range'] {
 }
 .enxame-copia {
   position: absolute;
-  width: 42%;
+  width: 34%;
   aspect-ratio: 1;
   border-radius: 9999px;
   object-fit: cover;
@@ -879,13 +879,13 @@ input[type='range'] {
   opacity: 0.92;
 }
 .enxame-copia-a {
-  left: -20%;
-  bottom: -12%;
+  left: -12%;
+  bottom: -6%;
   animation: enxame-zumbido 1.1s ease-in-out infinite;
 }
 .enxame-copia-b {
-  right: -20%;
-  top: -10%;
+  right: -12%;
+  top: -4%;
   animation: enxame-zumbido 1.3s ease-in-out infinite reverse;
 }
 .enxame-orbita {

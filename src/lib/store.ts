@@ -56,7 +56,9 @@ import type {
 } from '../types'
 import { spendWeapon } from './equipment'
 import { newId, newTableCode } from './id'
-import { gridColumns, spotsAround, stageAspect } from './sceneGeometry'
+import { gridColumns, spotsAround, stageAspect, tokenSquares, vagaParaPecaGrande } from './sceneGeometry'
+import type { PecaNoChao } from './sceneGeometry'
+import { quadradosDoTamanho } from './summon'
 
 function requireDb() {
   if (!db) throw new Error('Firebase não configurado. Confira o arquivo .env (veja .env.example).')
@@ -643,14 +645,40 @@ export async function addCompanionTokens(
 
   const colunas = gridColumns(scene)
   const aspecto = stageAspect(scene)
-  const ocupadas = tokens.filter((t) => t.onBoard !== false).map((t) => ({ x: t.x, y: t.y }))
+  const noChao = tokens.filter((t) => t.onBoard !== false)
+  // Tamanho de cada peça nova: invocação Grande ou maior ocupa mais quadrados.
+  const tamanhos = companions.map((c) => (c.kind === 'summon' ? quadradosDoTamanho(c.summonSize) : 1))
   // Com o dono no tabuleiro, as peças nascem ao lado dele. Sem o dono, elas
   // não somem: vão para a bandeja do mestre, prontas para entrar. Antes disto
   // uma marionete criada fora da cena simplesmente não virava peça nenhuma, e
   // o jeito de pôr ela no mapa era não existir.
-  const vagas = dono
-    ? spotsAround({ x: dono.x, y: dono.y }, companions.length, ocupadas, colunas, aspecto)
-    : companions.map(() => ({ x: 0.5, y: 0.5 }))
+  const vagas: { x: number; y: number }[] = companions.map(() => ({ x: 0.5, y: 0.5 }))
+  if (dono) {
+    // Primeiro as grandes, encostadas no dono sem cobrir ninguém...
+    const ocupadas: PecaNoChao[] = noChao.map((t) => ({ x: t.x, y: t.y, squares: tokenSquares(t, colunas) }))
+    const donoNoChao = { x: dono.x, y: dono.y, squares: tokenSquares(dono, colunas) }
+    tamanhos.forEach((q, i) => {
+      if (q <= 1) return
+      vagas[i] = vagaParaPecaGrande(donoNoChao, q, ocupadas, colunas, aspecto)
+      ocupadas.push({ ...vagas[i], squares: q })
+    })
+    // ...depois as de um quadrado, em volta dele, fugindo de TODAS as casas
+    // que as grandes cobrem (spotsAround só enxerga o centro de cada peça).
+    const cellX = 1 / colunas
+    const cellY = aspecto / colunas
+    const casas = ocupadas.flatMap((o) => {
+      const lista: { x: number; y: number }[] = []
+      for (let i = 0; i < o.squares; i++)
+        for (let j = 0; j < o.squares; j++)
+          lista.push({ x: o.x + (i - (o.squares - 1) / 2) * cellX, y: o.y + (j - (o.squares - 1) / 2) * cellY })
+      return lista
+    })
+    const pequenas = tamanhos.map((q, i) => (q <= 1 ? i : -1)).filter((i) => i >= 0)
+    const livres = spotsAround({ x: dono.x, y: dono.y }, pequenas.length, casas, colunas, aspecto)
+    pequenas.forEach((i, k) => {
+      if (livres[k]) vagas[i] = livres[k]
+    })
+  }
 
   const novas: SceneToken[] = companions.map((c, i) => ({
     id: newId(),
@@ -660,7 +688,7 @@ export async function addCompanionTokens(
     x: vagas[i].x,
     y: vagas[i].y,
     size: dono?.size ?? 0.06,
-    squares: 1,
+    squares: tamanhos[i],
     refType: 'companion',
     refId: c.id,
     temporary: true,

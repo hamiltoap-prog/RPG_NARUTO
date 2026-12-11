@@ -21,6 +21,7 @@ import { newId } from '../lib/id'
 import { condicoesDe, efeitoDaCondicao, selo } from '../lib/conditions'
 import { arteDaPeca, modoDaPeca, podeUsarPng } from '../lib/tokenArt'
 import { EnxameAtras, EnxameNaFrente } from '../components/Enxame'
+import { quadradosDoTamanho } from '../lib/summon'
 import { useTableJutsus } from '../hooks/useTableJutsus'
 import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
 import { AvisoDoDrive } from '../components/AvisoDoDrive'
@@ -552,7 +553,7 @@ export function ScenePage() {
     if (alvo.tipo !== 'criatura') return null
     const e = alvo.criatura
     const npc = await createNPC(tableId, npcDaCriatura(e, tableId))
-    const quadrados = ({ G: 2, E: 3, GG: 4 } as Record<string, number>)[e.size ?? ''] ?? 1
+    const quadrados = e.kind === 'summon' ? quadradosDoTamanho(e.size) : 1
     return { label: e.name, kind: e.kind === 'boss' ? 'boss' : 'monster', imageUrl: e.imageUrl, refType: 'npc', refId: npc.id, squares: quadrados }
   }
 

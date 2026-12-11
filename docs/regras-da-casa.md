@@ -784,4 +784,5 @@ As 17 tribos do manual têm imagem pronta, guardada no próprio site (`public/be
   - com 3 imagens: Minúsculo e Pequeno → 1; Médio e Grande → 2; Enorme e Gigantesco → 3;
   - com 2 imagens: até Médio → 1; de Grande para cima → 2.
 - Vale na invocação do jogador e no Bestiário do mestre. No Bestiário, trocar tamanho ou espécie na ficha troca a imagem. Se o mestre colou uma arte própria, ela fica.
+- **Tamanho no mapa:** a peça da invocação cresce com o tamanho. Até Médio, ocupa 1 quadrado; Grande ocupa 2×2, Enorme 3×3 e Gigantesco 4×4. Vale para a invocação do jogador, para a criatura posta pelo Bestiário e para o NPC de invocação posto pela aba NPCs. A peça grande nasce encostada no invocador, sem cobrir ninguém. O mestre pode mudar o tamanho da peça depois, no painel de peças.
 - **Enxame:** os insetos aparecem no mapa com uma nuvem, pontinhos zumbindo em volta e duas cópias pequenas do bicho, para não parecer um inseto só.

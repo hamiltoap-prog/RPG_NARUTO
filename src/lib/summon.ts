@@ -26,6 +26,15 @@ export function summonSize(key: SummonSizeKey | undefined) {
   return SUMMON_SIZES.find((s) => s.key === key) ?? SUMMON_SIZES.find((s) => s.key === 'M')!
 }
 
+/**
+ * Quantos quadrados da grade a invocação ocupa no mapa. Até Médio, um; daí
+ * em diante cresce como as criaturas do mapa (Grande 2, Enorme 3, Colossal
+ * 4) — o Gigantesco da invocação é o Colossal do mapa.
+ */
+export function quadradosDoTamanho(key: SummonSizeKey | undefined): number {
+  return ({ G: 2, E: 3, GG: 4 } as Partial<Record<SummonSizeKey, number>>)[key ?? 'M'] ?? 1
+}
+
 export interface SummonTestResult {
   roll: number
   /** Os dois d4 quando houve vantagem natural; `roll` é o que valeu. */
