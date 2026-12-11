@@ -115,3 +115,148 @@ export function caminhoSvg(areas: readonly Ponto[][], largura: number, altura: n
 }
 
 export const NOME_MAXIMO_DA_VILA = 60
+
+/* ---------------------------------------------------------------------------
+ * Informações do país (o que aparece ao clicar nele)
+ * ------------------------------------------------------------------------- */
+
+export interface InfoDoPais {
+  /** Uma ou duas frases sobre o país. */
+  resumo?: string
+  /** Quem governa: "Senhor Feudal (Daimyō) do Fogo". */
+  governo?: string
+  /** Vila oculta (ou vilas) de destaque. */
+  vila?: string
+  /** Título do líder da vila: "Hokage". */
+  lider?: string
+  clima?: string
+  paisagem?: string
+  fauna?: string
+  /** Lugares e coisas que chamam atenção. */
+  destaques?: string
+}
+
+export const CAMPOS_DA_INFO: { chave: keyof InfoDoPais; rotulo: string }[] = [
+  { chave: 'governo', rotulo: 'Governo' },
+  { chave: 'vila', rotulo: 'Vila de destaque' },
+  { chave: 'lider', rotulo: 'Líder da vila' },
+  { chave: 'clima', rotulo: 'Clima' },
+  { chave: 'paisagem', rotulo: 'Paisagem' },
+  { chave: 'fauna', rotulo: 'Fauna' },
+  { chave: 'destaques', rotulo: 'Destaques' },
+]
+
+export const SEM_INFORMACAO = 'Informações não disponíveis'
+
+/** Tem alguma coisa escrita? */
+export function temInfo(info: InfoDoPais | undefined): boolean {
+  return Boolean(info && Object.values(info).some((v) => typeof v === 'string' && v.trim()))
+}
+
+/* ---------------------------------------------------------------------------
+ * Ajustes do mestre: margens redesenhadas e informações reescritas.
+ *
+ * Moram na mesa (tables/{id}/mundo/paises) e passam por cima do que vem com o
+ * app. O Firestore não guarda lista dentro de lista, então cada área vai como
+ * { p: [x0, y0, x1, y1, …] }.
+ * ------------------------------------------------------------------------- */
+
+export interface AreaGravada {
+  p: number[]
+}
+
+export interface AjusteDoPais {
+  areas?: AreaGravada[]
+  info?: InfoDoPais
+}
+
+export type AjustesDoMundo = Record<string, AjusteDoPais>
+
+export function areasParaGravar(areas: readonly Ponto[][]): AreaGravada[] {
+  return areas.map((a) => ({ p: a.flatMap(([x, y]) => [Math.round(x * 1e5) / 1e5, Math.round(y * 1e5) / 1e5]) }))
+}
+
+export function areasDoBanco(gravadas: readonly AreaGravada[] | undefined): Ponto[][] | undefined {
+  if (!gravadas || gravadas.length === 0) return undefined
+  const areas = gravadas
+    .map((g) => {
+      const pts: Ponto[] = []
+      for (let i = 0; i + 1 < (g.p ?? []).length; i += 2) pts.push([g.p[i], g.p[i + 1]])
+      return pts
+    })
+    .filter((a) => a.length >= 3)
+  return areas.length > 0 ? areas : undefined
+}
+
+/** Os países da mesa: o padrão do app com as margens do mestre por cima. */
+export function aplicarAjustes(paises: readonly PaisDoMundo[], ajustes: AjustesDoMundo | null | undefined): PaisDoMundo[] {
+  if (!ajustes) return [...paises]
+  return paises.map((p) => {
+    const areas = areasDoBanco(ajustes[p.id]?.areas)
+    return areas ? { ...p, areas } : p
+  })
+}
+
+/** Informação que vale: a do mestre, se ele escreveu; senão a do app. */
+export function infoDaMesa(padrao: InfoDoPais | undefined, ajuste: AjusteDoPais | undefined): InfoDoPais | undefined {
+  return ajuste?.info && temInfo(ajuste.info) ? ajuste.info : padrao
+}
+
+/* ---------------------------------------------------------------------------
+ * Edição das margens
+ * ------------------------------------------------------------------------- */
+
+function copiar(areas: readonly Ponto[][]): Ponto[][] {
+  return areas.map((a) => a.map(([x, y]) => [x, y] as Ponto))
+}
+
+const limitar = (v: number) => Math.min(1, Math.max(0, v))
+
+export function moverPonto(areas: readonly Ponto[][], area: number, indice: number, p: Ponto): Ponto[][] {
+  const nova = copiar(areas)
+  if (nova[area]?.[indice]) nova[area][indice] = [limitar(p[0]), limitar(p[1])]
+  return nova
+}
+
+/** Cria um ponto novo logo depois de `indice` (no meio da aresta até o próximo). */
+export function inserirPonto(areas: readonly Ponto[][], area: number, indice: number, p?: Ponto): { areas: Ponto[][]; novo: number } {
+  const nova = copiar(areas)
+  const a = nova[area]
+  if (!a) return { areas: nova, novo: -1 }
+  const [x0, y0] = a[indice]
+  const [x1, y1] = a[(indice + 1) % a.length]
+  a.splice(indice + 1, 0, p ? [limitar(p[0]), limitar(p[1])] : [(x0 + x1) / 2, (y0 + y1) / 2])
+  return { areas: nova, novo: indice + 1 }
+}
+
+/** Apaga um ponto; uma área nunca fica com menos de 3. */
+export function removerPonto(areas: readonly Ponto[][], area: number, indice: number): Ponto[][] {
+  const nova = copiar(areas)
+  if (nova[area] && nova[area].length > 3) nova[area].splice(indice, 1)
+  return nova
+}
+
+/** Gruda no ponto vizinho mais perto, se estiver dentro do raio — é o que
+ * deixa a fronteira de dois países batendo sem fresta. */
+export function encaixar(p: Ponto, candidatos: readonly Ponto[], raio: number, aspecto = 1): Ponto {
+  let melhor: Ponto = p
+  let menor = raio
+  for (const c of candidatos) {
+    const d = Math.hypot((c[0] - p[0]) * aspecto, c[1] - p[1])
+    if (d < menor) {
+      menor = d
+      melhor = c
+    }
+  }
+  return [melhor[0], melhor[1]]
+}
+
+/** Aproxima (fator < 1) ou afasta a câmera mantendo o ponto `foco` parado. */
+export function zoomEm(camera: Caixa, foco: Ponto, fator: number, minimo = 0.03): Caixa {
+  const w = Math.min(1, Math.max(minimo, camera.w * fator))
+  const k = w / camera.w
+  const h = Math.min(1, camera.h * k)
+  const x = Math.min(1 - w, Math.max(0, foco[0] - (foco[0] - camera.x) * k))
+  const y = Math.min(1 - h, Math.max(0, foco[1] - (foco[1] - camera.y) * k))
+  return { x, y, w, h }
+}

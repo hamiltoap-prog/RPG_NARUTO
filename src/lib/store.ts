@@ -24,7 +24,7 @@ import { caminhoDepoisDeMover, paraGravar } from './pastas'
 import type { ConversaASos, ParticipanteDeVoz } from './voz'
 import type { AmbienteDeVoz } from './efeitosDeVoz'
 import type { Chamada, ResultadoDaBusca, ResultadoDoSaber, SegredosDaChamada } from './chamadas'
-import type { VilaDoMundo } from './mundo'
+import type { AjusteDoPais, AjustesDoMundo, VilaDoMundo } from './mundo'
 import type {
   ActiveCondition,
   AudioTrack,
@@ -190,6 +190,7 @@ const TABLE_SUBCOLLECTIONS = [
   'chamadas',
   'chamadasMestre',
   'vilas',
+  'mundo',
 ]
 
 /** Apaga a mesa e tudo que vive dentro dela. Não tem volta. */
@@ -1590,4 +1591,28 @@ export async function salvarVila(tableId: string, vila: Omit<VilaDoMundo, 'id' |
 
 export async function apagarVila(tableId: string, id: string) {
   await deleteDoc(doc(vilasCol(tableId), id))
+}
+
+/** Margens redesenhadas e informações reescritas pelo mestre, por país. */
+function ajustesDoMundoDoc(tableId: string) {
+  return doc(requireDb(), 'tables', tableId, 'mundo', 'paises')
+}
+
+export function listenAjustesDoMundo(tableId: string, cb: (ajustes: AjustesDoMundo) => void) {
+  return onSnapshot(
+    ajustesDoMundoDoc(tableId),
+    (snap) => cb(snap.exists() ? (snap.data() as AjustesDoMundo) : {}),
+    defaultOnError('ajustes do mapa do mundo'),
+  )
+}
+
+/** Grava só um pedaço (margens ou informações) de um país, substituindo-o inteiro. */
+export async function salvarAjusteDoPais<K extends keyof AjusteDoPais>(tableId: string, paisId: string, campo: K, valor: AjusteDoPais[K]) {
+  const caminho = `${paisId}.${campo}`
+  await setDoc(ajustesDoMundoDoc(tableId), { [paisId]: { [campo]: stripUndefined(valor) } }, { mergeFields: [caminho] })
+}
+
+/** Volta um pedaço do país ao padrão do app. */
+export async function restaurarAjusteDoPais(tableId: string, paisId: string, campo: keyof AjusteDoPais) {
+  await setDoc(ajustesDoMundoDoc(tableId), { [paisId]: { [campo]: deleteField() } }, { merge: true })
 }

@@ -734,3 +734,10 @@ Botão **🌏 Mundo** na ficha do jogador, no painel do mestre e na tela de jogo
 - **Vilas (só o mestre põe):** dentro do país, **+ Vila neste país** e um clique no mapa, que só vale dentro do país. A vila tem nome, link do mapa (opcional, como o fundo das cenas: Drive, Imgur…), descrição e a opção "visível para os jogadores". Clicar na vila abre o mapa dela.
 - Vila escondida só o mestre vê. As regras do banco não deixam o jogador ler as escondidas. O mestre pode mostrar, esconder, editar e apagar a qualquer momento.
 - 📍 = vila sem mapa; 🗺️ = vila com mapa.
+- **Informações do país:** ao abrir um país aparece um cartão com informações gerais, sem amarrar a época da história: quem governa, vila de destaque, título do líder, clima, paisagem, fauna e destaques (`src/data/mundoInfo.ts`). O país sem informação mostra "Informações não disponíveis". A fauna é a típica do clima, não uma lista oficial. O mestre muda o texto da mesa em **✎ Editar informações**. A versão do mestre vale só para aquela mesa, e **Restaurar padrão** volta ao texto do app.
+- **Margens dos países (só o mestre):** **✎ Editar margens** dentro do país.
+  - Arrastar uma bolinha move o ponto. A bolinha pequena no meio de cada lado cria um ponto novo. Duplo clique apaga um ponto, mas a área fica com pelo menos 3 pontos.
+  - O ponto gruda nos pontos dos países vizinhos, que ficam tracejados, para não sobrar fresta nem sobreposição. Segure **Alt** para soltar livre.
+  - A rodinha do mouse e os botões ＋/－ dão zoom, arrastar o fundo move o mapa e ⤢ volta ao enquadramento. **Ctrl+Z** ou ↶ desfaz.
+  - **Salvar** grava as margens da mesa. **Cancelar** descarta, e **Restaurar padrão** volta ao contorno que vem com o app.
+- As informações e margens editadas ficam no documento `mundo/paises` da mesa. Todos da mesa leem, só o mestre grava.

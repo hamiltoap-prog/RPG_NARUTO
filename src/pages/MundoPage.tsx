@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Badge, Button, Input, Textarea } from '../components/ui'
 import { DiceOverlay } from '../components/DiceOverlay'
@@ -9,20 +9,42 @@ import { AvisoDoDrive } from '../components/AvisoDoDrive'
 import { firebaseConfigured } from '../firebase'
 import { useAuthUid } from '../hooks/useAuth'
 import { MAPA_DO_MUNDO, PAISES } from '../data/mundo'
+import { INFO_DOS_PAISES } from '../data/mundoInfo'
 import {
+  CAMPOS_DA_INFO,
   NOME_MAXIMO_DA_VILA,
+  SEM_INFORMACAO,
+  aplicarAjustes,
+  areasParaGravar,
   caixaDoPais,
   caminhoSvg,
   dentroDoPais,
+  encaixar,
   enquadrar,
+  infoDaMesa,
+  inserirPonto,
   interpolar,
+  moverPonto,
+  removerPonto,
+  temInfo,
+  zoomEm,
+  type AjustesDoMundo,
   type Caixa,
+  type InfoDoPais,
   type PaisDoMundo,
   type Ponto,
   type VilaDoMundo,
 } from '../lib/mundo'
 import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
-import { apagarVila, listenTable, listenVilas, salvarVila } from '../lib/store'
+import {
+  apagarVila,
+  listenAjustesDoMundo,
+  listenTable,
+  listenVilas,
+  restaurarAjusteDoPais,
+  salvarAjusteDoPais,
+  salvarVila,
+} from '../lib/store'
 import type { GameTable } from '../types'
 
 /**
@@ -49,8 +71,12 @@ export function MundoPage() {
   const ehMestre = Boolean(uid && table && table.gmUid === uid)
   const mesaPronta = Boolean(table && uid)
   useEffect(() => (mesaPronta ? listenVilas(tableId, ehMestre, setVilas) : undefined), [tableId, ehMestre, mesaPronta])
+  const [ajustes, setAjustes] = useState<AjustesDoMundo>({})
+  useEffect(() => (mesaPronta ? listenAjustesDoMundo(tableId, setAjustes) : undefined), [tableId, mesaPronta])
+  // Os países da mesa: o contorno do app, ou o que o mestre redesenhou.
+  const paises = useMemo(() => aplicarAjustes(PAISES, ajustes), [ajustes])
 
-  const pais = PAISES.find((p) => p.id === params.get('pais'))
+  const pais = paises.find((p) => p.id === params.get('pais'))
   const vila = vilas.find((v) => v.id === params.get('vila'))
 
   function ir(paisId?: string, vilaId?: string) {
@@ -101,7 +127,7 @@ export function MundoPage() {
       {pais && vila ? (
         <VistaDaVila tableId={tableId} pais={pais} vila={vila} ehMestre={ehMestre} voltar={() => ir(pais.id)} />
       ) : (
-        <VistaDoMapa tableId={tableId} pais={pais} vilas={vilas} ehMestre={ehMestre} ir={ir} />
+        <VistaDoMapa tableId={tableId} paises={paises} ajustes={ajustes} pais={pais} vilas={vilas} ehMestre={ehMestre} ir={ir} />
       )}
     </div>
   )
@@ -113,12 +139,16 @@ export function MundoPage() {
 
 function VistaDoMapa({
   tableId,
+  paises,
+  ajustes,
   pais,
   vilas,
   ehMestre,
   ir,
 }: {
   tableId: string
+  paises: PaisDoMundo[]
+  ajustes: AjustesDoMundo
   pais: PaisDoMundo | undefined
   vilas: VilaDoMundo[]
   ehMestre: boolean
@@ -127,14 +157,33 @@ function VistaDoMapa({
   const [sobre, setSobre] = useState<string | null>(null)
   const [colocando, setColocando] = useState(false)
   const [nova, setNova] = useState<Ponto | null>(null)
+  const [editandoInfo, setEditandoInfo] = useState(false)
+  // Editor de margens: o rascunho existe só enquanto se edita.
+  const [rascunho, setRascunho] = useState<Ponto[][] | null>(null)
+  const historico = useRef<Ponto[][][]>([])
+  const arrasto = useRef<
+    | { tipo: 'ponto'; area: number; indice: number; antes?: Ponto[][] }
+    | { tipo: 'fundo'; inicio: [number, number]; base: Caixa; pxPorUnidade: number }
+    | null
+  >(null)
+  const [cameraManual, setCameraManual] = useState<Caixa | null>(null)
+  const [salvando, setSalvando] = useState(false)
+
+  const editando = rascunho !== null && Boolean(pais)
+  const areasDoPais = pais ? (rascunho ?? pais.areas) : []
   const alvo = useMemo(() => (pais ? enquadrar(caixaDoPais(pais)) : MUNDO_INTEIRO), [pais])
-  const camera = useCamera(alvo)
+  const animada = useCamera(alvo)
+  const camera = cameraManual ?? animada
   const svgRef = useRef<SVGSVGElement | null>(null)
 
-  // Trocar de país cancela o que estava sendo posto.
+  // Trocar de país cancela o que estava sendo feito.
   useEffect(() => {
     setColocando(false)
     setNova(null)
+    setEditandoInfo(false)
+    setRascunho(null)
+    setCameraManual(null)
+    historico.current = []
   }, [pais?.id])
   useEffect(() => {
     if (!colocando) return
@@ -142,32 +191,151 @@ function VistaDoMapa({
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [colocando])
+  useEffect(() => {
+    if (!editando) return
+    const desfazerComTeclado = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        desfazer()
+      }
+    }
+    window.addEventListener('keydown', desfazerComTeclado)
+    return () => window.removeEventListener('keydown', desfazerComTeclado)
+  })
 
-  function pontoDoClique(e: MouseEvent<SVGSVGElement>): Ponto | null {
+  // Roda do mouse aproxima, só na edição. Ouvinte nativo para poder segurar a página.
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg || !editando) return
+    const roda = (e: WheelEvent) => {
+      e.preventDefault()
+      const foco = pontoDaTela(e.clientX, e.clientY)
+      if (!foco) return
+      setCameraManual((c) => zoomEm(c ?? camera, foco, e.deltaY > 0 ? 1.15 : 1 / 1.15))
+    }
+    svg.addEventListener('wheel', roda, { passive: false })
+    return () => svg.removeEventListener('wheel', roda)
+  })
+
+  function pontoDaTela(clientX: number, clientY: number): Ponto | null {
     const svg = svgRef.current
     const ctm = svg?.getScreenCTM()
     if (!svg || !ctm) return null
     const pt = svg.createSVGPoint()
-    pt.x = e.clientX
-    pt.y = e.clientY
+    pt.x = clientX
+    pt.y = clientY
     const p = pt.matrixTransform(ctm.inverse())
     return [p.x / W, p.y / H]
   }
 
   function clicarNoMapa(e: MouseEvent<SVGSVGElement>) {
     if (!colocando || !pais) return
-    const p = pontoDoClique(e)
+    const p = pontoDaTela(e.clientX, e.clientY)
     if (p && dentroDoPais(p, pais)) {
       setNova(p)
       setColocando(false)
     }
   }
 
+  /* ----- Edição das margens ----- */
+
+  // Pontos dos outros países: a fronteira gruda neles.
+  const vizinhos = useMemo(
+    () => (pais ? paises.filter((p) => p.id !== pais.id).flatMap((p) => p.areas.flat()) : []),
+    [paises, pais],
+  )
+
+  function comecarEdicao() {
+    if (!pais) return
+    historico.current = []
+    setRascunho(pais.areas.map((a) => a.map(([x, y]) => [x, y] as Ponto)))
+    setColocando(false)
+    setNova(null)
+  }
+  function guardarNoHistorico() {
+    if (rascunho) historico.current = [...historico.current.slice(-80), rascunho]
+  }
+  function desfazer() {
+    const anterior = historico.current.pop()
+    if (anterior) setRascunho(anterior)
+  }
+  function sairDaEdicao() {
+    setRascunho(null)
+    setCameraManual(null)
+    historico.current = []
+  }
+  async function salvarMargens() {
+    if (!pais || !rascunho) return
+    setSalvando(true)
+    try {
+      await salvarAjusteDoPais(tableId, pais.id, 'areas', areasParaGravar(rascunho))
+      sairDaEdicao()
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  function pegarPonto(e: PointerEvent<SVGElement>, area: number, indice: number) {
+    e.stopPropagation()
+    // Vai para o histórico só se o ponto se mexer de fato (um clique à toa
+    // não pode virar um "desfazer" que não desfaz nada).
+    // O ponteiro só é preso ao mapa quando o arraste começa (em moverNoMapa):
+    // preso já no toque, o duplo clique iria para o mapa e não para o ponto.
+    arrasto.current = { tipo: 'ponto', area, indice, antes: rascunho ?? undefined }
+  }
+  function criarPonto(e: PointerEvent<SVGElement>, area: number, indice: number) {
+    if (!rascunho) return
+    e.stopPropagation()
+    guardarNoHistorico()
+    const { areas, novo } = inserirPonto(rascunho, area, indice)
+    setRascunho(areas)
+    arrasto.current = { tipo: 'ponto', area, indice: novo }
+    svgRef.current?.setPointerCapture(e.pointerId)
+  }
+  function apertarFundo(e: PointerEvent<SVGSVGElement>) {
+    if (!editando) return
+    const ctm = svgRef.current?.getScreenCTM()
+    if (!ctm) return
+    arrasto.current = { tipo: 'fundo', inicio: [e.clientX, e.clientY], base: camera, pxPorUnidade: ctm.a }
+    svgRef.current?.setPointerCapture(e.pointerId)
+  }
+  function moverNoMapa(e: PointerEvent<SVGSVGElement>) {
+    const a = arrasto.current
+    if (!a || !rascunho) return
+    if (a.tipo === 'fundo') {
+      const dx = (e.clientX - a.inicio[0]) / a.pxPorUnidade / W
+      const dy = (e.clientY - a.inicio[1]) / a.pxPorUnidade / H
+      const { base } = a
+      setCameraManual({
+        ...base,
+        x: Math.min(1 - base.w, Math.max(0, base.x - dx)),
+        y: Math.min(1 - base.h, Math.max(0, base.y - dy)),
+      })
+      return
+    }
+    let p = pontoDaTela(e.clientX, e.clientY)
+    const ctm = svgRef.current?.getScreenCTM()
+    if (!p || !ctm) return
+    // Alt solta o ímã, para quem quer ajustar um ponto colado no vizinho.
+    if (!e.altKey) p = encaixar(p, vizinhos, 9 / ctm.a / H, W / H)
+    if (a.antes) {
+      historico.current = [...historico.current.slice(-80), a.antes]
+      a.antes = undefined
+      svgRef.current?.setPointerCapture(e.pointerId)
+    }
+    setRascunho(moverPonto(rascunho, a.area, a.indice, p))
+  }
+  function soltar(e: PointerEvent<SVGSVGElement>) {
+    if (svgRef.current?.hasPointerCapture(e.pointerId)) svgRef.current.releasePointerCapture(e.pointerId)
+    arrasto.current = null
+  }
+
   const vb = `${camera.x * W} ${camera.y * H} ${camera.w * W} ${camera.h * H}`
-  // Marcas das vilas no tamanho da câmera: ficam do mesmo tamanho na tela.
+  // Marcas no tamanho da câmera: ficam do mesmo tamanho na tela.
   const escala = camera.w * W
   const doPais = pais ? vilas.filter((v) => v.paisId === pais.id) : []
-  const nomeSobre = PAISES.find((p) => p.id === sobre)?.nome
+  const nomeSobre = paises.find((p) => p.id === sobre)?.nome
+  const caminhoAtual = pais ? caminhoSvg(areasDoPais, W, H) : ''
 
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -175,10 +343,15 @@ function VistaDoMapa({
         <svg
           ref={svgRef}
           data-mapa-mundo={pais?.id ?? 'mundo'}
+          data-editando-margens={editando || undefined}
           viewBox={vb}
           preserveAspectRatio="xMidYMid meet"
-          className={`h-full w-full select-none ${colocando ? 'cursor-crosshair' : ''}`}
+          className={`h-full w-full select-none ${colocando ? 'cursor-crosshair' : ''} ${editando ? 'cursor-grab touch-none' : ''}`}
           onClick={clicarNoMapa}
+          onPointerDown={apertarFundo}
+          onPointerMove={moverNoMapa}
+          onPointerUp={soltar}
+          onPointerCancel={soltar}
         >
           <image href={MAPA_DO_MUNDO.url} x={0} y={0} width={W} height={H} />
 
@@ -187,27 +360,39 @@ function VistaDoMapa({
               <defs>
                 <mask id="fora-do-pais">
                   <rect x={0} y={0} width={W} height={H} fill="white" />
-                  <path d={caminhoSvg(pais.areas, W, H)} fill="black" />
+                  <path d={caminhoAtual} fill="black" />
                 </mask>
               </defs>
-              <rect x={0} y={0} width={W} height={H} fill="black" opacity={0.55} mask="url(#fora-do-pais)" pointerEvents="none" />
+              <rect
+                x={0}
+                y={0}
+                width={W}
+                height={H}
+                fill="black"
+                opacity={editando ? 0.35 : 0.55}
+                mask="url(#fora-do-pais)"
+                pointerEvents="none"
+              />
             </>
           )}
 
-          {PAISES.map((p) => {
+          {paises.map((p) => {
             const atual = p.id === pais?.id
-            const destacado = !atual && sobre === p.id
+            const destacado = !atual && sobre === p.id && !editando
             return (
               <path
                 key={p.id}
                 data-pais={p.id}
-                d={caminhoSvg(p.areas, W, H)}
-                fill={destacado ? 'rgba(255,122,24,0.22)' : 'transparent'}
-                stroke={atual ? 'var(--orange)' : destacado ? 'rgba(255,170,90,0.9)' : 'transparent'}
-                strokeWidth={atual ? 2.5 : 2}
+                d={atual ? caminhoAtual : caminhoSvg(p.areas, W, H)}
+                fill={destacado ? 'rgba(255,122,24,0.22)' : atual && editando ? 'rgba(255,122,24,0.12)' : 'transparent'}
+                stroke={
+                  atual ? 'var(--orange)' : editando ? 'rgba(255,255,255,0.55)' : destacado ? 'rgba(255,170,90,0.9)' : 'transparent'
+                }
+                strokeWidth={atual ? 2.5 : editando ? 1 : 2}
+                strokeDasharray={editando && !atual ? '4 3' : undefined}
                 vectorEffect="non-scaling-stroke"
-                className={atual ? '' : 'cursor-pointer'}
-                pointerEvents={atual && !colocando ? 'none' : 'visiblePainted'}
+                className={atual || editando ? '' : 'cursor-pointer'}
+                pointerEvents={editando || (atual && !colocando) ? 'none' : 'visiblePainted'}
                 onMouseEnter={() => setSobre(p.id)}
                 onMouseLeave={() => setSobre((s) => (s === p.id ? null : s))}
                 onClick={(e) => {
@@ -221,56 +406,98 @@ function VistaDoMapa({
             )
           })}
 
-          {vilas.map((v) => {
-            const daqui = pais ? v.paisId === pais.id : true
-            if (!daqui) return null
-            return (
-              <g
-                key={v.id}
-                data-vila={v.nome}
-                className="cursor-pointer"
-                opacity={v.visivel ? 1 : 0.6}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  ir(v.paisId, v.id)
-                }}
-              >
-                <circle
-                  cx={v.x * W}
-                  cy={v.y * H}
-                  r={escala * (pais ? 0.011 : 0.006)}
-                  fill={v.mapaUrl ? 'var(--orange)' : '#f5e6c8'}
-                  stroke="#2a1606"
-                  strokeWidth={escala * 0.0025}
-                  strokeDasharray={v.visivel ? undefined : `${escala * 0.004} ${escala * 0.003}`}
-                />
-                {pais && (
-                  <text
-                    x={v.x * W}
-                    y={v.y * H - escala * 0.018}
-                    textAnchor="middle"
-                    fontSize={escala * 0.024}
-                    fontWeight={700}
-                    fill="#fff7e8"
+          {!editando &&
+            vilas.map((v) => {
+              if (pais && v.paisId !== pais.id) return null
+              return (
+                <g
+                  key={v.id}
+                  data-vila={v.nome}
+                  className="cursor-pointer"
+                  opacity={v.visivel ? 1 : 0.6}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    ir(v.paisId, v.id)
+                  }}
+                >
+                  <circle
+                    cx={v.x * W}
+                    cy={v.y * H}
+                    r={escala * (pais ? 0.011 : 0.006)}
+                    fill={v.mapaUrl ? 'var(--orange)' : '#f5e6c8'}
                     stroke="#2a1606"
-                    strokeWidth={escala * 0.005}
-                    paintOrder="stroke"
-                    className="font-serif"
-                  >
-                    {v.nome}
-                    {!v.visivel && ' (oculta)'}
-                  </text>
-                )}
+                    strokeWidth={escala * 0.0025}
+                    strokeDasharray={v.visivel ? undefined : `${escala * 0.004} ${escala * 0.003}`}
+                  />
+                  {pais && (
+                    <text
+                      x={v.x * W}
+                      y={v.y * H - escala * 0.018}
+                      textAnchor="middle"
+                      fontSize={escala * 0.024}
+                      fontWeight={700}
+                      fill="#fff7e8"
+                      stroke="#2a1606"
+                      strokeWidth={escala * 0.005}
+                      paintOrder="stroke"
+                      className="font-serif"
+                    >
+                      {v.nome}
+                      {!v.visivel && ' (oculta)'}
+                    </text>
+                  )}
+                </g>
+              )
+            })}
+
+          {editando &&
+            areasDoPais.map((area, ai) => (
+              <g key={ai}>
+                {/* Pontinhos no meio das arestas: puxar cria um ponto novo. */}
+                {area.map(([x, y], i) => {
+                  const [x2, y2] = area[(i + 1) % area.length]
+                  return (
+                    <circle
+                      key={`m${i}`}
+                      data-meio={`${ai}:${i}`}
+                      cx={((x + x2) / 2) * W}
+                      cy={((y + y2) / 2) * H}
+                      r={escala * 0.0035}
+                      fill="var(--orange)"
+                      opacity={0.45}
+                      className="cursor-copy"
+                      onPointerDown={(e) => criarPonto(e, ai, i)}
+                    />
+                  )
+                })}
+                {area.map(([x, y], i) => (
+                  <circle
+                    key={`p${i}`}
+                    data-vertice={`${ai}:${i}`}
+                    cx={x * W}
+                    cy={y * H}
+                    r={escala * 0.0055}
+                    fill="#fff7e8"
+                    stroke="var(--orange)"
+                    strokeWidth={escala * 0.002}
+                    className="cursor-move"
+                    onPointerDown={(e) => pegarPonto(e, ai, i)}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation()
+                      guardarNoHistorico()
+                      setRascunho(removerPonto(areasDoPais, ai, i))
+                    }}
+                  />
+                ))}
               </g>
-            )
-          })}
+            ))}
 
           {nova && (
             <circle cx={nova[0] * W} cy={nova[1] * H} r={escala * 0.012} fill="none" stroke="var(--orange)" strokeWidth={escala * 0.004} />
           )}
         </svg>
 
-        {nomeSobre && sobre !== pais?.id && (
+        {nomeSobre && sobre !== pais?.id && !editando && (
           <div className="pointer-events-none absolute left-4 top-4 rounded-md bg-black/70 px-3 py-1 font-serif text-orange-100">
             {nomeSobre}
           </div>
@@ -278,6 +505,26 @@ function VistaDoMapa({
         {colocando && pais && (
           <div data-aviso-vila className="absolute inset-x-0 top-4 mx-auto w-fit rounded-md bg-black/80 px-4 py-2 text-sm text-orange-100">
             Clique dentro de {pais.nome} para pôr a vila · Esc cancela
+          </div>
+        )}
+        {editando && (
+          <div className="absolute right-4 top-4 flex flex-col gap-1">
+            {(
+              [
+                ['＋', 'Aproximar', () => setCameraManual(zoomEm(camera, [camera.x + camera.w / 2, camera.y + camera.h / 2], 0.8))],
+                ['－', 'Afastar', () => setCameraManual(zoomEm(camera, [camera.x + camera.w / 2, camera.y + camera.h / 2], 1.25))],
+                ['⤢', 'Enquadrar o país', () => setCameraManual(null)],
+              ] as [string, string, () => void][]
+            ).map(([icone, titulo, acao]) => (
+              <button
+                key={titulo}
+                title={titulo}
+                className="h-9 w-9 rounded-md bg-black/75 text-lg text-orange-100 hover:bg-black"
+                onClick={acao}
+              >
+                {icone}
+              </button>
+            ))}
           </div>
         )}
       </div>
@@ -288,7 +535,7 @@ function VistaDoMapa({
             <p className="font-display text-xs uppercase tracking-[0.12em] text-[color:var(--orange)]">Países</p>
             <p className="text-xs text-orange-300/60">Toque num país no mapa (ou aqui) para chegar mais perto.</p>
             <ul className="flex flex-wrap gap-1.5">
-              {PAISES.map((p) => {
+              {paises.map((p) => {
                 const n = vilas.filter((v) => v.paisId === p.id).length
                 return (
                   <li key={p.id}>
@@ -307,9 +554,64 @@ function VistaDoMapa({
               })}
             </ul>
           </>
+        ) : editando ? (
+          <div data-editor-margens className="flex flex-col gap-2">
+            <p className="font-serif text-xl text-orange-50">Margens: {pais.nome}</p>
+            <ul className="list-disc pl-4 text-xs leading-relaxed text-orange-200/80">
+              <li>Arraste os pontos brancos.</li>
+              <li>Puxe um pontinho laranja (no meio de uma aresta) para criar um ponto novo.</li>
+              <li>Duplo clique num ponto apaga.</li>
+              <li>Perto do ponto de um vizinho, gruda nele (segure Alt para soltar).</li>
+              <li>Roda do mouse aproxima; arraste o fundo para andar.</li>
+            </ul>
+            <div className="flex flex-wrap gap-1.5">
+              <Button variant="secondary" data-desfazer-margem disabled={historico.current.length === 0} onClick={desfazer}>
+                ↶ Desfazer
+              </Button>
+              <Button variant="primary" data-salvar-margens disabled={salvando} onClick={() => void salvarMargens()}>
+                Salvar margens
+              </Button>
+              <Button variant="ghost" data-cancelar-margens onClick={sairDaEdicao}>
+                Cancelar
+              </Button>
+            </div>
+            {ajustes[pais.id]?.areas && (
+              <Button
+                variant="ghost"
+                data-restaurar-margens
+                className="self-start text-xs"
+                onClick={() => {
+                  if (!window.confirm(`Voltar as margens de ${pais.nome} ao desenho original do app?`)) return
+                  sairDaEdicao()
+                  void restaurarAjusteDoPais(tableId, pais.id, 'areas')
+                }}
+              >
+                Voltar ao contorno original
+              </Button>
+            )}
+          </div>
         ) : (
           <>
             <p className="font-serif text-xl text-orange-50">{pais.nome}</p>
+            {editandoInfo ? (
+              <FormDaInfo
+                inicial={infoDaMesa(INFO_DOS_PAISES[pais.id], ajustes[pais.id]) ?? {}}
+                temAjuste={Boolean(ajustes[pais.id]?.info)}
+                salvar={async (info) => {
+                  await salvarAjusteDoPais(tableId, pais.id, 'info', info)
+                  setEditandoInfo(false)
+                }}
+                restaurar={async () => {
+                  await restaurarAjusteDoPais(tableId, pais.id, 'info')
+                  setEditandoInfo(false)
+                }}
+                cancelar={() => setEditandoInfo(false)}
+              />
+            ) : (
+              <CartaoDoPais info={infoDaMesa(INFO_DOS_PAISES[pais.id], ajustes[pais.id])} />
+            )}
+
+            <p className="font-display text-xs uppercase tracking-[0.12em] text-[color:var(--orange)]">Lugares</p>
             {doPais.length === 0 && !nova && (
               <p className="text-xs text-orange-300/60">
                 {ehMestre ? 'Nenhuma vila marcada ainda.' : 'O mestre ainda não marcou lugares aqui.'}
@@ -334,9 +636,19 @@ function VistaDoMapa({
             </ul>
 
             {ehMestre && !nova && (
-              <Button variant={colocando ? 'primary' : 'secondary'} data-por-vila onClick={() => setColocando(!colocando)}>
-                {colocando ? 'Clique no mapa… (cancelar)' : '+ Vila neste país'}
-              </Button>
+              <div className="flex flex-col gap-1.5">
+                <Button variant={colocando ? 'primary' : 'secondary'} data-por-vila onClick={() => setColocando(!colocando)}>
+                  {colocando ? 'Clique no mapa… (cancelar)' : '+ Vila neste país'}
+                </Button>
+                {!editandoInfo && (
+                  <Button variant="secondary" data-editar-info onClick={() => setEditandoInfo(true)}>
+                    ✎ Editar informações
+                  </Button>
+                )}
+                <Button variant="secondary" data-editar-margens onClick={comecarEdicao}>
+                  ✎ Editar margens
+                </Button>
+              </div>
             )}
             {ehMestre && nova && (
               <FormDaVila
@@ -352,6 +664,97 @@ function VistaDoMapa({
           </>
         )}
       </aside>
+    </div>
+  )
+}
+
+/** As informações do país, campo por campo; o que faltar fica dito. */
+function CartaoDoPais({ info }: { info: InfoDoPais | undefined }) {
+  if (!temInfo(info)) {
+    return (
+      <p data-info-pais="vazia" className="text-sm italic text-orange-300/60">
+        {SEM_INFORMACAO}.
+      </p>
+    )
+  }
+  return (
+    <div data-info-pais className="flex flex-col gap-2 text-sm">
+      {info?.resumo && <p className="text-orange-100/90">{info.resumo}</p>}
+      <dl className="flex flex-col gap-1.5">
+        {CAMPOS_DA_INFO.map(({ chave, rotulo }) => {
+          const valor = info?.[chave]?.trim()
+          return (
+            <div key={chave} data-campo-info={chave}>
+              <dt className="font-display text-[10px] uppercase tracking-[0.12em] text-orange-400/70">{rotulo}</dt>
+              <dd className={valor ? 'text-orange-50' : 'italic text-orange-300/50'}>{valor || SEM_INFORMACAO}</dd>
+            </div>
+          )
+        })}
+      </dl>
+    </div>
+  )
+}
+
+function FormDaInfo({
+  inicial,
+  temAjuste,
+  salvar,
+  restaurar,
+  cancelar,
+}: {
+  inicial: InfoDoPais
+  temAjuste: boolean
+  salvar: (info: InfoDoPais) => Promise<void>
+  restaurar: () => Promise<void>
+  cancelar: () => void
+}) {
+  const [info, setInfo] = useState<InfoDoPais>(inicial)
+  const [salvando, setSalvando] = useState(false)
+  const campos = [{ chave: 'resumo' as const, rotulo: 'Resumo' }, ...CAMPOS_DA_INFO]
+
+  async function enviar() {
+    setSalvando(true)
+    try {
+      const limpo: InfoDoPais = {}
+      for (const { chave } of campos) {
+        const v = info[chave]?.trim()
+        if (v) limpo[chave] = v.slice(0, 600)
+      }
+      await salvar(limpo)
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  return (
+    <div data-form-info className="flex flex-col gap-2">
+      {campos.map(({ chave, rotulo }) => (
+        <label key={chave} className="flex flex-col gap-1 text-xs text-orange-300/70">
+          {rotulo}
+          <Textarea
+            data-info-campo={chave}
+            rows={chave === 'resumo' || chave === 'destaques' ? 3 : 2}
+            value={info[chave] ?? ''}
+            maxLength={600}
+            placeholder={SEM_INFORMACAO}
+            onChange={(e) => setInfo({ ...info, [chave]: e.target.value })}
+          />
+        </label>
+      ))}
+      <p className="text-[11px] text-orange-300/50">Campo vazio aparece como "{SEM_INFORMACAO}". Vale só para esta mesa.</p>
+      <div className="flex flex-wrap gap-1.5">
+        <Button variant="primary" data-salvar-info disabled={salvando} onClick={() => void enviar()}>
+          Salvar
+        </Button>
+        <Button variant="ghost" onClick={cancelar}>
+          Cancelar
+        </Button>
+        {temAjuste && (
+          <Button variant="ghost" data-restaurar-info className="text-xs" onClick={() => void restaurar()}>
+            Voltar ao texto do app
+          </Button>
+        )}
+      </div>
     </div>
   )
 }

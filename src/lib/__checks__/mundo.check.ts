@@ -71,3 +71,38 @@ const ok = (c: boolean, m: string) => {
 }
 
 console.log('mundo: ok')
+
+// --- Ajustes do mestre e edição das margens
+{
+  const { aplicarAjustes, areasDoBanco, areasParaGravar, encaixar, infoDaMesa, inserirPonto, moverPonto, removerPonto, temInfo, zoomEm } =
+    await import('../mundo')
+  const { INFO_DOS_PAISES } = await import('../../data/mundoInfo')
+  const tri: Ponto[][] = [[[0.1, 0.1], [0.3, 0.1], [0.2, 0.3]]]
+  const ida = areasDoBanco(areasParaGravar(tri))
+  ok(JSON.stringify(ida) === JSON.stringify(tri), 'gravar e ler as margens volta igual')
+  ok(areasDoBanco([{ p: [0, 0, 1, 1] }]) === undefined, 'área com menos de 3 pontos é descartada')
+  const ajustados = aplicarAjustes(PAISES, { mel: { areas: areasParaGravar(tri) } })
+  ok(JSON.stringify(ajustados.find((p) => p.id === 'mel')!.areas) === JSON.stringify(tri), 'a margem do mestre passa por cima')
+  ok(ajustados.find((p) => p.id === 'fogo') === PAISES.find((p) => p.id === 'fogo'), 'os outros países ficam como estão')
+
+  const movido = moverPonto(tri, 0, 0, [0.15, 2])
+  ok(movido[0][0][1] === 1 && tri[0][0][1] === 0.1, 'mover não sai da imagem e não mexe no original')
+  const { areas, novo } = inserirPonto(tri, 0, 0)
+  ok(areas[0].length === 4 && novo === 1 && Math.abs(areas[0][1][0] - 0.2) < 1e-9, 'inserir cria o ponto no meio da aresta')
+  ok(removerPonto(tri, 0, 0)[0].length === 3, 'nunca fica com menos de 3 pontos')
+  ok(removerPonto(areas, 0, 1)[0].length === 3, 'apagar tira o ponto')
+  const grudou = encaixar([0.5, 0.5], [[0.505, 0.5], [0.9, 0.9]], 0.01)
+  ok(grudou[0] === 0.505, 'gruda no vizinho perto')
+  ok(encaixar([0.5, 0.5], [[0.6, 0.5]], 0.01)[0] === 0.5, 'longe não gruda')
+  const z = zoomEm({ x: 0, y: 0, w: 1, h: 1 }, [0.5, 0.5], 0.5)
+  ok(Math.abs(z.w - 0.5) < 1e-9 && Math.abs(z.x - 0.25) < 1e-9, 'zoom no centro')
+
+  // Informações: todo país tem entrada; os sem informação ficam vazios.
+  for (const p of PAISES) ok(p.id in INFO_DOS_PAISES, `${p.id} tem entrada de informações`)
+  ok(!temInfo(INFO_DOS_PAISES.mel) && !temInfo(INFO_DOS_PAISES.nevoa), 'Mel e Névoa: informações não disponíveis')
+  ok(temInfo(INFO_DOS_PAISES.fogo) && /Hokage/.test(INFO_DOS_PAISES.fogo!.lider!), 'Fogo tem o Hokage')
+  ok(infoDaMesa(INFO_DOS_PAISES.fogo, { info: { clima: 'Frio' } })!.clima === 'Frio', 'o texto do mestre passa por cima')
+  ok(infoDaMesa(INFO_DOS_PAISES.fogo, { info: {} }) === INFO_DOS_PAISES.fogo, 'texto vazio do mestre volta ao do app')
+}
+
+console.log('mundo (edição): ok')

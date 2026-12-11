@@ -254,6 +254,12 @@ service cloud.firestore {
 
       // Mapa do mundo: vilas que o mestre põe nos países. Escondida só o
       // mestre lê; quem escreve é só o mestre.
+      // Margens e informações dos países, ajustadas pelo mestre.
+      match /mundo/{docId} {
+        allow read: if signedIn();
+        allow write: if isGM(tableId);
+      }
+
       match /vilas/{vilaId} {
         allow read: if isGM(tableId) || (signedIn() && resource.data.visivel == true);
         allow write: if isGM(tableId);
