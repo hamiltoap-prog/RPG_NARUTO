@@ -43,9 +43,11 @@ export function PainelDaCall() {
       >
         <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${falam.length ? 'voz-pulso bg-emerald-400' : 'bg-emerald-700'}`} />
         <span className="truncate text-orange-200">
-          {voz.mudo ? '🔇 ' : '🎙 '}
+          {voz.mudo || voz.silenciadoPeloMestre ? '🔇 ' : '🎙 '}
           {falam.length ? falam.join(', ') : `call (${voz.participantes.length})`}
         </span>
+        {voz.privadoCom && <span className="text-amber-300">🔒</span>}
+        {voz.ehMestre && voz.pedidos.length > 0 && <span className="rounded-sm bg-amber-500 px-1 text-[10px] font-bold text-black">🙋 {voz.pedidos.length}</span>}
       </button>
     )
   }
@@ -61,6 +63,8 @@ export function PainelDaCall() {
         </button>
       </div>
 
+      <ConversaEPedidos />
+
       <div className="flex flex-col gap-1" data-lista-call>
         {voz.participantes.map((p) => (
           <Linha key={p.uid} p={p} ajustes={ajustes} />
@@ -68,8 +72,15 @@ export function PainelDaCall() {
       </div>
 
       <div className="flex gap-1.5">
-        <Button variant={voz.mudo ? 'primary' : 'secondary'} className="flex-1 py-1 text-[11px]" onClick={voz.alternarMudo} data-mutar-call>
-          {voz.mudo ? '🔇 Desmutar' : '🎤 Mutar'}
+        <Button
+          variant={voz.mudo || voz.silenciadoPeloMestre ? 'primary' : 'secondary'}
+          className="flex-1 py-1 text-[11px]"
+          onClick={voz.alternarMudo}
+          disabled={voz.silenciadoPeloMestre}
+          title={voz.silenciadoPeloMestre ? 'O mestre silenciou você; só ele libera.' : undefined}
+          data-mutar-call
+        >
+          {voz.silenciadoPeloMestre ? '🔇 Silenciado pelo mestre' : voz.mudo ? '🔇 Desmutar' : '🎤 Mutar'}
         </Button>
         <Button variant="ghost" className="px-2 py-1 text-[11px]" onClick={() => setAjustes((a) => !a)} title="Microfone e volumes" data-ajustes-call>
           ⚙
@@ -107,7 +118,29 @@ function Linha({ p, ajustes }: { p: ParticipanteDeVoz; ajustes: boolean }) {
             sem conexão
           </span>
         )}
-        {p.mudo && <span title="mutado">🔇</span>}
+        {(p.mudo || voz.silenciados.includes(p.uid)) && (
+          <span title={voz.silenciados.includes(p.uid) ? 'silenciado pelo mestre' : 'mutado'}>🔇</span>
+        )}
+        {voz.ehMestre && !eu && (
+          <span className="flex shrink-0 items-center gap-1">
+            <button
+              className={`rounded-sm px-1 text-[10px] ${voz.silenciados.includes(p.uid) ? 'bg-red-900/60 text-red-200' : 'text-orange-400/70 hover:text-white'}`}
+              title={voz.silenciados.includes(p.uid) ? 'Liberar a voz' : 'Silenciar (só você libera)'}
+              onClick={() => voz.silenciar(p.uid, !voz.silenciados.includes(p.uid))}
+              data-silenciar={p.nome}
+            >
+              {voz.silenciados.includes(p.uid) ? 'liberar' : 'mutar'}
+            </button>
+            <button
+              className={`rounded-sm px-1 text-[10px] ${voz.privadoCom === p.uid ? 'bg-amber-600/60 text-white' : 'text-orange-400/70 hover:text-white'}`}
+              title={voz.privadoCom === p.uid ? 'Voltar a falar com a mesa' : 'Conversa a sós: só vocês dois se ouvem. Ninguém mais fica sabendo.'}
+              onClick={() => (voz.privadoCom === p.uid ? voz.fecharConversa() : voz.abrirConversa(p.uid))}
+              data-a-sos={p.nome}
+            >
+              {voz.privadoCom === p.uid ? '🔒 mesa' : 'a sós'}
+            </button>
+          </span>
+        )}
       </div>
       {ajustes && !eu && (
         <label className="flex items-center gap-2 pl-4 text-[10px] text-orange-400/60">
@@ -124,6 +157,44 @@ function Linha({ p, ajustes }: { p: ParticipanteDeVoz; ajustes: boolean }) {
         </label>
       )}
     </div>
+  )
+}
+
+/**
+ * Conversa a sós e pedidos. Tudo aqui aparece SÓ para o mestre e para o
+ * jogador envolvido: o resto da mesa não vê nenhum sinal.
+ */
+function ConversaEPedidos() {
+  const voz = useVoz()
+  const nomeDe = (uid: string) => voz.participantes.find((p) => p.uid === uid)?.nome ?? 'alguém'
+  return (
+    <>
+      {voz.privadoCom && (
+        <div className="flex flex-col gap-1 rounded-sm border border-amber-500/40 bg-amber-950/40 p-2 text-amber-100" data-conversa-a-sos>
+          <span>
+            🔒 {voz.ehMestre ? `A sós com ${nomeDe(voz.privadoCom)}` : 'Conversa a sós com o mestre'} — só vocês dois se ouvem. A mesa não
+            vê nada.
+          </span>
+          {voz.ehMestre && (
+            <button className="self-start text-[11px] text-amber-300 hover:text-white" onClick={voz.fecharConversa}>
+              voltar a falar com a mesa
+            </button>
+          )}
+        </div>
+      )}
+      {voz.ehMestre &&
+        voz.pedidos.map((p) => (
+          <div key={p.uid} className="flex flex-wrap items-center gap-1.5 rounded-sm border border-amber-500/40 bg-black/60 p-2 text-amber-100" data-pedido={p.nome}>
+            <span className="flex-1">🙋 {p.nome} pede conversa a sós</span>
+            <button className="text-[11px] text-emerald-300 hover:text-white" onClick={() => voz.abrirConversa(p.uid)} data-aceitar>
+              aceitar
+            </button>
+            <button className="text-[11px] text-red-300 hover:text-white" onClick={() => voz.recusarPedido(p.uid)}>
+              recusar
+            </button>
+          </div>
+        ))}
+    </>
   )
 }
 
@@ -153,9 +224,47 @@ function AjustesDoMicrofone() {
   return (
     <div className="flex flex-col gap-1.5 border-t border-[color:var(--line)] pt-2" data-tratamento>
       <span className="font-display text-[10px] uppercase tracking-[0.14em] text-orange-400/70">Meu microfone</span>
+      <select
+        value={voz.microfone}
+        disabled={aplicando}
+        onChange={async (e) => {
+          setAplicando(true)
+          try {
+            await voz.mudarMicrofone(e.target.value)
+          } finally {
+            setAplicando(false)
+          }
+        }}
+        className="rounded-sm border border-[color:var(--line)] bg-[color:var(--surface-well)] px-2 py-1 text-xs text-white"
+        data-escolher-microfone
+      >
+        <option value="">Padrão do sistema</option>
+        {voz.microfones.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.nome}
+          </option>
+        ))}
+      </select>
       {caixa('Redução de ruído', t.reducaoDeRuido, { reducaoDeRuido: !t.reducaoDeRuido }, 'Tira chiado e barulho de fundo. Às vezes corta um grito ou um sussurro.')}
       {caixa('Cancelamento de eco', t.cancelamentoDeEco, { cancelamentoDeEco: !t.cancelamentoDeEco }, 'Evita que o som da caixa volte pelo microfone. Sem fone, deixe ligado.')}
       {caixa('Volume automático', t.ganhoAutomatico, { ganhoAutomatico: !t.ganhoAutomatico }, 'Iguala o volume da voz. Desligado, o grito sai grito e o sussurro sai sussurro.')}
+      {!voz.ehMestre && !voz.privadoCom && (
+        <div className="flex flex-col gap-1 border-t border-[color:var(--line)] pt-2" data-pedir-conversa>
+          {voz.meuPedido ? (
+            <span className="text-amber-200">
+              🙋 Pedido de conversa a sós enviado ao mestre.{' '}
+              <button className="text-orange-300 underline hover:text-white" onClick={voz.cancelarPedido}>
+                cancelar
+              </button>
+            </span>
+          ) : (
+            <button className="self-start text-orange-300 hover:text-white" onClick={voz.pedirConversa} data-pedir>
+              🙋 Pedir conversa a sós com o mestre
+            </button>
+          )}
+          <span className="text-[10px] text-orange-400/50">Só o mestre vê o pedido.</span>
+        </div>
+      )}
       <p className="leading-relaxed text-orange-400/50">
         Ligados por padrão. Com microfone bom e fone, pode desligar para a voz sair crua. Sem fone, deixe o cancelamento de eco
         ligado. Vale só para você.
@@ -175,8 +284,14 @@ export function IndicadorDaCall() {
       <span className="truncate text-orange-200">
         Na call da mesa ({voz.participantes.length}){falam.length ? ` · ${falam.join(', ')}` : ''}
       </span>
-      <button className="text-orange-300 hover:text-white" onClick={voz.alternarMudo} data-mutar-call>
-        {voz.mudo ? '🔇 desmutar' : '🎤 mutar'}
+      {voz.privadoCom && <span className="text-amber-300" title="Conversa a sós">🔒</span>}
+      {voz.ehMestre && voz.pedidos.length > 0 && (
+        <span className="rounded-sm bg-amber-500 px-1 text-[10px] font-bold text-black" title="Pedidos de conversa a sós — veja na tela de jogo">
+          🙋 {voz.pedidos.length}
+        </span>
+      )}
+      <button className="text-orange-300 hover:text-white disabled:opacity-50" onClick={voz.alternarMudo} disabled={voz.silenciadoPeloMestre} data-mutar-call>
+        {voz.silenciadoPeloMestre ? '🔇 silenciado' : voz.mudo ? '🔇 desmutar' : '🎤 mutar'}
       </button>
       <button className="text-red-400 hover:text-red-200" onClick={voz.sair}>
         sair

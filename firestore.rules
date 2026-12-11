@@ -203,6 +203,28 @@ service cloud.firestore {
           (resource.data.para == request.auth.uid || resource.data.de == request.auth.uid || isGM(tableId));
       }
 
+      // Controles do mestre na call. Quem está silenciado todos leem (o
+      // silêncio aparece para a mesa); só o mestre escreve.
+      match /vozMestre/{docId} {
+        allow read: if signedIn();
+        allow write: if isGM(tableId);
+      }
+
+      // Conversa a sós: SECRETA. Só o mestre e o próprio jogador leem; só o
+      // mestre abre e fecha. Os outros jogadores não conseguem nem saber que
+      // o documento existe.
+      match /vozPrivado/{uid} {
+        allow read: if signedIn() && (request.auth.uid == uid || isGM(tableId));
+        allow write: if isGM(tableId);
+      }
+
+      // Pedido de conversa a sós, do jogador para o mestre. Também secreto.
+      match /vozPedidos/{uid} {
+        allow read: if signedIn() && (request.auth.uid == uid || isGM(tableId));
+        allow create, update: if signedIn() && request.auth.uid == uid && request.resource.data.uid == uid;
+        allow delete: if signedIn() && (request.auth.uid == uid || isGM(tableId));
+      }
+
       // Mesa de som: o player de cada um precisa saber o que tocar, então
       // todos leem; a trilha em si é do mestre.
       match /sound/{trackId} {

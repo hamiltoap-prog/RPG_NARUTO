@@ -535,7 +535,7 @@ no editor. Nada a migrar no banco.
 
 ---
 
-## Call de voz da mesa (fase 1)
+## Call de voz da mesa
 
 Call **só de áudio**, de navegador para navegador, aberta pela tela de jogo
 ("🎙 Entrar na call da mesa", no canto de baixo à esquerda).
@@ -563,6 +563,31 @@ Call **só de áudio**, de navegador para navegador, aberta pela tela de jogo
 - **Recarregar a página** tira a pessoa da sala na hora (a página nova apaga
   a presença que sobrou); para voltar, é só entrar de novo.
 
-Próximas fases: controles do mestre (mutar os outros, conversa a sós
-secreta, pedido de conversa pelo jogador), efeitos de voz do mestre e o
-chatzinho de texto escondido.
+- **Nome na sala acompanha a ficha ao vivo:** num aparelho novo a ficha só
+  passa a ser da pessoa depois que ela digita o nome na mesa; o nome na call
+  se acerta sozinho quando isso acontece (e quando a ficha é renomeada). Sem
+  ficha, vale o nome digitado na entrada da mesa.
+- **Escolher o microfone** (⚙ → Meu microfone): "Padrão do sistema" ou
+  qualquer microfone do aparelho. A troca não derruba a call e fica guardada
+  no navegador; se o microfone escolhido sumir, volta para o padrão.
+
+### Controles do mestre (fase 2)
+
+- **Mutar qualquer um** ("mutar" ao lado do nome). A pessoa vê "Silenciado
+  pelo mestre" e não consegue se desmutar; só o mestre libera. A lista fica
+  em `vozMestre/estado`, do mestre — sair e entrar de novo não escapa. Além
+  de o microfone da pessoa calar, o navegador de cada um para de tocar a voz
+  dela: mexer no próprio navegador não fura o mute.
+- **Conversa a sós** ("a sós" ao lado do nome): a voz do mestre e a do
+  jogador deixam de ser **enviadas** aos outros — não é volume zerado, é
+  áudio que não sai do aparelho. Os dois continuam ouvindo a mesa. Uma por
+  vez: abrir outra fecha a anterior; "voltar a falar com a mesa" encerra; se o
+  jogador sair da sala, ela acaba sozinha.
+- **Secreta de verdade:** fica em `vozPrivado/{uid}`, que só o mestre e o
+  próprio jogador conseguem ler (regra do banco). Os outros não veem aviso,
+  ícone nem brilho de fala — a voz dos dois simplesmente não chega a eles.
+- **Pedido do jogador** (⚙ → "Pedir conversa a sós com o mestre"): o mestre
+  vê "🙋 Fulano pede conversa a sós" com aceitar/recusar (e um contador na
+  placa encolhida e na ficha). Também secreto: `vozPedidos/{uid}`.
+
+Próximas fases: efeitos de voz do mestre e o chatzinho de texto escondido.

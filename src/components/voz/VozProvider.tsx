@@ -4,14 +4,26 @@ import { firebaseConfigured } from '../../firebase'
 import { useAuthUid } from '../../hooks/useAuth'
 import { ligarSomDaMesa } from '../../lib/ligarSom'
 import {
+  abrirConversaASos,
   atualizarMinhaVoz,
+  cancelarPedidoDeConversa,
   entrarNaVoz,
-  findMyCharacter,
+  fecharConversaASos,
+  listenConversasASos,
+  listenEstadoDoMestreNaVoz,
+  listenMeuPedidoDeConversa,
   listenMeusSinais,
+  listenMinhaConversaASos,
+  listenMinhaFicha,
+  listenPedidosDeConversa,
   listenTable,
   listenVoz,
+  pedirConversaASos,
   sairDaVoz,
+  silenciarNaVoz,
+  type PedidoDeConversa,
 } from '../../lib/store'
+import { getStoredName } from '../../lib/localMemory'
 import {
   BATIDA_MS,
   MAXIMO_NA_SALA,
@@ -19,11 +31,14 @@ import {
   TRATAMENTO_PADRAO,
   nomeNaSala,
   ordenarParticipantes,
+  privadoComQuem,
+  silenciadoPeloMestre,
   vivos,
+  type ConversaASos,
   type ParticipanteDeVoz,
   type TratamentoDoMicrofone,
 } from '../../lib/voz'
-import { MotorDeVoz, type EstadoDaConexao } from '../../lib/vozMotor'
+import { MotorDeVoz, listarMicrofones, type EstadoDaConexao } from '../../lib/vozMotor'
 import type { GameTable } from '../../types'
 
 /**
@@ -60,6 +75,28 @@ export interface Voz {
   alternarMudo: () => void
   erro: string
   salaCheia: boolean
+
+  /* Microfone */
+  microfones: { id: string; nome: string }[]
+  /** O escolhido; vazio = o padrão do sistema. */
+  microfone: string
+  mudarMicrofone: (id: string) => Promise<void>
+
+  /* Controles do mestre */
+  /** Quem o mestre silenciou (todos veem). */
+  silenciados: string[]
+  silenciadoPeloMestre: boolean
+  silenciar: (uid: string, sim: boolean) => void
+  /** Conversa a sós: com quem EU estou falando a sós agora (só eu e o outro sabemos). */
+  privadoCom: string | null
+  abrirConversa: (uid: string) => void
+  fecharConversa: () => void
+  /** Mestre: os pedidos de conversa a sós. Jogador: o próprio pedido. */
+  pedidos: PedidoDeConversa[]
+  meuPedido: PedidoDeConversa | null
+  pedirConversa: () => void
+  cancelarPedido: () => void
+  recusarPedido: (uid: string) => void
 }
 
 const VozContext = createContext<Voz | null>(null)
@@ -84,6 +121,25 @@ function lerTratamento(): TratamentoDoMicrofone {
 function gravarTratamento(t: TratamentoDoMicrofone) {
   try {
     window.localStorage.setItem(CHAVE_TRATAMENTO, JSON.stringify(t))
+  } catch {
+    // aba anônima: vale só agora
+  }
+}
+
+const CHAVE_MICROFONE = 'mesa-ninja:voz-microfone'
+
+function lerMicrofone(): string {
+  try {
+    return window.localStorage.getItem(CHAVE_MICROFONE) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function gravarMicrofone(id: string) {
+  try {
+    if (id) window.localStorage.setItem(CHAVE_MICROFONE, id)
+    else window.localStorage.removeItem(CHAVE_MICROFONE)
   } catch {
     // aba anônima: vale só agora
   }
@@ -121,6 +177,12 @@ export function VozProvider({ children }: { children: ReactNode }) {
   const motor = useRef<MotorDeVoz | null>(null)
   const minhaPresenca = useRef<ParticipanteDeVoz | null>(null)
   const meuNome = useRef<{ nome: string; characterId?: string } | null>(null)
+  const [microfone, setMicrofone] = useState(lerMicrofone)
+  const [microfones, setMicrofones] = useState<{ id: string; nome: string }[]>([])
+  const [silenciados, setSilenciados] = useState<string[]>([])
+  const [conversas, setConversas] = useState<ConversaASos[]>([])
+  const [pedidos, setPedidos] = useState<PedidoDeConversa[]>([])
+  const [meuPedido, setMeuPedido] = useState<PedidoDeConversa | null>(null)
 
   const ehMestre = Boolean(uid && table && table.gmUid === uid)
 
@@ -161,21 +223,28 @@ export function VozProvider({ children }: { children: ReactNode }) {
     return ordenarParticipantes(v)
   }, [lista, agora, naSala, uid])
 
-  // O nome com que eu entro: o do meu personagem (o mestre entra como Mestre).
+  // O nome com que eu entro: o do meu personagem (o mestre entra como
+  // Mestre). Escutado AO VIVO, e não buscado uma vez: num aparelho novo a
+  // ficha só passa a ser "minha" depois que a pessoa digita o nome na mesa —
+  // antes, a busca única voltava vazia e ela entrava como "Ninja sem nome".
+  // Ficha renomeada também atualiza o nome na sala.
+  const gmUid = table?.gmUid
   useEffect(() => {
-    if (!tableId || !uid || !table) return
-    if (table.gmUid === uid) {
+    if (!tableId || !uid || !gmUid) return
+    if (gmUid === uid) {
       meuNome.current = { nome: nomeNaSala(true) }
       return
     }
-    let vivo = true
-    void findMyCharacter(tableId, uid).then((c) => {
-      if (vivo) meuNome.current = { nome: nomeNaSala(false, c?.name), characterId: c?.id }
+    return listenMinhaFicha(tableId, uid, (c) => {
+      const novo = { nome: nomeNaSala(false, c?.name, getStoredName(tableId) ?? undefined), characterId: c?.id }
+      meuNome.current = novo
+      const p = minhaPresenca.current
+      if (p && (p.nome !== novo.nome || p.characterId !== novo.characterId)) {
+        minhaPresenca.current = { ...p, ...novo }
+        void entrarNaVoz(tableId, { ...minhaPresenca.current, vistoEm: Date.now() }).catch(() => undefined)
+      }
     })
-    return () => {
-      vivo = false
-    }
-  }, [tableId, uid, table])
+  }, [tableId, uid, gmUid])
 
   const sair = useCallback(() => {
     const m = motor.current
@@ -195,9 +264,12 @@ export function VozProvider({ children }: { children: ReactNode }) {
     const m = new MotorDeVoz(tableId, uid, () => setVersao((v) => v + 1))
     motor.current = m
     setEntrando(true)
-    m.ligar(tratamento)
+    m.ligar(tratamento, microfone || undefined)
       .then(async () => {
-        const quem = meuNome.current ?? { nome: nomeNaSala(Boolean(table && table.gmUid === uid)) }
+        void listarMicrofones().then(setMicrofones)
+        const quem = meuNome.current ?? {
+          nome: nomeNaSala(Boolean(table && table.gmUid === uid), undefined, getStoredName(tableId) ?? undefined),
+        }
         const agoraMs = Date.now()
         const p: ParticipanteDeVoz = {
           uid,
@@ -219,7 +291,7 @@ export function VozProvider({ children }: { children: ReactNode }) {
         m.desligar()
       })
       .finally(() => setEntrando(false))
-  }, [tableId, uid, table, tratamento])
+  }, [tableId, uid, table, tratamento, microfone])
 
   // Batida de coração enquanto está na sala. Regrava a presença inteira (e
   // não só a hora): se ela foi apagada — por outra aba minha, pela faxina do
@@ -283,21 +355,142 @@ export function VozProvider({ children }: { children: ReactNode }) {
 
   const alternarMudo = useCallback(() => {
     const m = motor.current
-    if (!m || !tableId || !uid) return
+    if (!m || !tableId || !uid || (uid && silenciadoPeloMestre(uid, silenciados))) return
     const novo = !mudo
     m.mutar(novo)
     setMudo(novo)
     if (minhaPresenca.current) minhaPresenca.current = { ...minhaPresenca.current, mudo: novo }
     void atualizarMinhaVoz(tableId, uid, { mudo: novo, vistoEm: Date.now() }).catch(() => undefined)
-  }, [mudo, tableId, uid])
+  }, [mudo, tableId, uid, silenciados])
 
-  const mudarTratamento = useCallback(async (t: TratamentoDoMicrofone) => {
-    setTratamento(t)
-    gravarTratamento(t)
-    await motor.current?.mudarTratamento(t)
-  }, [])
+  const mudarTratamento = useCallback(
+    async (t: TratamentoDoMicrofone) => {
+      setTratamento(t)
+      gravarTratamento(t)
+      await motor.current?.mudarTratamento(t)
+    },
+    [],
+  )
+
+  const mudarMicrofone = useCallback(
+    async (id: string) => {
+      setMicrofone(id)
+      gravarMicrofone(id)
+      // Pede o microfone escolhido e troca nas conexões, sem derrubar ninguém.
+      await motor.current?.mudarTratamento(tratamento, id || undefined)
+    },
+    [tratamento],
+  )
+
+  // A lista de microfones acompanha o que se pluga e despluga.
+  useEffect(() => {
+    if (!naSala) return
+    const atualizar = () => void listarMicrofones().then(setMicrofones)
+    navigator.mediaDevices?.addEventListener?.('devicechange', atualizar)
+    return () => navigator.mediaDevices?.removeEventListener?.('devicechange', atualizar)
+  }, [naSala])
+
+  /* --- Controles do mestre ------------------------------------------------- */
+
+  // Quem o mestre silenciou: todos leem.
+  useEffect(() => {
+    if (!firebaseConfigured || !tableId || !uid) return
+    return listenEstadoDoMestreNaVoz(tableId, (e) => setSilenciados(e.silenciados ?? []))
+  }, [tableId, uid])
+
+  // Conversa a sós e pedidos: o mestre lê todos; o jogador, só os seus.
+  useEffect(() => {
+    if (!firebaseConfigured || !tableId || !uid || !gmUid) return
+    if (gmUid === uid) {
+      const a = listenConversasASos(tableId, setConversas)
+      const b = listenPedidosDeConversa(tableId, setPedidos)
+      return () => {
+        a()
+        b()
+      }
+    }
+    setPedidos([])
+    const a = listenMinhaConversaASos(tableId, uid, setConversas)
+    const b = listenMeuPedidoDeConversa(tableId, uid, setMeuPedido)
+    return () => {
+      a()
+      b()
+    }
+  }, [tableId, uid, gmUid])
+
+  // A pessoa da conversa a sós saiu da sala: a conversa acaba sozinha (senão o
+  // mestre ficaria falando para ninguém).
+  useEffect(() => {
+    // Só com o mestre na sala e a lista já carregada, e com folga para a
+    // presença chegar: senão uma página recém-aberta fecharia a conversa.
+    if (!ehMestre || !tableId || !naSala) return
+    const presentesUids = new Set(presentes.map((p) => p.uid))
+    for (const c of conversas) {
+      if (!presentesUids.has(c.uid) && Date.now() - c.desde > 15_000) void fecharConversaASos(tableId, c.uid)
+    }
+  }, [ehMestre, tableId, naSala, conversas, presentes])
+
+  const eSilenciado = Boolean(uid && silenciadoPeloMestre(uid, silenciados))
+  const privadoCom = uid ? privadoComQuem(uid, ehMestre, gmUid, conversas) : null
+
+  // O motor obedece: para quem a minha voz vai, e de quem eu não toco a voz.
+  useEffect(() => {
+    void motor.current?.definirPrivado(privadoCom)
+  }, [privadoCom, naSala])
+  useEffect(() => {
+    motor.current?.definirSilenciados(silenciados)
+  }, [silenciados, naSala])
+
+  // Silenciado pelo mestre: o meu microfone cala de verdade, e eu não destravo.
+  useEffect(() => {
+    const m = motor.current
+    if (!m || !naSala || !tableId || !uid) return
+    if (eSilenciado) {
+      m.mutar(true)
+    } else {
+      m.mutar(mudo)
+    }
+  }, [eSilenciado, naSala, mudo, tableId, uid])
+
+  const silenciar = useCallback(
+    (alvo: string, sim: boolean) => {
+      if (!ehMestre || !tableId) return
+      void silenciarNaVoz(tableId, alvo, sim)
+    },
+    [ehMestre, tableId],
+  )
+
+  const abrirConversa = useCallback(
+    (alvo: string) => {
+      if (!ehMestre || !tableId) return
+      void abrirConversaASos(tableId, alvo, conversas)
+    },
+    [ehMestre, tableId, conversas],
+  )
+
+  const fecharConversa = useCallback(() => {
+    if (!tableId) return
+    if (ehMestre) for (const c of conversas) void fecharConversaASos(tableId, c.uid)
+  }, [ehMestre, tableId, conversas])
+
+  const pedirConversa = useCallback(() => {
+    if (!tableId || !uid || ehMestre) return
+    void pedirConversaASos(tableId, { uid, nome: minhaPresenca.current?.nome ?? meuNome.current?.nome ?? 'Jogador', em: Date.now() })
+  }, [tableId, uid, ehMestre])
+
+  const cancelarPedido = useCallback(() => {
+    if (tableId && uid) void cancelarPedidoDeConversa(tableId, uid)
+  }, [tableId, uid])
+
+  const recusarPedido = useCallback(
+    (alvo: string) => {
+      if (ehMestre && tableId) void cancelarPedidoDeConversa(tableId, alvo)
+    },
+    [ehMestre, tableId],
+  )
 
   const falando = motor.current?.quemFala() ?? new Set<string>()
+  for (const u of silenciados) falando.delete(u)
   const personagensFalando = new Set<string>()
   for (const p of presentes) if (p.characterId && falando.has(p.uid)) personagensFalando.add(p.characterId)
 
@@ -321,6 +514,20 @@ export function VozProvider({ children }: { children: ReactNode }) {
     alternarMudo,
     erro,
     salaCheia: !naSala && presentes.length >= MAXIMO_NA_SALA,
+    microfones,
+    microfone,
+    mudarMicrofone,
+    silenciados,
+    silenciadoPeloMestre: eSilenciado,
+    silenciar,
+    privadoCom,
+    abrirConversa,
+    fecharConversa,
+    pedidos,
+    meuPedido,
+    pedirConversa,
+    cancelarPedido,
+    recusarPedido,
   }
 
   return <VozContext.Provider value={valor}>{children}</VozContext.Provider>

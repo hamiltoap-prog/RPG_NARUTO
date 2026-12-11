@@ -9,6 +9,8 @@ import {
   nivelRms,
   nomeNaSala,
   ordenarParticipantes,
+  privadoComQuem,
+  silenciadoPeloMestre,
   restricoesDoMicrofone,
   vivos,
   type ParticipanteDeVoz,
@@ -88,6 +90,20 @@ const p = (uid: string, extra: Partial<ParticipanteDeVoz> = {}): ParticipanteDeV
   ok(nomeNaSala(false, '', 'Fulano') === 'Fulano', 'sem personagem ainda, o nome que digitou')
   const o = ordenarParticipantes([p('z', { nome: 'Sasuke' }), p('m', { nome: 'Mestre', ehMestre: true }), p('a', { nome: 'Naruto' })])
   ok(o.map((q) => q.nome).join() === 'Mestre,Naruto,Sasuke', 'mestre primeiro, depois por nome')
+}
+
+// --- Conversa a sós: só o mestre e o jogador sabem
+{
+  const conversas = [
+    { uid: 'naruto', desde: 10 },
+    { uid: 'sasuke', desde: 20 },
+  ]
+  ok(privadoComQuem('gm', true, 'gm', conversas) === 'sasuke', 'mestre: a conversa mais recente vale')
+  ok(privadoComQuem('gm', true, 'gm', []) === null, 'mestre sem conversa: com a mesa')
+  ok(privadoComQuem('sasuke', false, 'gm', conversas) === 'gm', 'o jogador da conversa fala só com o mestre')
+  ok(privadoComQuem('sakura', false, 'gm', []) === null, 'quem está fora da conversa segue com a mesa')
+  ok([...destinosDaMinhaVoz('sakura', ['gm', 'sasuke'], null)].sort().join() === 'gm,sasuke', 'e a voz dela vai para os dois')
+  ok(silenciadoPeloMestre('x', ['x']) && !silenciadoPeloMestre('y', ['x']) && !silenciadoPeloMestre('y', undefined), 'silenciados pelo mestre')
 }
 
 console.log('OK: checagens da call de voz passaram')

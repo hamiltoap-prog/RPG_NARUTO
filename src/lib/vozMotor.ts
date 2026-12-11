@@ -42,6 +42,31 @@ const OFERTA_EXPIRA_MS = 15_000
 
 export type EstadoDaConexao = 'conectando' | 'conectado' | 'falhou'
 
+/**
+ * Pede o microfone. Com um microfone escolhido que não está mais ligado
+ * (desconectado, outro computador), cai para o padrão do sistema em vez de
+ * deixar a pessoa sem voz.
+ */
+async function pedirMicrofone(t: TratamentoDoMicrofone, dispositivo?: string): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: restricoesDoMicrofone(t, dispositivo), video: false })
+  } catch (e) {
+    const nome = (e as { name?: string })?.name
+    if (dispositivo && (nome === 'OverconstrainedError' || nome === 'NotFoundError' || nome === 'NotReadableError')) {
+      return navigator.mediaDevices.getUserMedia({ audio: restricoesDoMicrofone(t), video: false })
+    }
+    throw e
+  }
+}
+
+/** Os microfones do aparelho. Os nomes só aparecem depois que o site recebe permissão. */
+export async function listarMicrofones(): Promise<{ id: string; nome: string }[]> {
+  const todos = await navigator.mediaDevices.enumerateDevices().catch(() => [] as MediaDeviceInfo[])
+  return todos
+    .filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+    .map((d, i) => ({ id: d.deviceId, nome: d.label || `Microfone ${i + 1}` }))
+}
+
 interface Par {
   uid: string
   /** A sessão do outro com que esta conexão foi feita. */
@@ -106,7 +131,7 @@ export class MotorDeVoz {
   async ligar(tratamento: TratamentoDoMicrofone, dispositivo?: string) {
     this.ctx = new AudioContext()
     void this.ctx.resume().catch(() => undefined)
-    this.microfone = await navigator.mediaDevices.getUserMedia({ audio: restricoesDoMicrofone(tratamento, dispositivo), video: false })
+    this.microfone = await pedirMicrofone(tratamento, dispositivo)
     this.ligarAnalisadorLocal()
     this.ligado = true
     this.relogio = window.setInterval(() => this.medir(), 100)
@@ -123,6 +148,11 @@ export class MotorDeVoz {
 
   get trilhaDoMicrofone(): MediaStreamTrack | null {
     return this.microfone?.getAudioTracks()[0] ?? null
+  }
+
+  /** O microfone em uso agora. */
+  get microfoneEmUso(): string | undefined {
+    return this.trilhaDoMicrofone?.getSettings().deviceId
   }
 
   /** O que o navegador realmente aplicou no microfone (alguns ignoram pedidos). */
@@ -161,7 +191,7 @@ export class MotorDeVoz {
         // cai para pedir o microfone de novo
       }
     }
-    const novo = await navigator.mediaDevices.getUserMedia({ audio: pedido, video: false })
+    const novo = await pedirMicrofone(t, dispositivo)
     const trilha = novo.getAudioTracks()[0]
     trilha.enabled = !this.mudo
     const antigo = this.microfone
@@ -170,6 +200,17 @@ export class MotorDeVoz {
     for (const par of this.pares.values()) await this.aplicarDestino(par)
     antigo?.getTracks().forEach((x) => x.stop())
     this.aoMudar()
+  }
+
+  /**
+   * Quem o mestre silenciou: além de a própria pessoa calar o microfone, o meu
+   * navegador para de tocar a voz dela — ninguém escapa do mute mexendo no
+   * próprio navegador.
+   */
+  private silenciados = new Set<string>()
+  definirSilenciados(uids: readonly string[]) {
+    this.silenciados = new Set(uids)
+    for (const par of this.pares.values()) par.audio.muted = this.silenciados.has(par.uid)
   }
 
   /** Volume de uma pessoa, só na minha tela (0..1). */
@@ -229,6 +270,7 @@ export class MotorDeVoz {
     audio.autoplay = true
     audio.dataset.vozDe = uid
     audio.volume = this.volumeDe(uid)
+    audio.muted = this.silenciados.has(uid)
     this.caixa.appendChild(audio)
     const par: Par = { uid, sessao, pc, audio, estado: 'conectando', tentativas }
 
@@ -378,7 +420,7 @@ export class MotorDeVoz {
       this.fala.set(uid, depois)
     }
     medir(this.uid, this.mudo ? 0 : this.nivel(this.analisadorLocal))
-    for (const par of this.pares.values()) medir(par.uid, this.nivelRecebido(par))
+    for (const par of this.pares.values()) medir(par.uid, this.silenciados.has(par.uid) ? 0 : this.nivelRecebido(par))
     if (mudou) this.aoMudar()
   }
 

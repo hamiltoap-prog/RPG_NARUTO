@@ -1,4 +1,6 @@
 import {
+  arrayRemove,
+  arrayUnion,
   collection,
   deleteDoc,
   deleteField,
@@ -18,7 +20,7 @@ import { db } from '../firebase'
 import { jutsuDocId } from './jutsuCatalog'
 import { lerFaixa } from './audioLinks'
 import { caminhoDepoisDeMover, paraGravar } from './pastas'
-import type { ParticipanteDeVoz } from './voz'
+import type { ConversaASos, ParticipanteDeVoz } from './voz'
 import type {
   ActiveCondition,
   AudioTrack,
@@ -177,6 +179,9 @@ const TABLE_SUBCOLLECTIONS = [
   'sound',
   'voz',
   'vozSinais',
+  'vozMestre',
+  'vozPrivado',
+  'vozPedidos',
 ]
 
 /** Apaga a mesa e tudo que vive dentro dela. Não tem volta. */
@@ -1264,4 +1269,103 @@ export function listenMeusSinais(tableId: string, uid: string, cb: (l: SinalDeVo
 
 export async function apagarSinal(tableId: string, id: string) {
   await deleteDoc(doc(requireDb(), 'tables', tableId, 'vozSinais', id)).catch(() => undefined)
+}
+
+/** A minha ficha ao vivo: o nome na call acompanha (ficha devolvida, renomeada). */
+export function listenMinhaFicha(tableId: string, uid: string, cb: (c: Character | null) => void) {
+  const q = query(charactersCol(tableId), where('ownerUid', '==', uid), limit(5))
+  return onSnapshot(
+    q,
+    (snap) => {
+      const fichas = snap.docs.map((d) => d.data() as Character)
+      // Personagem de jogador primeiro; ficha de NPC (do mestre) não conta.
+      cb(fichas.find((c) => !c.isNPC) ?? null)
+    },
+    defaultOnError('ficha da call'),
+  )
+}
+
+// Controles do mestre. `vozMestre/estado` todos leem (quem está silenciado);
+// `vozPrivado` e `vozPedidos` só o mestre e o próprio jogador leem — a
+// conversa a sós é secreta.
+
+export interface EstadoDoMestreNaVoz {
+  silenciados?: string[]
+}
+
+export function listenEstadoDoMestreNaVoz(tableId: string, cb: (e: EstadoDoMestreNaVoz) => void) {
+  return onSnapshot(
+    doc(requireDb(), 'tables', tableId, 'vozMestre', 'estado'),
+    (snap) => cb(snap.exists() ? (snap.data() as EstadoDoMestreNaVoz) : {}),
+    defaultOnError('controles da call'),
+  )
+}
+
+export async function silenciarNaVoz(tableId: string, uid: string, silenciar: boolean) {
+  await setDoc(
+    doc(requireDb(), 'tables', tableId, 'vozMestre', 'estado'),
+    { silenciados: silenciar ? arrayUnion(uid) : arrayRemove(uid) },
+    { merge: true },
+  )
+}
+
+/** O mestre abre uma conversa a sós (fechando a que houver). */
+export async function abrirConversaASos(tableId: string, uid: string, abertas: readonly ConversaASos[]) {
+  const batch = writeBatch(requireDb())
+  for (const c of abertas) if (c.uid !== uid) batch.delete(doc(requireDb(), 'tables', tableId, 'vozPrivado', c.uid))
+  batch.set(doc(requireDb(), 'tables', tableId, 'vozPrivado', uid), { uid, desde: Date.now() })
+  batch.delete(doc(requireDb(), 'tables', tableId, 'vozPedidos', uid))
+  await batch.commit()
+}
+
+export async function fecharConversaASos(tableId: string, uid: string) {
+  await deleteDoc(doc(requireDb(), 'tables', tableId, 'vozPrivado', uid))
+}
+
+/** Mestre: todas as conversas a sós. */
+export function listenConversasASos(tableId: string, cb: (l: ConversaASos[]) => void) {
+  return onSnapshot(
+    collection(requireDb(), 'tables', tableId, 'vozPrivado'),
+    (snap) => cb(snap.docs.map((d) => d.data() as ConversaASos)),
+    defaultOnError('conversa a sós'),
+  )
+}
+
+/** Jogador: só a própria (é tudo o que a regra deixa ler). */
+export function listenMinhaConversaASos(tableId: string, uid: string, cb: (l: ConversaASos[]) => void) {
+  return onSnapshot(
+    doc(requireDb(), 'tables', tableId, 'vozPrivado', uid),
+    (snap) => cb(snap.exists() ? [snap.data() as ConversaASos] : []),
+    defaultOnError('conversa a sós'),
+  )
+}
+
+export interface PedidoDeConversa {
+  uid: string
+  nome: string
+  em: number
+}
+
+export async function pedirConversaASos(tableId: string, p: PedidoDeConversa) {
+  await setDoc(doc(requireDb(), 'tables', tableId, 'vozPedidos', p.uid), p)
+}
+
+export async function cancelarPedidoDeConversa(tableId: string, uid: string) {
+  await deleteDoc(doc(requireDb(), 'tables', tableId, 'vozPedidos', uid))
+}
+
+export function listenPedidosDeConversa(tableId: string, cb: (l: PedidoDeConversa[]) => void) {
+  return onSnapshot(
+    collection(requireDb(), 'tables', tableId, 'vozPedidos'),
+    (snap) => cb(snap.docs.map((d) => d.data() as PedidoDeConversa)),
+    defaultOnError('pedidos de conversa'),
+  )
+}
+
+export function listenMeuPedidoDeConversa(tableId: string, uid: string, cb: (p: PedidoDeConversa | null) => void) {
+  return onSnapshot(
+    doc(requireDb(), 'tables', tableId, 'vozPedidos', uid),
+    (snap) => cb(snap.exists() ? (snap.data() as PedidoDeConversa) : null),
+    defaultOnError('pedido de conversa'),
+  )
 }

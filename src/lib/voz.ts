@@ -145,12 +145,51 @@ export function restricoesDoMicrofone(t: TratamentoDoMicrofone, dispositivo?: st
 }
 
 /** O nome com que a pessoa entra: o do personagem; o mestre, "Mestre". */
-export function nomeNaSala(ehMestre: boolean, nomeDoPersonagem?: string, nomeDoMestre?: string): string {
+export function nomeNaSala(ehMestre: boolean, nomeDoPersonagem?: string, nomeDigitado?: string): string {
   if (ehMestre) return 'Mestre'
-  return nomeDoPersonagem?.trim() || nomeDoMestre?.trim() || 'Ninja sem nome'
+  // Sem ficha ainda (ou a ficha não chegou): o nome que a pessoa digitou ao
+  // entrar na mesa, antes do genérico.
+  return nomeDoPersonagem?.trim() || nomeDigitado?.trim() || 'Ninja sem nome'
 }
 
 /** Ordem da lista: mestre primeiro, depois por nome. */
 export function ordenarParticipantes(l: readonly ParticipanteDeVoz[]): ParticipanteDeVoz[] {
   return [...l].sort((a, b) => Number(b.ehMestre) - Number(a.ehMestre) || a.nome.localeCompare(b.nome, 'pt'))
+}
+
+/* --- Controles do mestre --------------------------------------------------- */
+
+/**
+ * Conversa a sós: um documento por jogador em `vozPrivado/{uid}`, que só o
+ * mestre e aquele jogador conseguem ler. Ninguém mais fica sabendo.
+ *
+ * Do lado do mestre: a conversa vale com o jogador do documento mais recente
+ * (uma por vez). Do lado do jogador: só existe se houver o documento dele.
+ */
+export interface ConversaASos {
+  uid: string
+  desde: number
+}
+
+export function privadoComQuem(
+  meuUid: string,
+  ehMestre: boolean,
+  mestreUid: string | undefined,
+  conversas: readonly ConversaASos[],
+): string | null {
+  if (ehMestre) {
+    const atual = [...conversas].sort((a, b) => b.desde - a.desde)[0]
+    return atual && atual.uid !== meuUid ? atual.uid : null
+  }
+  if (!mestreUid) return null
+  return conversas.some((c) => c.uid === meuUid) ? mestreUid : null
+}
+
+/**
+ * Silenciado pelo mestre: vale até o mestre liberar — sair e entrar de novo
+ * não escapa, porque a lista mora num documento do mestre, e não na presença
+ * da pessoa (que ela mesma reescreve).
+ */
+export function silenciadoPeloMestre(uid: string, silenciados: readonly string[] | undefined): boolean {
+  return Boolean(silenciados?.includes(uid))
 }
