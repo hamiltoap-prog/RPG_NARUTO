@@ -811,5 +811,18 @@ Na tela de jogo, o mestre tem a aba **Encontro**.
 - **Perigo:** parte do nível médio do grupo. Níveis 1–3 → Rank D, 4–5 → C, 6–7 → B, 8–9 → A, 10 ou mais → S. Os botões − e + sobem ou descem quando o mestre quiser.
 - **Bando:** quanto mais forte o rank, menor o bando. Rank C vem com ¾ do bando, B com metade, A com um terço, e S é sempre um bicho só. A maioria vem no rank pedido. Alguns vêm um abaixo, e num bando de 3 ou mais às vezes há um **alfa** um rank acima.
 - **Antes de pôr no mapa**, o mestre pode subir ou descer o rank de cada bicho, tirar um ou pôr mais um.
-- **Pôr no mapa (oculto):** cada bicho vira uma ficha completa, feita pela criação rápida, com jutsus quando o rank permite. As fichas ficam ocultas na pasta **Encontros** da aba NPCs, e as peças entram ocultas a uns 3 quadrados do grupo, sem cobrir ninguém e no tamanho certo. Os jogadores não veem nada até o mestre revelar a peça.
+- **Pôr no mapa (oculto):** cada bicho vira uma ficha completa, feita pela criação rápida, com jutsus quando o rank permite. As peças entram ocultas a uns 3 quadrados do grupo, sem cobrir ninguém e no tamanho certo. Os jogadores não veem nada até o mestre revelar.
+- **Onde jogar com eles:** o bloco **Encontro em andamento** aparece na aba Encontro da tela de jogo e no topo da aba NPCs do painel. Tem uma aba por bicho, com PV, e a ficha jogável aberta. Os bichos do encontro não entram na lista geral nem nas pastas de NPCs.
+- **Revelar:** "revelar este" e "revelar todos", na tela de jogo, mostram a peça e a ficha ao grupo de uma vez.
 - **Fichas temporárias:** o bicho que chega a 0 PV some junto com a peça. **Dispensar encontro** tira os que sobraram.
+
+## Ficha jogável da criatura
+
+Vale para todo NPC de ficha simples (bichos do encontro, criaturas do bestiário postas na mesa, NPCs simples), na aba NPCs ("Jogar com uma criatura") e no encontro.
+
+- **Números da luta:** PV e chakra com − e +. O campo "quanto" diz quantos pontos cada toque tira ou devolve. Também mostra CA, PR e deslocamento.
+- **Atributos:** tocar rola o teste (d20 + modificador). Embaixo de cada um fica a resistência; com ★ a criatura é proficiente e soma o bônus de proficiência do nível.
+- **Perícias:** cada perícia da criatura vira um botão (modificador do atributo + proficiência). Os sentidos (Visão no Escuro, Olfato Aguçado...) aparecem abaixo.
+- **Golpes e jutsus:** tocar escolhe. A barra **Agir** escolhe o alvo e rola ataque e dano pelo mesmo caminho do jogador: dados na tela, linha no registro, dano e condição aplicados na ficha do alvo. O chakra do jutsu é descontado.
+- **Características:** cada uma abre com o texto da regra.
+- **Rolar escondido:** testes, resistências e perícias vão só para o mestre, na aba Rolagens. "Agir" é sempre à vista.

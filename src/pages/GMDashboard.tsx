@@ -1,4 +1,5 @@
 import { useFaxinaDosEncontros } from '../hooks/useFaxinaDosEncontros'
+import { EncontroEmAndamento } from '../components/EncontroEmAndamento'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CombatTracker } from '../components/CombatTracker'
@@ -100,6 +101,10 @@ export function GMDashboard({ table }: { table: GameTable }) {
   // com os adversários.
   const jogadores = characters.filter((c) => !c.isNPC)
   const fichasDeNPC = characters.filter((c) => c.isNPC)
+  // Bichos de encontro são temporários: ficam no bloco do encontro, fora da
+  // biblioteca de NPCs (e das pastas), para não bagunçar.
+  const bichosDoEncontro = npcs.filter((n) => n.encontro)
+  const npcsDaMesa = npcs.filter((n) => !n.encontro)
   const selected = jogadores.find((c) => c.id === selectedId) ?? jogadores[0] ?? null
   const npcAberto = fichasDeNPC.find((c) => c.id === npcAbertoId) ?? null
 
@@ -244,7 +249,22 @@ export function GMDashboard({ table }: { table: GameTable }) {
         <div className="flex flex-col gap-3">
           {/* Jogar com a criatura vem antes de editá-la: no meio da cena o
               mestre quer agir com ela, não mexer nos números dela. */}
-          {npcs.length > 0 && (
+          {/* Encontro sorteado: primeiro de tudo, com a ficha aberta. */}
+          {bichosDoEncontro.length > 0 && (
+            <div className="plaque flex flex-col gap-2 rounded-lg p-3">
+              <EncontroEmAndamento
+                table={table}
+                bichos={bichosDoEncontro}
+                mesa={{ characters, npcs, companions }}
+                scene={scene}
+                onResolveNow={(cast) =>
+                  resolverCast(table, cast, { characters, npcs, companions }, table.gmName).then(() => undefined)
+                }
+              />
+            </div>
+          )}
+
+          {npcsDaMesa.length > 0 && (
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <SectionTitle>Jogar com uma criatura</SectionTitle>
@@ -254,7 +274,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
                   className="w-56 px-2 py-0.5 text-xs"
                 >
                   <option value="">Escolha a criatura...</option>
-                  {npcs.map((n) => (
+                  {npcsDaMesa.map((n) => (
                     <option key={n.id} value={n.id}>
                       {n.name} · PV {n.hp.current}/{n.hp.max}
                       {n.visible ? '' : ' · oculta'}
@@ -310,14 +330,14 @@ export function GMDashboard({ table }: { table: GameTable }) {
               <CriacaoRapidaNPC
                 table={table}
                 clans={allClans(customClans)}
-                pastas={pastasDosNpcs(npcs, fichasDeNPC)}
+                pastas={pastasDosNpcs(npcsDaMesa, fichasDeNPC)}
                 onCriados={(criados) => {
                   setCriandoNPC(null)
                   if (criados.length === 1) setNpcAbertoId(criados[0].id)
                 }}
               />
             )}
-            {criandoNPC === 'simples' && <NovoNpcSimples tableId={table.id} pastas={pastasDosNpcs(npcs, fichasDeNPC)} />}
+            {criandoNPC === 'simples' && <NovoNpcSimples tableId={table.id} pastas={pastasDosNpcs(npcsDaMesa, fichasDeNPC)} />}
             {/* Ficha completa à mão: o mesmo assistente do jogador, sem as
                 travas de nível e posto. */}
             {criandoNPC === 'assistente' && (
@@ -347,7 +367,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
 
           <NpcManager
             tableId={table.id}
-            npcs={npcs}
+            npcs={npcsDaMesa}
             npcCharacters={fichasDeNPC}
             abertaId={npcAbertoId}
             onOpenCharacter={(id) => {

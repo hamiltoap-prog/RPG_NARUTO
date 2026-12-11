@@ -1,4 +1,5 @@
 import { newId } from './id'
+import { getProficiencyBonus } from '../data/xpTable'
 import { summonSize } from './summon'
 import type { AttributeKey, Attributes, BestiaryEntry, NPC, NpcAttack } from '../types'
 
@@ -91,7 +92,9 @@ export function npcDaCriatura(e: BestiaryEntry, tableId: string): Omit<NPC, 'id'
     createdAt: Date.now(),
     imageUrl: e.imageUrl,
     attacks: golpes.length > 0 ? golpes : [{ id: newId(), name: 'Ataque', bonus: bonusDeAtaque, damage: dadoDeDano }],
-    proficiencyBonus: 3,
+    proficiencyBonus: e.level ? getProficiencyBonus(e.level) : 3,
+    skills: e.skills || undefined,
+    specialFeatures: e.specialFeatures || undefined,
     // Tamanho e pontuações brutas: é com elas que a invocação faz os próprios
     // testes ("1d4 + atributo bruto contra o próprio PR").
     summonSize: usaTamanho ? (e.size ?? 'M') : undefined,

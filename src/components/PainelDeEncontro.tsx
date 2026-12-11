@@ -17,7 +17,7 @@ import {
   FAUNA_DAS_REGIOES,
 } from '../lib/encontros'
 import type { EncontroSorteado, IndividuoDoEncontro, RegiaoId } from '../lib/encontros'
-import type { NPC, PreferenciasDeEncontro } from '../types'
+import type { PreferenciasDeEncontro } from '../types'
 
 export const PREFERENCIAS_PADRAO: PreferenciasDeEncontro = { regiao: 'floresta', chance: 50, ajuste: 0 }
 
@@ -34,22 +34,21 @@ export function PainelDeEncontro({
   prefs,
   onPrefs,
   niveis,
-  ativos,
+  emAndamento,
   onPorNoMapa,
-  onDispensar,
 }: {
   prefs: PreferenciasDeEncontro
   onPrefs: (p: PreferenciasDeEncontro) => void
   /** Nível de cada personagem do grupo. */
   niveis: number[]
-  /** Bichos de encontro vivos na mesa. */
-  ativos: NPC[]
+  /** Quantos bichos de encontro estão vivos na mesa. */
+  emAndamento: number
   onPorNoMapa: (e: EncontroSorteado) => Promise<void>
-  onDispensar: () => Promise<void>
 }) {
   const [resultado, setResultado] = useState<EncontroSorteado | 'nada' | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState('')
+  const [abrirSorteio, setAbrirSorteio] = useState(false)
 
   const regiao = (REGIOES.some((r) => r.id === prefs.regiao) ? prefs.regiao : 'floresta') as RegiaoId
   const fora = prefs.fora ?? []
@@ -70,8 +69,22 @@ export function PainelDeEncontro({
     setResultado((r) => (r && r !== 'nada' ? { ...r, individuos: f([...r.individuos]) } : r))
   }
 
+  // Com encontro rolando, o que importa é jogar: o sorteio fica recolhido.
+  const recolhido = emAndamento > 0 && !abrirSorteio
+
   return (
     <div className="flex flex-col gap-3" data-painel-encontro>
+      {emAndamento > 0 && (
+        <button
+          className="self-start text-xs text-orange-300 underline decoration-dotted hover:text-white"
+          onClick={() => setAbrirSorteio(!abrirSorteio)}
+          data-abrir-sorteio
+        >
+          {abrirSorteio ? 'recolher o sorteio' : 'sortear outro encontro…'}
+        </button>
+      )}
+      {!recolhido && (
+      <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 basis-full flex-col gap-1 text-xs text-orange-400/60 sm:basis-0 sm:flex-1">
           país
@@ -262,6 +275,7 @@ export function PainelDeEncontro({
                   await onPorNoMapa(resultado)
                   setAviso(`${resultado.individuos.length} × ${resultado.nome} no mapa, ocultos perto do grupo. Revele as peças quando o grupo os encontrar.`)
                   setResultado(null)
+                  setAbrirSorteio(false)
                 } catch (err) {
                   console.error(err)
                   setAviso('Não deu para pôr o encontro no mapa. Tente de novo.')
@@ -282,39 +296,10 @@ export function PainelDeEncontro({
         </div>
       )}
 
-      {aviso && <p className="text-xs text-emerald-300" data-encontro-aviso>{aviso}</p>}
-
-      {ativos.length > 0 && (
-        <div className="flex flex-col gap-1.5 border-t border-[color:var(--line)] pt-2" data-encontro-ativo>
-          <p className="text-xs text-orange-400/60">
-            Encontro em andamento — {ativos.length} bicho(s) vivo(s). A ficha some sozinha quando o bicho chega a 0 PV.
-          </p>
-          <ul className="flex flex-col gap-0.5 text-xs text-orange-200">
-            {ativos.map((n) => (
-              <li key={n.id}>
-                {n.name} · PV {n.hp.current}/{n.hp.max}
-              </li>
-            ))}
-          </ul>
-          <Button
-            variant="danger"
-            className="self-start"
-            disabled={ocupado}
-            data-dispensar-encontro
-            onClick={async () => {
-              if (!window.confirm('Dispensar o encontro? As fichas e as peças dos bichos que sobraram somem.')) return
-              setOcupado(true)
-              try {
-                await onDispensar()
-              } finally {
-                setOcupado(false)
-              }
-            }}
-          >
-            Dispensar encontro
-          </Button>
-        </div>
+      </div>
       )}
+
+      {aviso && <p className="text-xs text-emerald-300" data-encontro-aviso>{aviso}</p>}
     </div>
   )
 }

@@ -29,6 +29,8 @@ import { SceneLibraryPanel } from '../components/SceneLibraryPanel'
 import { SoundBoard, SoundHost, useMesaDeSom } from '../components/TableSound'
 import { PainelDePecas, type AlvoDeColocar, type PedidoDePeca } from '../components/PainelDePecas'
 import { PainelDeEncontro, PREFERENCIAS_PADRAO } from '../components/PainelDeEncontro'
+import { EncontroEmAndamento } from '../components/EncontroEmAndamento'
+import { resolverCast } from '../components/JutsuCastPanel'
 import { useFaxinaDosEncontros } from '../hooks/useFaxinaDosEncontros'
 import { gerarCriatura } from '../lib/criaturaRapida'
 import type { EncontroSorteado } from '../lib/encontros'
@@ -66,7 +68,6 @@ import {
 } from '../lib/sceneGeometry'
 import {
   addScenePing,
-  encerrarBichosDoEncontro,
   addSceneLibraryItem,
   cleanupOldPings,
   createNPC,
@@ -640,6 +641,14 @@ export function ScenePage() {
     persist({ ...depois, tokens: [...depois.tokens, ...novas] })
   }
 
+  /** O grupo encontrou os bichos: a peça aparece no mapa e a ficha na lista. */
+  function revelarBichos(npcIds: string[]) {
+    const ids = new Set(npcIds)
+    const atual = sceneRef.current
+    persist({ ...atual, tokens: atual.tokens.map((t) => (t.refType === 'npc' && t.refId && ids.has(t.refId) ? { ...t, oculta: undefined } : t)) })
+    for (const id of ids) void updateNPC(tableId, id, { visible: true })
+  }
+
   // Esc cancela o "clique para colocar".
   useEffect(() => {
     if (!colocando) return
@@ -926,14 +935,22 @@ export function ScenePage() {
       )}
 
       {isGM && panel === 'encontro' && (
-        <Card className="z-10 flex max-h-[45vh] shrink-0 flex-col gap-3 overflow-y-auto rounded-none border-x-0 p-3">
+        <Card className="z-10 flex max-h-[45vh] shrink-0 flex-col gap-3 overflow-y-auto rounded-none border-x-0 p-3 sm:max-h-[60vh]">
+          <EncontroEmAndamento
+            table={table}
+            bichos={npcs.filter((n) => n.encontro)}
+            mesa={{ characters, npcs, companions }}
+            scene={scene}
+            onResolveNow={(cast) => resolverCast(table, cast, { characters, npcs, companions }, table.gmName).then(() => undefined)}
+            ocultos={new Set(scene.tokens.filter((t) => t.encontro && t.oculta && t.refId).map((t) => t.refId!))}
+            onRevelar={revelarBichos}
+          />
           <PainelDeEncontro
             prefs={{ ...PREFERENCIAS_PADRAO, ...scene.encontro }}
             onPrefs={(p) => persist({ ...sceneRef.current, encontro: p })}
-            niveis={characters.map((c) => c.level)}
-            ativos={npcs.filter((n) => n.encontro)}
+            niveis={characters.filter((c) => !c.isNPC).map((c) => c.level)}
+            emAndamento={npcs.filter((n) => n.encontro).length}
             onPorNoMapa={porEncontroNoMapa}
-            onDispensar={() => encerrarBichosDoEncontro(tableId, npcs.filter((n) => n.encontro).map((n) => n.id))}
           />
         </Card>
       )}

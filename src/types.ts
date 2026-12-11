@@ -376,6 +376,11 @@ export interface NPC {
    * encontro.
    */
   encontro?: boolean
+  /** Perícias, sentidos, resistências e deslocamento, como no manual
+   * ("Percepção\nResistências: Destreza, Sabedoria\nDeslocamento: 9m"). */
+  skills?: string
+  /** Características em blocos "Título:\ntexto". */
+  specialFeatures?: string
 }
 
 /* ---------------------------------------------------------------------------
