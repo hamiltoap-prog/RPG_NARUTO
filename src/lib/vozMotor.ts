@@ -151,6 +151,8 @@ export class MotorDeVoz {
   /* --- Efeitos de voz (mestre) ------------------------------------------- */
 
   private cadeia: CadeiaDeEfeitos | null = null
+  /** Para onde o pedal manda a voz: vira a trilha que vai para a mesa. */
+  private destinoDoPedal: MediaStreamAudioDestinationNode | null = null
   private efeitos: EfeitosDeVoz = EFEITOS_DESLIGADOS
 
   /**
@@ -159,14 +161,19 @@ export class MotorDeVoz {
    */
   async definirEfeitos(e: EfeitosDeVoz) {
     this.efeitos = e
-    if (temEfeito(e) && !this.cadeia && this.ctx && this.microfone) this.cadeia = new CadeiaDeEfeitos(this.ctx, this.microfone)
+    if (temEfeito(e) && !this.cadeia && this.ctx && this.microfone) {
+      this.cadeia = new CadeiaDeEfeitos(this.ctx, this.ctx.createMediaStreamSource(this.microfone))
+      this.destinoDoPedal = this.ctx.createMediaStreamDestination()
+      this.cadeia.saida.connect(this.destinoDoPedal)
+    }
     this.cadeia?.ajustar(e)
     for (const par of this.pares.values()) await this.aplicarDestino(par)
   }
 
   /** O que vai para a mesa: a voz com efeito, ou a crua. */
   private get trilhaEnviada(): MediaStreamTrack | null {
-    return this.cadeia && temEfeito(this.efeitos) ? this.cadeia.trilha : this.trilhaDoMicrofone
+    const doPedal = this.destinoDoPedal?.stream.getAudioTracks()[0]
+    return doPedal && temEfeito(this.efeitos) ? doPedal : this.trilhaDoMicrofone
   }
 
   get trilhaDoMicrofone(): MediaStreamTrack | null {
@@ -220,7 +227,7 @@ export class MotorDeVoz {
     const antigo = this.microfone
     this.microfone = novo
     this.ligarAnalisadorLocal()
-    this.cadeia?.trocarEntrada(novo)
+    if (this.cadeia && this.ctx) this.cadeia.trocarEntrada(this.ctx.createMediaStreamSource(novo))
     for (const par of this.pares.values()) await this.aplicarDestino(par)
     antigo?.getTracks().forEach((x) => x.stop())
     this.aoMudar()
@@ -465,6 +472,8 @@ export class MotorDeVoz {
     this.ligado = false
     this.cadeia?.desligar()
     this.cadeia = null
+    this.destinoDoPedal?.stream.getTracks().forEach((t) => t.stop())
+    this.destinoDoPedal = null
     if (this.relogio) window.clearInterval(this.relogio)
     for (const [uid, par] of this.pares) this.fechar(uid, par)
     this.microfone?.getTracks().forEach((t) => t.stop())

@@ -225,6 +225,16 @@ service cloud.firestore {
         allow delete: if signedIn() && (request.auth.uid == uid || isGM(tableId));
       }
 
+      // Chat da mesa: todos leem; cada um escreve as próprias mensagens (com
+      // um teto de tamanho); apaga quem escreveu ou o mestre.
+      match /chat/{msgId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.uid == request.auth.uid &&
+          request.resource.data.texto is string && request.resource.data.texto.size() > 0 &&
+          request.resource.data.texto.size() <= 500;
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isGM(tableId));
+      }
+
       // Mesa de som: o player de cada um precisa saber o que tocar, então
       // todos leem; a trilha em si é do mestre.
       match /sound/{trackId} {

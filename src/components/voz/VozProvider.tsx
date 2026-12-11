@@ -21,10 +21,11 @@ import {
   pedirConversaASos,
   sairDaVoz,
   silenciarNaVoz,
+  definirAmbienteDeVoz,
   type PedidoDeConversa,
 } from '../../lib/store'
 import { getStoredName } from '../../lib/localMemory'
-import { EFEITOS_DESLIGADOS, normalizarEfeitos, type EfeitosDeVoz } from '../../lib/efeitosDeVoz'
+import { EFEITOS_DESLIGADOS, combinarComAmbiente, normalizarEfeitos, type AmbienteDeVoz, type EfeitosDeVoz } from '../../lib/efeitosDeVoz'
 import {
   BATIDA_MS,
   MAXIMO_NA_SALA,
@@ -102,6 +103,9 @@ export interface Voz {
   /* Efeitos de voz (só o mestre) */
   efeitos: EfeitosDeVoz
   mudarEfeitos: (e: EfeitosDeVoz) => void
+  /** Ambiente da cena, escolhido pelo mestre: vale para a voz de todos. */
+  ambiente: AmbienteDeVoz | null
+  definirAmbiente: (a: AmbienteDeVoz | null) => void
 }
 
 const VozContext = createContext<Voz | null>(null)
@@ -200,6 +204,7 @@ export function VozProvider({ children }: { children: ReactNode }) {
   const [pedidos, setPedidos] = useState<PedidoDeConversa[]>([])
   const [meuPedido, setMeuPedido] = useState<PedidoDeConversa | null>(null)
   const [efeitos, setEfeitos] = useState<EfeitosDeVoz>(lerEfeitos)
+  const [ambiente, setAmbiente] = useState<AmbienteDeVoz | null>(null)
 
   const ehMestre = Boolean(uid && table && table.gmUid === uid)
 
@@ -414,7 +419,10 @@ export function VozProvider({ children }: { children: ReactNode }) {
   // Quem o mestre silenciou: todos leem.
   useEffect(() => {
     if (!firebaseConfigured || !tableId || !uid) return
-    return listenEstadoDoMestreNaVoz(tableId, (e) => setSilenciados(e.silenciados ?? []))
+    return listenEstadoDoMestreNaVoz(tableId, (e) => {
+      setSilenciados(e.silenciados ?? [])
+      setAmbiente(e.ambiente ?? null)
+    })
   }, [tableId, uid])
 
   // Conversa a sós e pedidos: o mestre lê todos; o jogador, só os seus.
@@ -449,11 +457,19 @@ export function VozProvider({ children }: { children: ReactNode }) {
     }
   }, [ehMestre, tableId, naSala, conversas, presentes])
 
-  // Efeitos de voz: só o mestre tem, e o pedal segue o que ele ajustar.
+  // A voz que cada um envia: os efeitos próprios (só o mestre tem) por cima
+  // do ambiente da cena, que vale para todos.
   useEffect(() => {
-    if (!naSala || !ehMestre) return
-    void motor.current?.definirEfeitos(efeitos)
-  }, [naSala, ehMestre, efeitos])
+    if (!naSala) return
+    void motor.current?.definirEfeitos(combinarComAmbiente(ehMestre ? efeitos : EFEITOS_DESLIGADOS, ambiente))
+  }, [naSala, ehMestre, efeitos, ambiente])
+
+  const definirAmbiente = useCallback(
+    (a: AmbienteDeVoz | null) => {
+      if (ehMestre && tableId) void definirAmbienteDeVoz(tableId, a)
+    },
+    [ehMestre, tableId],
+  )
 
   const mudarEfeitos = useCallback((e: EfeitosDeVoz) => {
     const n = normalizarEfeitos(e)
@@ -565,6 +581,8 @@ export function VozProvider({ children }: { children: ReactNode }) {
     recusarPedido,
     efeitos,
     mudarEfeitos,
+    ambiente,
+    definirAmbiente,
   }
 
   return <VozContext.Provider value={valor}>{children}</VozContext.Provider>

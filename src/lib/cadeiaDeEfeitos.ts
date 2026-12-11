@@ -1,23 +1,24 @@
-import { razaoDoTom, respostaDoAmbiente, type EfeitosDeVoz } from './efeitosDeVoz'
+import { bufferDeEstalos, razaoDoTom, respostaDoAmbiente, tomEfetivo, type EfeitosDeVoz } from './efeitosDeVoz'
 
 /**
- * O "pedal de efeitos" do mestre, montado com o Web Audio do navegador.
+ * O "pedal de efeitos" da voz, montado com o Web Audio do navegador.
  *
- *   microfone ─┬─ direto ─────────────┐
- *              └─ voz sombria ────────┤ (tom abaixo + graves + agudos cortados)
- *                                     base ─┬─ seco ─────────────┐
- *                                           ├─ eco (com repetição)┤
- *                                           └─ reverb ────────────┤
- *                                                                 soma → para a mesa
- *                                                                      → (me ouvir, com fone)
+ *   entrada ─┬─ direto ─────────────────────┐
+ *            └─ tom (acima/abaixo) → EQ ────┤
+ *                                           base ─┬─ direto ───────────┐
+ *                                                 └─ anel (marionete) ─┤ corpo ─┬─ seco ──┐
+ *                                 estalos (seguem a fala) ─────────────┘        ├─ eco ───┤ saída
+ *                                                                               └─ reverb ┘
  *
  * Tudo é montado uma vez; ligar, desligar e mexer nos controles só muda
  * volumes e tempos, com rampas curtas — nada estala no ouvido de quem ouve.
  *
- * A troca de tom usa o método clássico de duas linhas de atraso moduladas,
- * cruzando entre si (o "Jungle", de Chris Wilson): funciona com os nós comuns
- * do navegador, sem processamento próprio. Acrescenta uns 0,1 s de atraso à
- * voz do mestre — só quando a voz sombria está ligada.
+ * O pedal recebe um nó de áudio qualquer (e não o microfone): assim o motor
+ * liga o microfone nele, e os testes ligam um som gerado e medem o que sai.
+ *
+ * Troca de tom: o método clássico de duas linhas de atraso moduladas que se
+ * cruzam (o "Jungle", de Chris Wilson). Atraso crescendo = tom abaixo; atraso
+ * diminuindo = tom acima. Acrescenta uns 0,1 s à voz, só quando ligado.
  */
 
 const ATRASO = 0.1
@@ -39,69 +40,83 @@ function bufferDeCruzamento(ctx: BaseAudioContext): AudioBuffer {
   return b
 }
 
-function bufferDeAtraso(ctx: BaseAudioContext): AudioBuffer {
+function bufferDeAtraso(ctx: BaseAudioContext, subir: boolean): AudioBuffer {
   const taxa = ctx.sampleRate
   const ativo = Math.floor(JANELA * taxa)
   const resto = Math.floor((JANELA - 2 * CRUZAMENTO) * taxa)
   const b = ctx.createBuffer(1, ativo + resto, taxa)
   const p = b.getChannelData(0)
-  // Atraso crescendo dentro da janela: a voz "anda mais devagar" = tom abaixo.
-  for (let i = 0; i < ativo; i++) p[i] = i / ativo
+  // Atraso crescendo: a voz "anda mais devagar" = tom abaixo. Diminuindo: acima.
+  for (let i = 0; i < ativo; i++) p[i] = subir ? (ativo - i) / (ativo + resto) : i / ativo
   return b
 }
 
-/** Abaixa o tom da voz. `razao` < 1 (0,5 = uma oitava abaixo). */
-export class AbaixaTom {
+/** Muda o tom da voz. `razao` < 1 abaixa (0,5 = oitava abaixo); > 1 sobe. */
+export class MudaTom {
   readonly entrada: GainNode
   readonly saida: GainNode
   private profundidade1: GainNode
   private profundidade2: GainNode
+  private abaixo: GainNode[]
+  private acima: GainNode[]
   private fontes: AudioBufferSourceNode[] = []
 
   constructor(ctx: BaseAudioContext) {
     this.entrada = ctx.createGain()
     this.saida = ctx.createGain()
-    const atrasoBuf = bufferDeAtraso(ctx)
-    const cruzBuf = bufferDeCruzamento(ctx)
-    const mod1 = ctx.createBufferSource()
-    const mod2 = ctx.createBufferSource()
-    const fade1 = ctx.createBufferSource()
-    const fade2 = ctx.createBufferSource()
-    for (const [f, b] of [
-      [mod1, atrasoBuf],
-      [mod2, atrasoBuf],
-      [fade1, cruzBuf],
-      [fade2, cruzBuf],
-    ] as const) {
+    const bAbaixo = bufferDeAtraso(ctx, false)
+    const bAcima = bufferDeAtraso(ctx, true)
+    const cruz = bufferDeCruzamento(ctx)
+    const fonte = (b: AudioBuffer) => {
+      const f = ctx.createBufferSource()
       f.buffer = b
       f.loop = true
       this.fontes.push(f)
+      return f
     }
+    const [m1, m2, m3, m4] = [fonte(bAbaixo), fonte(bAbaixo), fonte(bAcima), fonte(bAcima)]
+    const [f1, f2] = [fonte(cruz), fonte(cruz)]
+    const g = () => ctx.createGain()
+    this.abaixo = [g(), g()]
+    this.acima = [g(), g()]
+    for (const x of this.acima) x.gain.value = 0
     this.profundidade1 = ctx.createGain()
     this.profundidade2 = ctx.createGain()
+    m1.connect(this.abaixo[0]).connect(this.profundidade1)
+    m3.connect(this.acima[0]).connect(this.profundidade1)
+    m2.connect(this.abaixo[1]).connect(this.profundidade2)
+    m4.connect(this.acima[1]).connect(this.profundidade2)
     const linha1 = ctx.createDelay(1)
     const linha2 = ctx.createDelay(1)
-    mod1.connect(this.profundidade1).connect(linha1.delayTime)
-    mod2.connect(this.profundidade2).connect(linha2.delayTime)
+    this.profundidade1.connect(linha1.delayTime)
+    this.profundidade2.connect(linha2.delayTime)
     const mix1 = ctx.createGain()
     const mix2 = ctx.createGain()
     mix1.gain.value = 0
     mix2.gain.value = 0
-    fade1.connect(mix1.gain)
-    fade2.connect(mix2.gain)
+    f1.connect(mix1.gain)
+    f2.connect(mix2.gain)
     this.entrada.connect(linha1).connect(mix1).connect(this.saida)
     this.entrada.connect(linha2).connect(mix2).connect(this.saida)
     const t = ctx.currentTime + 0.05
     const t2 = t + JANELA - CRUZAMENTO
-    mod1.start(t)
-    fade1.start(t)
-    mod2.start(t2)
-    fade2.start(t2)
+    for (const [x, quando] of [
+      [m1, t],
+      [m3, t],
+      [f1, t],
+      [m2, t2],
+      [m4, t2],
+      [f2, t2],
+    ] as const)
+      x.start(quando)
   }
 
   definir(razao: number, ctx: BaseAudioContext) {
-    // Inclinação do atraso = 1 − razão; a janela varre ATRASO × força.
-    const forca = 2 * (1 - Math.min(1, Math.max(0.25, razao)))
+    const subir = razao > 1
+    for (const x of this.abaixo) x.gain.setTargetAtTime(subir ? 0 : 1, ctx.currentTime, 0.01)
+    for (const x of this.acima) x.gain.setTargetAtTime(subir ? 1 : 0, ctx.currentTime, 0.01)
+    // Inclinação do atraso = |1 − razão|; a janela varre ATRASO × força.
+    const forca = 2 * Math.min(1.5, Math.abs(1 - razao))
     const alvo = 0.5 * ATRASO * forca
     this.profundidade1.gain.setTargetAtTime(alvo, ctx.currentTime, 0.01)
     this.profundidade2.gain.setTargetAtTime(alvo, ctx.currentTime, 0.01)
@@ -118,100 +133,148 @@ export class AbaixaTom {
   }
 }
 
-const rampa = (p: AudioParam, v: number, ctx: AudioContext) => p.setTargetAtTime(v, ctx.currentTime, 0.04)
+const rampa = (p: AudioParam, v: number, ctx: BaseAudioContext) => p.setTargetAtTime(v, ctx.currentTime, 0.04)
 
 export class CadeiaDeEfeitos {
-  private ctx: AudioContext
-  private fonte: MediaStreamAudioSourceNode
+  /** O que sai do pedal: ligue onde a voz deve ir. */
+  readonly saida: GainNode
+  private ctx: BaseAudioContext
+  private entrada: AudioNode
   private direto: GainNode
-  private sombra: GainNode
-  private tom: AbaixaTom
+  private comTom: GainNode
+  private tom: MudaTom
   private graves: BiquadFilterNode
   private abafar: BiquadFilterNode
+  private afinar: BiquadFilterNode
   private base: GainNode
+  private semAnel: GainNode
+  private anel: GainNode
+  private anelVolume: GainNode
+  private oscilador: OscillatorNode
+  private estalos: AudioBufferSourceNode
+  private estalosPelaFala: GainNode
+  private corpo: GainNode
   private seco: GainNode
   private linhaDoEco: DelayNode
   private repeticao: GainNode
   private ecoMolhado: GainNode
   private sala: ConvolverNode
   private reverbMolhado: GainNode
-  private soma: GainNode
   private monitor: GainNode
-  private destino: MediaStreamAudioDestinationNode
   private tamanhoAtual = 0
-  private timerDoReverb: number | null = null
+  private timerDoReverb: ReturnType<typeof setTimeout> | null = null
 
-  constructor(ctx: AudioContext, microfone: MediaStream) {
+  constructor(ctx: BaseAudioContext, entrada: AudioNode) {
     this.ctx = ctx
-    this.fonte = ctx.createMediaStreamSource(microfone)
-    this.direto = ctx.createGain()
-    this.sombra = ctx.createGain()
-    this.sombra.gain.value = 0
-    this.tom = new AbaixaTom(ctx)
+    this.entrada = entrada
+    const g = (v = 1) => {
+      const n = ctx.createGain()
+      n.gain.value = v
+      return n
+    }
+
+    // 1. Tom (criatura pequena / voz sombria) e o timbre de cada um.
+    this.direto = g()
+    this.comTom = g(0)
+    this.tom = new MudaTom(ctx)
     this.graves = ctx.createBiquadFilter()
     this.graves.type = 'lowshelf'
     this.graves.frequency.value = 220
     this.abafar = ctx.createBiquadFilter()
     this.abafar.type = 'lowpass'
-    this.abafar.frequency.value = 9000
-    this.base = ctx.createGain()
-    this.seco = ctx.createGain()
+    this.abafar.frequency.value = 12000
+    this.afinar = ctx.createBiquadFilter()
+    this.afinar.type = 'highpass'
+    this.afinar.frequency.value = 20
+    this.base = g()
 
+    // 2. Marionete: modulação em anel (voz × oscilador) e estalos que seguem a fala.
+    this.semAnel = g()
+    this.anel = g(0) // o ganho é o próprio oscilador: saída = voz × seno
+    this.anelVolume = g(0)
+    this.oscilador = ctx.createOscillator()
+    this.oscilador.frequency.value = 45
+    this.oscilador.connect(this.anel.gain)
+    this.estalos = ctx.createBufferSource()
+    const bEstalos = ctx.createBuffer(1, Math.floor(ctx.sampleRate), ctx.sampleRate)
+    bEstalos.copyToChannel(bufferDeEstalos(ctx.sampleRate) as Float32Array<ArrayBuffer>, 0)
+    this.estalos.buffer = bEstalos
+    this.estalos.loop = true
+    this.estalosPelaFala = g(0) // o ganho é o "envelope" da fala: só estala quando fala
+    const retificar = ctx.createWaveShaper()
+    const curva = new Float32Array(1025)
+    for (let i = 0; i < curva.length; i++) curva[i] = Math.abs((i / (curva.length - 1)) * 2 - 1)
+    retificar.curve = curva
+    const suavizar = ctx.createBiquadFilter()
+    suavizar.type = 'lowpass'
+    suavizar.frequency.value = 9
+    this.envelopeVolume = g(0)
+    this.corpo = g()
+
+    // 3. Ambiente: seco + eco (repetição filtrada) + reverb.
+    this.seco = g()
     this.linhaDoEco = ctx.createDelay(1.5)
-    this.repeticao = ctx.createGain()
-    this.repeticao.gain.value = 0
+    this.repeticao = g(0)
     const filtroDoEco = ctx.createBiquadFilter()
     filtroDoEco.type = 'lowpass'
     filtroDoEco.frequency.value = 3500
-    this.ecoMolhado = ctx.createGain()
-    this.ecoMolhado.gain.value = 0
-
+    this.ecoMolhado = g(0)
     this.sala = ctx.createConvolver()
-    this.reverbMolhado = ctx.createGain()
-    this.reverbMolhado.gain.value = 0
+    this.reverbMolhado = g(0)
+    this.saida = g()
+    this.monitor = g(0)
 
-    this.soma = ctx.createGain()
-    this.monitor = ctx.createGain()
-    this.monitor.gain.value = 0
-    this.destino = ctx.createMediaStreamDestination()
+    // Ligações
+    entrada.connect(this.direto).connect(this.base)
+    entrada.connect(this.tom.entrada)
+    this.tom.saida.connect(this.graves).connect(this.abafar).connect(this.afinar).connect(this.comTom).connect(this.base)
 
-    // microfone → (direto | sombra) → base
-    this.fonte.connect(this.direto).connect(this.base)
-    this.fonte.connect(this.tom.entrada)
-    this.tom.saida.connect(this.graves).connect(this.abafar).connect(this.sombra).connect(this.base)
-    // base → seco + eco (com laço de repetição filtrado) + reverb → soma
-    this.base.connect(this.seco).connect(this.soma)
-    this.base.connect(this.linhaDoEco)
+    this.base.connect(this.semAnel).connect(this.corpo)
+    this.base.connect(this.anel).connect(this.anelVolume).connect(this.corpo)
+    this.base.connect(retificar).connect(suavizar).connect(this.envelopeVolume).connect(this.estalosPelaFala.gain)
+    this.estalos.connect(this.estalosPelaFala).connect(this.corpo)
+
+    this.corpo.connect(this.seco).connect(this.saida)
+    this.corpo.connect(this.linhaDoEco)
     this.linhaDoEco.connect(filtroDoEco).connect(this.repeticao).connect(this.linhaDoEco)
-    this.linhaDoEco.connect(this.ecoMolhado).connect(this.soma)
-    this.base.connect(this.sala).connect(this.reverbMolhado).connect(this.soma)
-    // soma → para a mesa, e → os ouvidos do mestre (só se ele pedir)
-    this.soma.connect(this.destino)
-    this.soma.connect(this.monitor).connect(ctx.destination)
+    this.linhaDoEco.connect(this.ecoMolhado).connect(this.saida)
+    this.corpo.connect(this.sala).connect(this.reverbMolhado).connect(this.saida)
+    this.saida.connect(this.monitor).connect(ctx.destination)
+
+    this.oscilador.start()
+    this.estalos.start()
   }
 
-  /** A trilha que vai para a mesa. */
-  get trilha(): MediaStreamTrack {
-    return this.destino.stream.getAudioTracks()[0]
-  }
+  private envelopeVolume: GainNode
 
   /** Troca o microfone (outro aparelho, outro tratamento) sem refazer o pedal. */
-  trocarEntrada(microfone: MediaStream) {
-    this.fonte.disconnect()
-    this.fonte = this.ctx.createMediaStreamSource(microfone)
-    this.fonte.connect(this.direto)
-    this.fonte.connect(this.tom.entrada)
+  trocarEntrada(entrada: AudioNode) {
+    this.entrada.disconnect()
+    this.entrada = entrada
+    entrada.connect(this.direto)
+    entrada.connect(this.tom.entrada)
   }
 
   ajustar(e: EfeitosDeVoz) {
     const c = this.ctx
     const ativo = e.ativo
-    const sombria = ativo && e.sombria.ligado
-    rampa(this.direto.gain, sombria ? 0 : 1, c)
-    rampa(this.sombra.gain, sombria ? 1 : 0, c)
-    this.tom.definir(razaoDoTom(e.sombria.tom), c)
-    rampa(this.graves.gain, 9 * e.sombria.peso, c)
-    rampa(this.abafar.frequency, 9000 - 6000 * e.sombria.peso, c)
+    const semitons = tomEfetivo(e)
+    const pequena = ativo && e.pequena.ligado
+    const sombria = ativo && !pequena && e.sombria.ligado
+    rampa(this.direto.gain, semitons ? 0 : 1, c)
+    rampa(this.comTom.gain, semitons ? 1 : 0, c)
+    if (semitons) this.tom.definir(razaoDoTom(semitons), c)
+    // Sombria: graves reforçados, agudos abafados. Pequena: graves cortados (voz fina).
+    rampa(this.graves.gain, sombria ? 9 * e.sombria.peso : 0, c)
+    rampa(this.abafar.frequency, sombria ? 9000 - 6000 * e.sombria.peso : 12000, c)
+    rampa(this.afinar.frequency, pequena ? 320 : 20, c)
+
+    const marionete = ativo && e.marionete.ligado
+    rampa(this.semAnel.gain, marionete ? 0.3 : 1, c)
+    rampa(this.anelVolume.gain, marionete ? 1.1 : 0, c)
+    rampa(this.oscilador.frequency, e.marionete.zumbido, c)
+    // O envelope da fala (~0,02–0,2) vira o volume dos estalos.
+    rampa(this.envelopeVolume.gain, marionete ? 14 * e.marionete.estalos : 0, c)
 
     const eco = ativo && e.eco.ligado
     rampa(this.linhaDoEco.delayTime, e.eco.tempo, c)
@@ -221,11 +284,12 @@ export class CadeiaDeEfeitos {
     const reverb = ativo && e.reverb.ligado
     rampa(this.reverbMolhado.gain, reverb ? e.reverb.volume : 0, c)
     // Recalcular a "sala" custa: só quando o tamanho muda, e com uma folga
-    // enquanto o mestre arrasta o controle.
+    // enquanto o controle é arrastado.
     if (reverb && Math.abs(this.tamanhoAtual - e.reverb.tamanho) > 0.05) {
-      if (this.timerDoReverb) window.clearTimeout(this.timerDoReverb)
+      if (this.timerDoReverb) clearTimeout(this.timerDoReverb)
       const tamanho = e.reverb.tamanho
-      this.timerDoReverb = window.setTimeout(() => this.montarSala(tamanho), this.tamanhoAtual ? 250 : 0)
+      if (!this.tamanhoAtual) this.montarSala(tamanho)
+      else this.timerDoReverb = setTimeout(() => this.montarSala(tamanho), 250)
     }
 
     rampa(this.monitor.gain, e.meOuvir ? 1 : 0, c)
@@ -241,11 +305,17 @@ export class CadeiaDeEfeitos {
   }
 
   desligar() {
-    if (this.timerDoReverb) window.clearTimeout(this.timerDoReverb)
+    if (this.timerDoReverb) clearTimeout(this.timerDoReverb)
     this.tom.parar()
-    this.fonte.disconnect()
-    this.soma.disconnect()
+    for (const n of [this.oscilador, this.estalos]) {
+      try {
+        n.stop()
+      } catch {
+        // já parado
+      }
+    }
+    this.entrada.disconnect()
+    this.saida.disconnect()
     this.monitor.disconnect()
-    this.trilha.stop()
   }
 }

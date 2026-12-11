@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '../ui'
 import { useVoz } from './VozProvider'
 import { PainelDeEfeitos } from './PainelDeEfeitos'
-import { temEfeito } from '../../lib/efeitosDeVoz'
+import { AMBIENTES, temEfeito } from '../../lib/efeitosDeVoz'
 import { MAXIMO_NA_SALA, type ParticipanteDeVoz } from '../../lib/voz'
 
 /**
@@ -68,6 +68,11 @@ export function PainelDaCall() {
       </div>
 
       <ConversaEPedidos />
+      {voz.ambiente && (
+        <span className="text-[11px] text-sky-300" data-ambiente-ativo title="O mestre escolheu um ambiente para a cena: a voz de todos soa assim.">
+          🏔 Ambiente: {AMBIENTES.find((x) => x.id === voz.ambiente?.id)?.nome ?? voz.ambiente.id}
+        </span>
+      )}
 
       <div className="flex flex-col gap-1" data-lista-call>
         {voz.participantes.map((p) => (

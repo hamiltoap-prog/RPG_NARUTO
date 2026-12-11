@@ -1,4 +1,8 @@
 import {
+  AMBIENTES,
+  bufferDeEstalos,
+  combinarComAmbiente,
+  tomEfetivo,
   EFEITOS_DESLIGADOS,
   EFEITOS_PRONTOS,
   aplicarPronto,
@@ -65,6 +69,52 @@ const ok = (c: boolean, m: string) => {
   ok(energia(l, 0, 9600) > energia(l, 86400, 96000) * 20, 'o som decai: o começo é muito mais forte que o fim')
   ok(l.some((x, i) => x !== r[i]), 'dois canais diferentes (sensação de espaço)')
   ok(Math.abs(razaoDoTom(-12) - 0.5) < 1e-9 && razaoDoTom(0) === 1, 'semitons → razão do tom')
+}
+
+// --- Tom: criatura pequena sobe, sombria desce, uma de cada vez
+{
+  const pequena = aplicarPronto(EFEITOS_DESLIGADOS, 'pequena')
+  ok(tomEfetivo(pequena) > 0, 'criatura pequena sobe o tom')
+  ok(tomEfetivo(aplicarPronto(EFEITOS_DESLIGADOS, 'sombria')) < 0, 'sombria desce')
+  const as2 = { ...pequena, sombria: { ...pequena.sombria, ligado: true } }
+  ok(tomEfetivo(as2) === pequena.pequena.tom, 'as duas ligadas: vale a pequena (o tom é um só)')
+  ok(tomEfetivo({ ...pequena, ativo: false }) === 0, 'efeitos desligados: tom natural')
+  ok(normalizarEfeitos({ pequena: { ligado: true, tom: 40 } }).pequena.tom === 12, 'no máximo uma oitava acima')
+  ok(temEfeito(aplicarPronto(EFEITOS_DESLIGADOS, 'marionete')), 'marionete conta como efeito')
+  ok(normalizarEfeitos({ marionete: { ligado: true, zumbido: 1, estalos: 9 } }).marionete.estalos === 1, 'marionete nos limites')
+  // guardado antes destes efeitos existirem: abre com eles desligados
+  const antigo = normalizarEfeitos({ ativo: true, reverb: { ligado: true, tamanho: 2, volume: 0.3 } } as never)
+  ok(!antigo.pequena.ligado && !antigo.marionete.ligado, 'ajuste antigo abre sem os efeitos novos')
+}
+
+// --- Estalos da marionete: cliques curtos com silêncio entre eles
+{
+  let s2 = 7
+  const rng = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647)
+  const b = bufferDeEstalos(48000, rng)
+  ok(b.length === 48000, 'um segundo em laço')
+  const blocos = Array.from({ length: 100 }, (_, i) => b.slice(i * 480, i * 480 + 480).reduce((m, x) => Math.max(m, Math.abs(x)), 0))
+  const comSom = blocos.filter((x) => x > 0.05).length
+  ok(comSom >= 4 && comSom <= 12, `poucos estalos curtos, o resto silêncio (${comSom} de 100 blocos com som)`)
+}
+
+// --- Ambiente da cena: vale para todos; os efeitos próprios do mestre mandam
+{
+  const caverna = { id: 'caverna', intensidade: 1 }
+  const jogador = combinarComAmbiente(EFEITOS_DESLIGADOS, caverna)
+  ok(temEfeito(jogador) && jogador.reverb.ligado && jogador.eco.ligado, 'jogador sem efeito nenhum ganha o ambiente')
+  ok(!jogador.sombria.ligado && !jogador.marionete.ligado && tomEfetivo(jogador) === 0, 'ambiente não muda o tom de ninguém')
+  ok(combinarComAmbiente(EFEITOS_DESLIGADOS, null) === EFEITOS_DESLIGADOS, 'sem ambiente, nada muda')
+  ok(combinarComAmbiente(EFEITOS_DESLIGADOS, { id: 'nao-existe', intensidade: 1 }) === EFEITOS_DESLIGADOS, 'ambiente desconhecido: nada muda')
+  const meio = combinarComAmbiente(EFEITOS_DESLIGADOS, { id: 'caverna', intensidade: 0.5 })
+  ok(Math.abs(meio.reverb.volume - jogador.reverb.volume / 2) < 1e-9, 'intensidade escala o volume do ambiente')
+  const mestre = combinarComAmbiente(aplicarPronto(EFEITOS_DESLIGADOS, 'sombria'), { id: 'templo', intensidade: 1 })
+  ok(mestre.sombria.ligado, 'o mestre com voz sombria no templo continua sombrio')
+  ok(mestre.reverb.tamanho === 1.2, 'e o reverb próprio do mestre manda sobre o do ambiente')
+  const mestreEcoDoAmbiente = combinarComAmbiente(aplicarPronto(EFEITOS_DESLIGADOS, 'sombria'), caverna)
+  ok(mestreEcoDoAmbiente.eco.ligado && mestreEcoDoAmbiente.eco.tempo === AMBIENTES[0].eco.tempo, 'sem eco próprio, o mestre ganha o eco do ambiente')
+  const mestreDesligado = combinarComAmbiente({ ...aplicarPronto(EFEITOS_DESLIGADOS, 'bijuu'), ativo: false }, caverna)
+  ok(!mestreDesligado.sombria.ligado && mestreDesligado.reverb.tamanho === 3.5, 'efeitos próprios desligados: só o ambiente')
 }
 
 console.log('OK: checagens dos efeitos de voz passaram')

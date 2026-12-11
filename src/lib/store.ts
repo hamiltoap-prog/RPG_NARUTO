@@ -21,6 +21,7 @@ import { jutsuDocId } from './jutsuCatalog'
 import { lerFaixa } from './audioLinks'
 import { caminhoDepoisDeMover, paraGravar } from './pastas'
 import type { ConversaASos, ParticipanteDeVoz } from './voz'
+import type { AmbienteDeVoz } from './efeitosDeVoz'
 import type {
   ActiveCondition,
   AudioTrack,
@@ -182,6 +183,7 @@ const TABLE_SUBCOLLECTIONS = [
   'vozMestre',
   'vozPrivado',
   'vozPedidos',
+  'chat',
 ]
 
 /** Apaga a mesa e tudo que vive dentro dela. Não tem volta. */
@@ -1291,6 +1293,12 @@ export function listenMinhaFicha(tableId: string, uid: string, cb: (c: Character
 
 export interface EstadoDoMestreNaVoz {
   silenciados?: string[]
+  /** Ambiente da cena: vale para a voz de todos na call. */
+  ambiente?: AmbienteDeVoz | null
+}
+
+export async function definirAmbienteDeVoz(tableId: string, ambiente: AmbienteDeVoz | null) {
+  await setDoc(doc(requireDb(), 'tables', tableId, 'vozMestre', 'estado'), { ambiente: ambiente ?? deleteField() }, { merge: true })
 }
 
 export function listenEstadoDoMestreNaVoz(tableId: string, cb: (e: EstadoDoMestreNaVoz) => void) {
@@ -1368,4 +1376,34 @@ export function listenMeuPedidoDeConversa(tableId: string, uid: string, cb: (p: 
     (snap) => cb(snap.exists() ? (snap.data() as PedidoDeConversa) : null),
     defaultOnError('pedido de conversa'),
   )
+}
+
+// ---------- Chat da mesa ----------
+// Secundário de propósito: a mesa joga olhando o mapa, e o chat é só um
+// recado rápido. Todos leem; cada um escreve as próprias mensagens.
+
+export interface MensagemDoChat {
+  id: string
+  uid: string
+  nome: string
+  texto: string
+  em: number
+}
+
+/** Tamanho máximo de uma mensagem — é recado, não carta. */
+export const TAMANHO_DA_MENSAGEM = 500
+
+export async function enviarMensagem(tableId: string, m: Omit<MensagemDoChat, 'id'>) {
+  const id = newId()
+  await setDoc(doc(requireDb(), 'tables', tableId, 'chat', id), { ...m, id, texto: m.texto.slice(0, TAMANHO_DA_MENSAGEM) })
+}
+
+export async function apagarMensagem(tableId: string, id: string) {
+  await deleteDoc(doc(requireDb(), 'tables', tableId, 'chat', id))
+}
+
+/** As últimas mensagens, da mais antiga para a mais nova. */
+export function listenChat(tableId: string, cb: (l: MensagemDoChat[]) => void, max = 80) {
+  const q = query(collection(requireDb(), 'tables', tableId, 'chat'), orderBy('em', 'desc'), limit(max))
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as MensagemDoChat).reverse()), defaultOnError('chat'))
 }

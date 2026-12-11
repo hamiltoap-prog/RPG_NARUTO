@@ -17,6 +17,8 @@ import { somDaCena } from '../lib/audioPlan'
 import { mostrarCaminho, paraGravar, todasAsPastas } from '../lib/pastas'
 import { HistoriaNaTela, useHistoriaNoAr } from '../components/ModoHistoria'
 import { PainelDaCall } from '../components/voz/PainelDaCall'
+import { ChatDaMesa } from '../components/ChatDaMesa'
+import { getStoredName } from '../lib/localMemory'
 import { useVoz } from '../components/voz/VozProvider'
 import type { Ficha } from '../lib/conditions'
 import {
@@ -517,6 +519,13 @@ export function ScenePage() {
         <Badge>{timeOfDay === 'day' ? '☀ Dia' : '🌙 Noite'}</Badge>
         <Badge tone={locationLit ? 'good' : 'bad'}>{locationLit ? 'Local iluminado' : 'Sem luz'}</Badge>
         {table.combatActive && <Badge tone="warn">combate</Badge>}
+        {/* Chat: discreto de propósito — a mesa está aqui para o mapa. */}
+        <ChatDaMesa
+          tableId={tableId}
+          uid={uid}
+          ehMestre={isGM}
+          nome={isGM ? 'Mestre' : (myCharacter?.name ?? getStoredName(tableId) ?? 'Jogador')}
+        />
 
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {(

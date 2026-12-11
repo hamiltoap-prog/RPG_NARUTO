@@ -597,10 +597,14 @@ de a voz sair do aparelho do mestre: todos ouvem a voz já modificada.
 
 - **Liga/desliga geral**, para usar no meio da narração sem perder os ajustes
   (ficam guardados no navegador do mestre, inclusive depois de recarregar).
-- **Efeitos prontos:** Caverna, Templo, Eco distante, Voz sombria e Bijuu.
+- **Efeitos prontos:** Caverna, Templo, Eco distante, Voz sombria, Bijuu,
+  Criatura pequena e Marionete.
 - **Ajuste fino:** eco (distância, repetições, volume), reverb (tamanho,
-  volume) e voz sombria (tom em semitons para baixo e peso: graves
-  reforçados e agudos abafados).
+  volume), voz sombria (tom em semitons para baixo e peso: graves
+  reforçados e agudos abafados), criatura pequena (tom para cima e voz fina)
+  e marionete (modulação metálica com "zumbido" em Hz e estalos de madeira
+  que só soam enquanto a pessoa fala). O tom é um só: criatura pequena e voz
+  sombria não ligam juntas.
 - **Me ouvir com o efeito:** só com fone (sem fone, microfonia).
 - Sem efeito ligado, a voz sai crua, direto do microfone: o "pedal" só entra
   no caminho quando há o que fazer. A voz sombria acrescenta ~0,1 s de atraso
@@ -608,7 +612,35 @@ de a voz sair do aparelho do mestre: todos ouvem a voz já modificada.
 - Como é feito (`cadeiaDeEfeitos.ts`): Web Audio do navegador. Eco = linha de
   atraso com repetição filtrada; reverb = convolução com um "som de sala"
   gerado na hora; tom = duas linhas de atraso moduladas que se cruzam (o
-  método "Jungle"). Medido: 440 Hz saem 327 Hz com −5 semitons e 220 Hz com
-  −12.
+  método "Jungle", que também sobe o tom); marionete = modulação em anel
+  (voz × seno) + estalos cujo volume segue o envelope da fala. Medido com
+  áudio gerado: 440 Hz saem 327 Hz com −5, 220 Hz com −12, 880 Hz com +12 e
+  660 Hz com +7; na marionete a energia vai para 395/485 Hz (zumbido de 45 Hz)
+  e os estalos só aparecem com voz.
 
-Próxima fase: o chatzinho de texto escondido.
+### Ambiente da cena (para todos)
+
+No painel 🎭, em cima: **nenhum, Caverna, Templo, Salão, Túnel, Vale**, com
+intensidade. O ambiente vale para a voz de **todos** na call — se a cena é
+num templo, todo mundo soa como num templo. Só o mestre escolhe (fica em
+`vozMestre/estado`, que todos leem e só o mestre escreve); os jogadores veem
+"🏔 Ambiente: Caverna" no painel deles.
+
+- Cada aparelho aplica o ambiente na própria voz antes de enviar (o mesmo
+  pedal do mestre), então todos ouvem todos com o mesmo ambiente.
+- Os efeitos próprios do mestre ficam por cima: a voz sombria continua
+  sombria no templo, e eco/reverb próprios, quando ligados, mandam sobre os do
+  ambiente.
+
+### Chat da mesa (fase 4)
+
+Secundário de propósito: um botão 💬 na barra de cima da tela de jogo, com o
+número de mensagens novas, que abre uma gaveta pequena. Fechado, não ocupa
+nada.
+
+- Mensagens com o nome do personagem (o mestre como "Mestre") e a hora;
+  Enter envia; até 500 caracteres (o banco recusa mais que isso).
+- Quem escreveu apaga a própria; o mestre apaga qualquer uma.
+- "Novas" é por navegador: o que já foi lido não volta como novo ao
+  recarregar.
+- Fica em `tables/{mesa}/chat`; todos leem, cada um escreve as próprias.
