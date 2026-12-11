@@ -724,3 +724,13 @@ O mestre libera um teste para um ou mais personagens; cada jogador rola na próp
 ### Segredo
 
 A CD, os itens especiais, a informação e os textos moram num documento só do mestre (`chamadasMestre`). O pedido que o jogador lê (`chamadas`) só tem o título e o tipo de teste. Cada jogador só lê os próprios pedidos.
+
+## Mapa do mundo
+
+Botão **🌏 Mundo** na ficha do jogador, no painel do mestre e na tela de jogo (endereço `/t/CÓDIGO/mundo`).
+
+- O mapa geral do mundo shinobi vem com o app (`public/mapas/mundo-shinobi.webp`). Os contornos dos 17 países (`src/data/mundo.ts`) foram tirados da própria imagem: cada país foi separado pelas bordas desenhadas no mapa e simplificado num polígono. O País dos Pássaros tem duas áreas, como no desenho: uma a oeste e uma ilha a leste. **Trocou a imagem? Os contornos precisam ser refeitos junto.** O check `mundo.check.ts` confere se cada vila escrita na imagem cai no país certo.
+- Clicar num país (no mapa ou na lista) aproxima a câmera nele e escurece o resto. Clicar num país vizinho troca direto. O caminho fica no endereço (`?pais=fogo&vila=…`), então o voltar do navegador funciona.
+- **Vilas (só o mestre põe):** dentro do país, **+ Vila neste país** e um clique no mapa, que só vale dentro do país. A vila tem nome, link do mapa (opcional, como o fundo das cenas: Drive, Imgur…), descrição e a opção "visível para os jogadores". Clicar na vila abre o mapa dela.
+- Vila escondida só o mestre vê. As regras do banco não deixam o jogador ler as escondidas. O mestre pode mostrar, esconder, editar e apagar a qualquer momento.
+- 📍 = vila sem mapa; 🗺️ = vila com mapa.

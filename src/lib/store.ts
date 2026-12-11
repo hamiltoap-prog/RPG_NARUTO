@@ -24,6 +24,7 @@ import { caminhoDepoisDeMover, paraGravar } from './pastas'
 import type { ConversaASos, ParticipanteDeVoz } from './voz'
 import type { AmbienteDeVoz } from './efeitosDeVoz'
 import type { Chamada, ResultadoDaBusca, ResultadoDoSaber, SegredosDaChamada } from './chamadas'
+import type { VilaDoMundo } from './mundo'
 import type {
   ActiveCondition,
   AudioTrack,
@@ -188,6 +189,7 @@ const TABLE_SUBCOLLECTIONS = [
   'chat',
   'chamadas',
   'chamadasMestre',
+  'vilas',
 ]
 
 /** Apaga a mesa e tudo que vive dentro dela. Não tem volta. */
@@ -1559,4 +1561,33 @@ export async function assumirEntrega(
     tx.update(ref, { status: 'concluida', entregues })
     return true
   })
+}
+
+/* ---------------------------------------------------------------------------
+ * Mapa do mundo: as vilas que o mestre põe dentro dos países. Vila escondida
+ * (visivel: false) só o mestre lê — as regras do banco cuidam disso, então o
+ * jogador precisa pedir só as visíveis.
+ * ------------------------------------------------------------------------- */
+
+function vilasCol(tableId: string) {
+  return collection(requireDb(), 'tables', tableId, 'vilas')
+}
+
+export function listenVilas(tableId: string, ehMestre: boolean, cb: (vilas: VilaDoMundo[]) => void) {
+  const q = ehMestre ? vilasCol(tableId) : query(vilasCol(tableId), where('visivel', '==', true))
+  return onSnapshot(
+    q,
+    (snap) => cb(snap.docs.map((d) => d.data() as VilaDoMundo).sort((a, b) => a.nome.localeCompare(b.nome))),
+    defaultOnError('vilas do mapa do mundo'),
+  )
+}
+
+export async function salvarVila(tableId: string, vila: Omit<VilaDoMundo, 'id' | 'tableId' | 'criadaEm'> & { id?: string; criadaEm?: number }) {
+  const id = vila.id ?? newId()
+  await setDoc(doc(vilasCol(tableId), id), stripUndefined({ ...vila, id, tableId, criadaEm: vila.criadaEm ?? Date.now() }))
+  return id
+}
+
+export async function apagarVila(tableId: string, id: string) {
+  await deleteDoc(doc(vilasCol(tableId), id))
 }

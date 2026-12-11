@@ -4,6 +4,8 @@ import { AdminPage } from './pages/AdminPage'
 
 /** O manual traz o renderizador de markdown junto; só desce quando alguém abre. */
 const RulesPage = lazy(() => import('./pages/RulesPage').then((m) => ({ default: m.RulesPage })))
+/** O mapa do mundo traz os contornos dos países; só desce quando alguém abre. */
+const MundoPage = lazy(() => import('./pages/MundoPage').then((m) => ({ default: m.MundoPage })))
 import { Home } from './pages/Home'
 import { ScenePage } from './pages/ScenePage'
 import { TableRoute } from './pages/TableRoute'
@@ -20,6 +22,14 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/t/:code" element={<TableRoute />} />
           <Route path="/t/:code/mapa" element={<ScenePage />} />
+          <Route
+            path="/t/:code/mundo"
+            element={
+              <Suspense fallback={<p className="p-8 text-center text-orange-300/60">Abrindo o mapa do mundo...</p>}>
+                <MundoPage />
+              </Suspense>
+            }
+          />
           <Route
             path="/regras"
             element={

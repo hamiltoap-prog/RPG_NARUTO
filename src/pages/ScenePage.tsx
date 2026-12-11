@@ -609,6 +609,9 @@ export function ScenePage() {
         <Link to={`/t/${tableId}`} className="text-sm text-orange-400 transition hover:text-orange-200">
           ← ficha
         </Link>
+        <Link to={`/t/${tableId}/mundo`} data-ir-mundo className="text-sm text-orange-400 transition hover:text-orange-200">
+          🌏 mundo
+        </Link>
         <span className="font-serif text-orange-100">{table.name}</span>
         <Badge>{timeOfDay === 'day' ? '☀ Dia' : '🌙 Noite'}</Badge>
         <Badge tone={locationLit ? 'good' : 'bad'}>{locationLit ? 'Local iluminado' : 'Sem luz'}</Badge>

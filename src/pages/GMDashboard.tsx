@@ -141,6 +141,9 @@ export function GMDashboard({ table }: { table: GameTable }) {
           <Link to={`/t/${table.code}/mapa`}>
             <Button variant="secondary">🗺️ Tela de jogo</Button>
           </Link>
+          <Link to={`/t/${table.code}/mundo`}>
+            <Button variant="secondary">🌏 Mundo</Button>
+          </Link>
           <Link to="/regras" target="_blank">
             <Button variant="secondary">📖 Manual</Button>
           </Link>

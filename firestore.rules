@@ -252,6 +252,13 @@ service cloud.firestore {
         allow read, write: if isGM(tableId);
       }
 
+      // Mapa do mundo: vilas que o mestre põe nos países. Escondida só o
+      // mestre lê; quem escreve é só o mestre.
+      match /vilas/{vilaId} {
+        allow read: if isGM(tableId) || (signedIn() && resource.data.visivel == true);
+        allow write: if isGM(tableId);
+      }
+
       // Chat da mesa: todos leem; cada um escreve as próprias mensagens (com
       // um teto de tamanho); apaga quem escreveu ou o mestre.
       match /chat/{msgId} {

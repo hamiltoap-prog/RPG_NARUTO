@@ -366,6 +366,9 @@ function HeaderCard({
           <Link to={`/t/${tableCode}/mapa`}>
             <Button variant="secondary">🗺️ Tela de jogo</Button>
           </Link>
+          <Link to={`/t/${tableCode}/mundo`}>
+            <Button variant="secondary">🌏 Mundo</Button>
+          </Link>
           <Link to="/regras" target="_blank">
             <Button variant="secondary">📖 Manual</Button>
           </Link>
