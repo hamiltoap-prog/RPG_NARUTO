@@ -6,6 +6,7 @@ import { mostrarCaminho, paraGravar } from '../lib/pastas'
 import { createCharacter } from '../lib/store'
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS } from '../types'
 import type { Character, Clan, GameTable } from '../types'
+import { Icone } from './Icone'
 
 const ABREV: Record<string, string> = {
   strength: 'FOR',
@@ -105,7 +106,7 @@ export function CriacaoRapidaNPC({
         <label className="flex flex-col gap-1 text-xs text-orange-400/60">
           clã
           <Select value={clanId} onChange={(e) => setClanId(e.target.value)} className="w-44" data-cla-rapido>
-            <option value="">🎲 sortear clã</option>
+            <option value="">sortear clã</option>
             {clans.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -116,7 +117,7 @@ export function CriacaoRapidaNPC({
         <label className="flex flex-col gap-1 text-xs text-orange-400/60">
           classe
           <Select value={classId} onChange={(e) => setClassId(e.target.value)} className="w-52" data-classe-rapida>
-            <option value="">🎲 sortear (combina com o clã)</option>
+            <option value="">sortear (combina com o clã)</option>
             {CLASSES.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -156,7 +157,7 @@ export function CriacaoRapidaNPC({
 
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" disabled={fichas.length === 0} onClick={() => setSemente(Math.floor(Math.random() * 1e9))} data-sortear-de-novo>
-          🎲 sortear de novo
+          <Icone nome="dado" /> sortear de novo
         </Button>
         <Button variant="primary" disabled={fichas.length === 0 || criando} onClick={criar} data-criar-rapido>
           {criando ? 'criando...' : fichas.length > 1 ? `Criar ${fichas.length} NPCs` : 'Criar NPC'}

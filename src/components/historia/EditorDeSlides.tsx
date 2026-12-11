@@ -37,6 +37,7 @@ import type {
   StoryShow,
   StorySlide,
 } from '../../types'
+import { Icone } from '../Icone'
 
 /**
  * Editor de história, no jeito de um editor de slides.
@@ -97,7 +98,7 @@ function rotuloDoElemento(e: SlideElemento): string {
   }
   return e.forma === 'elipse' ? 'círculo' : 'retângulo'
 }
-const ICONE = { texto: 'T', imagem: '🖼', forma: '■' } as const
+const ICONE = { texto: 'T', imagem: <Icone nome="imagem" />, forma: <Icone nome="forma" /> } as const
 
 /** Proporção natural de uma imagem, para a caixa nascer sem distorcer. */
 function proporcaoDaImagem(url: string): Promise<number | null> {
@@ -470,10 +471,10 @@ export function EditorDeSlides({
         )}
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
           <Button variant="ghost" className="px-2 py-1 text-xs" disabled={passado.current.length === 0} onClick={desfazer} title="Ctrl+Z">
-            ↶ desfazer
+            <Icone nome="desfazer" /> desfazer
           </Button>
           <Button variant="ghost" className="px-2 py-1 text-xs" disabled={futuro.current.length === 0} onClick={refazer} title="Ctrl+Y">
-            ↷ refazer
+            <Icone nome="refazer" /> refazer
           </Button>
           <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => setTestando({ index: atual, step: 0 })} data-testar>
             ▶ testar daqui
@@ -803,10 +804,10 @@ function PainelDoElemento({
         </div>
         <span className="flex flex-wrap gap-1">
           <Button variant="ghost" className="px-1.5 py-0.5 text-[10px]" onClick={() => mudar({ x: (1 - e.w) / 2 })}>
-            centralizar ↔
+            centralizar <Icone nome="setasH" />
           </Button>
           <Button variant="ghost" className="px-1.5 py-0.5 text-[10px]" onClick={() => mudar({ y: (1 - e.h) / 2 })}>
-            centralizar ↕
+            centralizar <Icone nome="setasV" />
           </Button>
           <Button variant="ghost" className="px-1.5 py-0.5 text-[10px]" onClick={() => mudar({ x: 0, y: 0, w: 1, h: 1 })}>
             ocupar o slide

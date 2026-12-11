@@ -5,6 +5,7 @@ import { normalizeImageUrl } from '../lib/imageUrl'
 import { avancar, normalizarSlide, passosDoSlide, slidesParaApresentar, voltar } from '../lib/slides'
 import { listenStoryShow, setStoryShow, updateStoryShow } from '../lib/store'
 import type { SceneLibraryItem, StoryShow } from '../types'
+import { Icone } from './Icone'
 
 export { EditorDeSlides as EditorDeHistoria } from './historia/EditorDeSlides'
 
@@ -124,8 +125,8 @@ export function HistoriaNaTela({
         className="fixed left-1/2 top-3 z-[60] flex -translate-x-1/2 items-center gap-2 rounded-sm border border-[color:var(--orange)] bg-black/90 px-3 py-1.5 text-xs text-white shadow-lg"
         data-historia-minimizada
       >
-        <span>
-          📖 {show.title} · slide {index + 1}/{total} na tela dos jogadores
+        <span className="inline-flex items-center gap-1.5">
+          <Icone nome="livro" /> {show.title} · slide {index + 1}/{total} na tela dos jogadores
         </span>
         <button className="text-[color:var(--orange)] hover:text-white" onClick={() => setMinimizada(false)}>
           abrir
@@ -159,7 +160,7 @@ export function HistoriaNaTela({
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2 text-orange-300/80">
-              📖 {show.title}
+              <Icone nome="livro" /> {show.title}
               <Select
                 value={index}
                 onChange={(e) => ir({ index: Number(e.target.value), step: 0 })}
@@ -202,8 +203,8 @@ export function HistoriaNaTela({
         </div>
       ) : (
         <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-black px-3 py-1.5 text-[11px] text-orange-400/60">
-          <span>
-            📖 {show.title} · {index + 1}/{total}
+          <span className="inline-flex items-center gap-1.5">
+            <Icone nome="livro" /> {show.title} · {index + 1}/{total}
           </span>
           <span>o mestre está contando a história</span>
         </div>

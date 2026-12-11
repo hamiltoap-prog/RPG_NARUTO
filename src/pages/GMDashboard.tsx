@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { CombatTracker } from '../components/CombatTracker'
 import { LogFeed } from '../components/LogFeed'
 import { MissionBoard } from '../components/MissionBoard'
@@ -14,7 +14,6 @@ import { ItemForge } from '../components/ItemForge'
 import { GiftPanel } from '../components/GiftPanel'
 import { SoundBoard } from '../components/TableSound'
 import { SurvivalPanel } from '../components/SurvivalPanel'
-import { ThemeToggle } from '../components/ThemeToggle'
 import { Help } from '../components/Help'
 import { ChakraGiftPanel } from '../components/ChakraGiftPanel'
 import { JutsuCastQueue, resolverCast } from '../components/JutsuCastPanel'
@@ -43,6 +42,8 @@ import { REQUESTABLE_FIELDS, REQUESTABLE_FIELD_LABELS } from '../types'
 import type { Character, Clan, Companion, GameTable, Mission, NPC, RequestableField, Scene } from '../types'
 import { PlayerView } from './PlayerView'
 import { PainelDeTestes } from '../components/chamadas/PainelDeTestes'
+import { AtalhosDaMesa } from '../components/AtalhosDaMesa'
+import { Icone } from '../components/Icone'
 
 type Tab = 'personagens' | 'combate' | 'npcs' | 'bestiario' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'testes' | 'pedidos' | 'config'
 
@@ -138,18 +139,19 @@ export function GMDashboard({ table }: { table: GameTable }) {
           <p className="text-sm text-orange-300/60">Mestre: {table.gmName}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link to={`/t/${table.code}/mapa`}>
-            <Button variant="secondary">🗺️ Tela de jogo</Button>
-          </Link>
-          <Link to={`/t/${table.code}/mundo`}>
-            <Button variant="secondary">🌏 Mundo</Button>
-          </Link>
-          <Link to="/regras" target="_blank">
-            <Button variant="secondary">📖 Manual</Button>
-          </Link>
-          <ThemeToggle />
-          <button onClick={copyCode} className="rounded-lg border border-orange-700/50 bg-orange-950/40 px-3 py-1.5 text-sm text-orange-100">
-            Código da mesa: <b className="tracking-widest">{table.code}</b> {copied ? '✓ copiado' : '⧉'}
+          <AtalhosDaMesa codigo={table.code} className="w-full sm:w-auto" />
+          <button
+            onClick={copyCode}
+            className="inline-flex items-center gap-1.5 rounded-sm border border-[color:var(--line-strong)] bg-[color:var(--surface-well)] px-3 py-1.5 text-sm text-orange-100"
+          >
+            Código da mesa: <b className="tracking-widest">{table.code}</b>
+            {copied ? (
+              <>
+                <Icone nome="check" className="text-emerald-300" /> copiado
+              </>
+            ) : (
+              <Icone nome="copiar" titulo="Copiar" />
+            )}
           </button>
         </div>
       </Card>
@@ -291,7 +293,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
               <SectionTitle>Novo NPC</SectionTitle>
               {(
                 [
-                  ['rapida', '⚡ Criação rápida (ficha completa)'],
+                  ['rapida', 'Criação rápida (ficha completa)'],
                   ['simples', 'Ficha simples'],
                   ['assistente', 'Assistente passo a passo'],
                 ] as const

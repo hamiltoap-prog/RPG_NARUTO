@@ -101,7 +101,7 @@ export function ActionRoller({
               ))}
             </Select>
           </div>
-          <Input placeholder="Perícia/rótulo (opcional)" value={skillLabel} onChange={(e) => setSkillLabel(e.target.value)} className="w-40" />
+          <Input placeholder="Perícia/rótulo (opcional)" value={skillLabel} onChange={(e) => setSkillLabel(e.target.value)} className="min-w-40 flex-1 sm:w-40 sm:flex-none" />
           <label className="flex items-center gap-1.5 text-xs text-orange-200">
             <input type="checkbox" checked={proficient} onChange={(e) => setProficient(e.target.checked)} />
             Proficiente

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, Input, SectionTitle, Select, TabChip, Textarea } from '../components/ui'
 import { ActionRoller } from '../components/ActionRoller'
 import { LogFeed } from '../components/LogFeed'
@@ -9,7 +8,6 @@ import { ChakraGiftCard } from '../components/ChakraGiftPanel'
 import { JutsuCastCard, resolverCast } from '../components/JutsuCastPanel'
 import { CompanionCard } from '../components/CompanionPanel'
 import { SurvivalHud } from '../components/SurvivalPanel'
-import { ThemeToggle } from '../components/ThemeToggle'
 import { Help } from '../components/Help'
 import { TokenArtEditor } from '../components/TokenArtEditor'
 import { JutsuDetalhe } from '../components/JutsuDetalhe'
@@ -76,6 +74,8 @@ import type {
 } from '../types'
 import { newId } from '../lib/id'
 import { getLevelFromXp, getXpForNextLevel } from '../data/xpTable'
+import { AtalhosDaMesa } from '../components/AtalhosDaMesa'
+import { Icone, type NomeDoIcone } from '../components/Icone'
 
 export function PlayerView({
   table,
@@ -96,6 +96,13 @@ export function PlayerView({
   const [noteDraft, setNoteDraft] = useState('')
   const [customClans, setCustomClans] = useState<Clan[]>([])
   const [shopItems, setShopItems] = useState<ShopItem[]>([])
+  const [aba, setAba] = useState<AbaDaFicha>(() => abaGuardada(table.id))
+  // A barra de abas fica presa embaixo; avisos fixos (call, pedido do mestre)
+  // sobem para não ficar por baixo dela.
+  useEffect(() => {
+    document.documentElement.classList.add('com-barra-da-ficha')
+    return () => document.documentElement.classList.remove('com-barra-da-ficha')
+  }, [])
 
   useEffect(() => {
     setCharacter(undefined)
@@ -151,8 +158,18 @@ export function PlayerView({
     await submitCharacterChange({ table, character, actorUid, actorName, actorIsGM: asGM, patch, summary })
   }
 
+  /** No celular só a aba escolhida aparece; do `lg` para cima, tudo. Os
+   * cartões das outras abas continuam montados (só escondidos): nada perde o
+   * que estava digitado ao trocar de aba. */
+  const naAba = (a: AbaDaFicha) => (aba === a ? 'contents' : 'hidden lg:contents')
+  function trocarAba(a: AbaDaFicha) {
+    setAba(a)
+    guardarAba(table.id, a)
+    window.scrollTo({ top: 0 })
+  }
+
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4 pb-16 lg:grid lg:grid-cols-[1fr_340px] lg:items-start">
+    <div className="mx-auto flex max-w-6xl flex-col gap-4 p-3 pb-28 sm:p-4 lg:grid lg:grid-cols-[1fr_340px] lg:items-start lg:pb-16" data-ficha>
       <div className="flex flex-col gap-4">
         <HeaderCard
           table={table}
@@ -164,45 +181,71 @@ export function PlayerView({
           pendingFields={pendingFields}
           asGM={asGM}
         />
-        <VitalsCard character={character} party={allCharacters} onSubmit={submit} pendingFields={pendingFields} />
-        <SurvivalHud table={table} character={character} />
-        <ActionRoller
-          table={table}
-          character={character}
-          actorName={actorName}
-          actorIsGM={asGM}
-          requesterUid={actorUid}
-        />
-        <JutsuCastCard
-          table={table}
-          character={character}
-          mesa={mesa}
-          clans={clans}
-          scene={scene}
-          requesterUid={actorUid}
-          asGM={asGM}
-        />
-        <CompanionCard
-          table={table}
-          character={character}
-          mesa={mesa}
-          scene={scene}
-          shopItems={shopItems}
-          requesterUid={actorUid}
-          asGM={asGM}
-          onResolveNow={(cast) => resolverCast(table, cast, mesa, table.gmName).then(() => undefined)}
-        />
-        <AttributesCard character={character} clan={clan} charClass={charClass} onSubmit={submit} pendingFields={pendingFields} />
-        <InventoryCard character={character} onSubmit={submit} pendingFields={pendingFields} />
-        <ShopCard character={character} table={table} shopItems={shopItems} onSubmit={submit} pendingFields={pendingFields} />
+        <div className={naAba('combate')}>
+          <VitalsCard character={character} party={allCharacters} onSubmit={submit} pendingFields={pendingFields} />
+        </div>
+        <div className={naAba('combate')}>
+          <SurvivalHud table={table} character={character} />
+        </div>
+        <div className={naAba('combate')}>
+          <ActionRoller
+            table={table}
+            character={character}
+            actorName={actorName}
+            actorIsGM={asGM}
+            requesterUid={actorUid}
+          />
+        </div>
+        <div className={naAba('combate')}>
+          <JutsuCastCard
+            table={table}
+            character={character}
+            mesa={mesa}
+            clans={clans}
+            scene={scene}
+            requesterUid={actorUid}
+            asGM={asGM}
+          />
+        </div>
+        <div className={naAba('combate')}>
+          <CompanionCard
+            table={table}
+            character={character}
+            mesa={mesa}
+            scene={scene}
+            shopItems={shopItems}
+            requesterUid={actorUid}
+            asGM={asGM}
+            onResolveNow={(cast) => resolverCast(table, cast, mesa, table.gmName).then(() => undefined)}
+          />
+        </div>
+        <div className={naAba('ninja')}>
+          <AttributesCard character={character} clan={clan} charClass={charClass} onSubmit={submit} pendingFields={pendingFields} />
+        </div>
+        <div className={naAba('itens')}>
+          <InventoryCard character={character} onSubmit={submit} pendingFields={pendingFields} />
+        </div>
+        <div className={naAba('itens')}>
+          <ShopCard character={character} table={table} shopItems={shopItems} onSubmit={submit} pendingFields={pendingFields} />
+        </div>
         {character.classId === CHAKRA_DONOR_CLASS_ID && (
+          <div className={naAba('itens')}>
           <ChakraGiftCard table={table} character={character} party={allCharacters} requesterUid={actorUid} />
+          </div>
         )}
-        <ElementsCard character={character} clan={clan} onSubmit={submit} asGM={asGM} />
-        <JutsusCard character={character} clan={clan} onSubmit={submit} pendingFields={pendingFields} asGM={asGM} />
-        <XpCard character={character} charClass={charClass} onSubmit={submit} asGM={asGM} />
-        <DescriptionCard character={character} onSubmit={submit} pendingFields={pendingFields} asGM={asGM} />
-        <Card className="p-4">
+        <div className={naAba('ninja')}>
+          <ElementsCard character={character} clan={clan} onSubmit={submit} asGM={asGM} />
+        </div>
+        <div className={naAba('jutsus')}>
+          <JutsusCard character={character} clan={clan} onSubmit={submit} pendingFields={pendingFields} asGM={asGM} />
+        </div>
+        <div className={naAba('ninja')}>
+          <XpCard character={character} charClass={charClass} onSubmit={submit} asGM={asGM} />
+        </div>
+        <div className={naAba('perfil')}>
+          <DescriptionCard character={character} onSubmit={submit} pendingFields={pendingFields} asGM={asGM} />
+        </div>
+        <Card className={`p-4 ${aba === 'perfil' ? '' : 'hidden lg:block'}`}>
           <SectionTitle className="mb-2">Anotações (livre, sem aprovação)</SectionTitle>
           <Textarea
             id="notes-field"
@@ -215,13 +258,69 @@ export function PlayerView({
         </Card>
       </div>
 
-      <div className="flex flex-col gap-4 lg:sticky lg:top-4">
+      <div className={`flex-col gap-4 lg:sticky lg:top-4 lg:flex ${aba === 'mesa' ? 'flex' : 'hidden'}`}>
         <PartyPanel characters={allCharacters} currentCharacterId={asGM ? undefined : character.id} clans={customClans} />
         {npcs.some((n) => n.visible) && <AdversariesPanel npcs={npcs.filter((n) => n.visible)} />}
         {missions.length > 0 && <MissionBoard tableId={table.id} missions={missions} asGM={false} />}
         <LogFeed tableId={table.id} />
       </div>
+
+      <AbasDaFicha aba={aba} onTrocar={trocarAba} />
     </div>
+  )
+}
+
+// ---------- Abas da ficha (celular) ----------
+
+type AbaDaFicha = 'combate' | 'ninja' | 'itens' | 'jutsus' | 'perfil' | 'mesa'
+
+const ABAS_DA_FICHA: { id: AbaDaFicha; nome: string; icone: NomeDoIcone }[] = [
+  { id: 'combate', nome: 'Combate', icone: 'espadas' },
+  { id: 'ninja', nome: 'Ninja', icone: 'espiral' },
+  { id: 'itens', nome: 'Itens', icone: 'bolsa' },
+  { id: 'jutsus', nome: 'Jutsus', icone: 'pergaminho' },
+  { id: 'perfil', nome: 'Perfil', icone: 'lapis' },
+  { id: 'mesa', nome: 'Mesa', icone: 'pessoas' },
+]
+
+function abaGuardada(mesa: string): AbaDaFicha {
+  try {
+    const a = sessionStorage.getItem(`ficha-aba:${mesa}`)
+    if (ABAS_DA_FICHA.some((x) => x.id === a)) return a as AbaDaFicha
+  } catch {
+    // Sem armazenamento (aba anônima, bloqueado): começa no combate.
+  }
+  return 'combate'
+}
+
+function guardarAba(mesa: string, a: AbaDaFicha) {
+  try {
+    sessionStorage.setItem(`ficha-aba:${mesa}`, a)
+  } catch {
+    // Tudo bem não lembrar.
+  }
+}
+
+/**
+ * A ficha inteira numa coluna só dava mais de dez telas de rolagem no
+ * celular, e o que se usa no meio da luta (PV, ações, lançar jutsu) ficava
+ * longe do inventário e da lista de jutsus. A barra presa embaixo, ao alcance
+ * do polegar, separa a ficha em seis partes. Some do `lg` para cima, onde a
+ * ficha cabe aberta.
+ */
+function AbasDaFicha({ aba, onTrocar }: { aba: AbaDaFicha; onTrocar: (a: AbaDaFicha) => void }) {
+  return (
+    <nav
+      className="barra-da-ficha fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-[color:var(--line-strong)] bg-[color:var(--surface-card)] lg:hidden"
+      data-abas-da-ficha
+    >
+      {ABAS_DA_FICHA.map((a) => (
+        <button key={a.id} className="aba-da-ficha" data-ativa={aba === a.id || undefined} data-aba={a.id} onClick={() => onTrocar(a.id)}>
+          <Icone nome={a.icone} tamanho={22} />
+          <span>{a.nome}</span>
+        </button>
+      ))}
+    </nav>
   )
 }
 
@@ -321,7 +420,7 @@ function HeaderCard({
               <h1 className="group flex items-center gap-2 font-serif text-2xl text-orange-100">
                 {character.name}
                 <button
-                  className="text-[11px] font-sans text-orange-400 opacity-60 transition hover:text-orange-200 hover:opacity-100"
+                  className="inline-flex items-center gap-1 p-1 text-[11px] font-sans text-orange-400 opacity-60 transition hover:text-orange-200 hover:opacity-100"
                   disabled={nameBlocked}
                   title="Mudar o nome do personagem"
                   onClick={() => {
@@ -329,7 +428,8 @@ function HeaderCard({
                     setEditingName(true)
                   }}
                 >
-                  renomear
+                  <Icone nome="lapis" />
+                  <span className="sr-only sm:not-sr-only">renomear</span>
                 </button>
               </h1>
             ) : (
@@ -362,17 +462,8 @@ function HeaderCard({
             )}
           </div>
         </div>
-        <div className="flex flex-col items-end gap-1">
-          <Link to={`/t/${tableCode}/mapa`}>
-            <Button variant="secondary">🗺️ Tela de jogo</Button>
-          </Link>
-          <Link to={`/t/${tableCode}/mundo`}>
-            <Button variant="secondary">🌏 Mundo</Button>
-          </Link>
-          <Link to="/regras" target="_blank">
-            <Button variant="secondary">📖 Manual</Button>
-          </Link>
-          <ThemeToggle />
+        <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:items-end">
+          <AtalhosDaMesa codigo={tableCode} />
           {!character.isAlive && <Badge tone="bad">Caído</Badge>}
           {/* Cair é consequência de chegar a 0 PV, mas levantar é decisão de
               mesa: estabilizou, um aliado socorreu, a cena mudou. Quem decide
@@ -465,30 +556,32 @@ function VitalsCard({
 
   return (
     <Card className="p-4">
-      <div className="flex flex-wrap items-center gap-6">
-        <div>
+      {/* No celular: PV, Chakra, Condição e Descanso na linha inteira; CA e
+          Resistência lado a lado. Do `sm` para cima, tudo corre numa linha. */}
+      <div className="grid grid-cols-2 gap-4 sm:flex sm:flex-wrap sm:items-center sm:gap-6">
+        <div className="col-span-2">
           <p className="text-xs uppercase text-orange-400/60">Pontos de Vida</p>
           <Bar value={character.hp.current} max={character.hp.max} />
           <div className="mt-1 flex items-center gap-1">
             <Input type="number" value={hpDelta} onChange={(e) => setHpDelta(Number(e.target.value))} className="w-16" disabled={hpBlocked} />
-            <Button variant="danger" disabled={hpBlocked} onClick={() => applyHp(-hpDelta)}>
+            <Button variant="danger" className="flex-1 sm:flex-none" disabled={hpBlocked} onClick={() => applyHp(-hpDelta)}>
               − Dano
             </Button>
-            <Button variant="good" disabled={hpBlocked} onClick={() => applyHp(hpDelta)}>
+            <Button variant="good" className="flex-1 sm:flex-none" disabled={hpBlocked} onClick={() => applyHp(hpDelta)}>
               + Cura
             </Button>
           </div>
           <PendingNote fields={['hp']} pending={pendingFields} />
         </div>
-        <div>
+        <div className="col-span-2">
           <p className="text-xs uppercase text-orange-400/60">Chakra</p>
           <Bar value={character.chakra.current} max={character.chakra.max} tone="blue" />
           <div className="mt-1 flex items-center gap-1">
             <Input type="number" value={chakraDelta} onChange={(e) => setChakraDelta(Number(e.target.value))} className="w-16" disabled={chakraBlocked} />
-            <Button variant="danger" disabled={chakraBlocked} onClick={() => applyChakra(-chakraDelta)}>
+            <Button variant="danger" className="flex-1 sm:flex-none" disabled={chakraBlocked} onClick={() => applyChakra(-chakraDelta)}>
               − Gastar
             </Button>
-            <Button variant="good" disabled={chakraBlocked} onClick={() => applyChakra(chakraDelta)}>
+            <Button variant="good" className="flex-1 sm:flex-none" disabled={chakraBlocked} onClick={() => applyChakra(chakraDelta)}>
               + Recuperar
             </Button>
           </div>
@@ -504,7 +597,7 @@ function VitalsCard({
           </p>
           <p className="text-xl text-orange-100">{character.resistancePoints}</p>
         </div>
-        <div>
+        <div className="col-span-2 sm:min-w-40">
           <p className="text-xs uppercase text-orange-400/60">Condição</p>
           <Select
             value={character.condition}
@@ -535,7 +628,7 @@ function VitalsCard({
             </div>
           )}
         </div>
-        <div>
+        <div className="col-span-2">
           <p className="text-xs uppercase text-orange-400/60">Descanso</p>
           <div className="mt-1 flex flex-wrap items-center gap-1">
             <Button variant="secondary" disabled={restBlocked} onClick={shortRest} title="Recupera metade do Chakra máximo. O manual não dá cura de PV em descanso curto.">
@@ -549,7 +642,7 @@ function VitalsCard({
             >
               Longo
             </Button>
-            <Select value={auxiliarId} onChange={(e) => setAuxiliarId(e.target.value)} className="w-36" disabled={restBlocked}>
+            <Select value={auxiliarId} onChange={(e) => setAuxiliarId(e.target.value)} className="min-w-32 flex-1 sm:w-36 sm:flex-none" disabled={restBlocked}>
               <option value="">sem auxílio</option>
               {party
                 .filter((c) => c.id !== character.id)
@@ -571,10 +664,10 @@ function Bar({ value, max, tone = 'green' }: { value: number; max: number; tone?
   const color = tone === 'blue' ? 'bg-sky-500' : pct > 50 ? 'bg-emerald-600' : pct > 20 ? 'bg-amber-500' : 'bg-red-600'
   return (
     <div className="flex items-center gap-2">
-      <div className="h-3 w-40 overflow-hidden rounded-full bg-black/40">
+      <div className="h-3 flex-1 overflow-hidden rounded-full bg-black/40 sm:w-40 sm:flex-none">
         <div className={`h-full ${color}`} style={{ width: `${pct}%` }} />
       </div>
-      <span className="text-sm text-orange-100">
+      <span className="shrink-0 text-sm text-orange-100">
         {value} / {max}
       </span>
     </div>
@@ -778,7 +871,7 @@ function InventoryCard({
               </span>
               <span className="flex shrink-0 items-center gap-1.5">
                 <button
-                  className="px-1 text-orange-400 hover:text-orange-200"
+                  className="controle-mini"
                   disabled={blocked}
                   onClick={() => mexer({ weapons: weapons.map((x) => (x.id === w.id ? { ...x, quantity: Math.max(1, (x.quantity ?? 1) - 1) } : x)) })}
                 >
@@ -786,25 +879,25 @@ function InventoryCard({
                 </button>
                 <span className="min-w-4 text-center text-xs text-orange-200">{w.quantity ?? 1}</span>
                 <button
-                  className="px-1 text-orange-400 hover:text-orange-200"
+                  className="controle-mini"
                   disabled={blocked}
                   onClick={() => mexer({ weapons: weapons.map((x) => (x.id === w.id ? { ...x, quantity: (x.quantity ?? 1) + 1 } : x)) })}
                 >
                   +
                 </button>
                 <button
-                  className="text-[11px] text-orange-400 hover:text-orange-200"
+                  className="controle-texto"
                   disabled={blocked}
                   onClick={() => mexer({ weapons: weapons.map((x) => (x.id === w.id ? { ...x, equipped: !x.equipped } : x)) })}
                 >
                   {w.equipped ? 'guardar' : 'equipar'}
                 </button>
                 <button
-                  className="text-[11px] text-red-400 hover:text-red-200"
+                  className="controle-mini controle-apagar"
                   disabled={blocked}
                   onClick={() => mexer({ weapons: weapons.filter((x) => x.id !== w.id) })}
                 >
-                  x
+                  <Icone nome="fechar" titulo="Tirar da ficha" />
                 </button>
               </span>
             </div>
@@ -852,18 +945,18 @@ function InventoryCard({
               </span>
               <span className="flex shrink-0 items-center gap-1.5">
                 <button
-                  className="text-[11px] text-orange-400 hover:text-orange-200"
+                  className="controle-texto"
                   disabled={blocked}
                   onClick={() => mexer({ armor: armor.map((x) => (x.id === a.id ? { ...x, equipped: !x.equipped } : x)) })}
                 >
                   {a.equipped ? 'guardar' : 'vestir'}
                 </button>
                 <button
-                  className="text-[11px] text-red-400 hover:text-red-200"
+                  className="controle-mini controle-apagar"
                   disabled={blocked}
                   onClick={() => mexer({ armor: armor.filter((x) => x.id !== a.id) })}
                 >
-                  x
+                  <Icone nome="fechar" titulo="Tirar da ficha" />
                 </button>
               </span>
             </div>
@@ -904,7 +997,7 @@ function InventoryCard({
             </span>
             <span className="flex shrink-0 items-center gap-1.5">
               <button
-                className="px-1 text-orange-400 hover:text-orange-200"
+                className="controle-mini"
                 disabled={blocked}
                 onClick={() => mexer({ equipment: equipment.map((x) => (x.id === i.id ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x)) })}
               >
@@ -912,18 +1005,18 @@ function InventoryCard({
               </button>
               <span className="min-w-4 text-center text-xs text-orange-200">{i.quantity}</span>
               <button
-                className="px-1 text-orange-400 hover:text-orange-200"
+                className="controle-mini"
                 disabled={blocked}
                 onClick={() => mexer({ equipment: equipment.map((x) => (x.id === i.id ? { ...x, quantity: x.quantity + 1 } : x)) })}
               >
                 +
               </button>
               <button
-                className="text-[11px] text-red-400 hover:text-red-200"
+                className="controle-mini controle-apagar"
                 disabled={blocked}
                 onClick={() => mexer({ equipment: equipment.filter((x) => x.id !== i.id) })}
               >
-                x
+                <Icone nome="fechar" titulo="Tirar da ficha" />
               </button>
             </span>
           </div>

@@ -28,6 +28,7 @@ import {
 } from '../../lib/store'
 import { newId } from '../../lib/id'
 import type { Character, SceneToken } from '../../types'
+import { Icone } from '../Icone'
 
 /**
  * "O mestre manda rolar": o mestre escolhe o teste e para quem; o jogador
@@ -159,10 +160,10 @@ function NovoTeste({ tableId, jogadores, naTela }: { tableId: string; jogadores:
     <div data-novo-teste className="plaque flex flex-col gap-3 rounded-lg p-3">
       <div className="flex flex-wrap gap-1.5">
         <TabChip data-tipo-teste="busca" active={tipo === 'busca'} onClick={() => trocarTipo('busca')}>
-          🔎 Busca
+          <Icone nome="lupa" /> Busca
         </TabChip>
         <TabChip data-tipo-teste="saber" active={tipo === 'saber'} onClick={() => trocarTipo('saber')}>
-          ❔ Sabe ou não sabe
+          <Icone nome="interrogacao" /> Sabe ou não sabe
         </TabChip>
       </div>
 
@@ -261,7 +262,7 @@ function NovoTeste({ tableId, jogadores, naTela }: { tableId: string; jogadores:
                   <option value="otimo">só no excelente</option>
                 </Select>
                 <Button variant="ghost" className="px-2" onClick={() => setEspeciais(especiais.filter((_, j) => j !== i))}>
-                  ✕
+                  <Icone nome="fechar" titulo="Tirar" />
                 </Button>
               </div>
             ))}
@@ -371,7 +372,7 @@ function NovoTeste({ tableId, jogadores, naTela }: { tableId: string; jogadores:
 
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="primary" data-mandar-rolar disabled={enviando || quem.length === 0} onClick={() => void mandar()}>
-          🎲 Mandar rolar
+          <Icone nome="dado" /> Mandar rolar
         </Button>
         {aviso && <span className="text-xs text-orange-200">{aviso}</span>}
       </div>

@@ -7,6 +7,7 @@ import { normalizeImageUrl } from '../lib/imageUrl'
 import { todasAsPastas } from '../lib/pastas'
 import { CREATURE_KIND_LABELS, CREATURE_SIZES, SCENE_TOKEN_LABELS } from '../types'
 import type { BestiaryEntry, Character, CreatureKind, NPC, SceneLibraryItem, SceneToken, SceneTokenKind } from '../types'
+import { Icone } from './Icone'
 
 /**
  * Painel de peças do mestre, organizado.
@@ -133,7 +134,8 @@ export function PainelDePecas({
               onClick={() => updateToken(noMapa.id, { oculta: !noMapa.oculta })}
               data-alternar-oculta
             >
-              {noMapa.oculta ? '👁 revelar' : 'ocultar'}
+              <Icone nome={noMapa.oculta ? 'olho' : 'olhoFechado'} />
+              {noMapa.oculta ? 'revelar' : 'ocultar'}
             </Button>
           </>
         ) : naBandeja ? (
@@ -158,13 +160,16 @@ export function PainelDePecas({
   return (
     <div className="flex flex-col gap-2" data-painel-pecas>
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          placeholder="🔎 procurar pelo nome (personagem, NPC, criatura, peça)"
-          className="min-w-52 flex-1 py-1 text-xs"
-          data-busca-pecas
-        />
+        <div className="relative min-w-52 flex-1">
+          <Icone nome="lupa" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-orange-400/60" />
+          <Input
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="procurar pelo nome (personagem, NPC, criatura, peça)"
+            className="w-full py-1 pl-7 text-xs"
+            data-busca-pecas
+          />
+        </div>
         <span className="flex items-center gap-1 text-[11px] text-orange-300/80" title="Como as próximas peças entram no mapa">
           colocar como
           <button
@@ -328,7 +333,8 @@ export function PainelDePecas({
                   </Button>
                 )}
                 <Button variant="ghost" className="px-1.5 py-0.5 text-[10px]" onClick={() => updateToken(t.id, { oculta: !t.oculta })} data-alternar-oculta>
-                  {t.oculta ? '👁 revelar' : 'ocultar'}
+                  <Icone nome={t.oculta ? 'olho' : 'olhoFechado'} />
+                  {t.oculta ? 'revelar' : 'ocultar'}
                 </Button>
                 <Select value={t.squares ?? 1} onChange={(e) => updateToken(t.id, { squares: Number(e.target.value) })} className="w-24 px-1 py-0.5 text-[10px]">
                   {CREATURE_SIZES.map((s) => (

@@ -4,6 +4,7 @@ import { normalizeImageUrl } from '../lib/imageUrl'
 import { CONDITIONS } from '../data/conditions'
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS } from '../types'
 import type { AttributeKey, NpcAttack, PuppetJutsu, PuppetSpec } from '../types'
+import { Icone } from './Icone'
 
 /**
  * A bancada da marionete.
@@ -336,7 +337,7 @@ export function PuppetForge({ spec, onChange }: { spec: PuppetSpec; onChange: (s
                     }
                     className="rounded-sm border border-[color:var(--orange)]/60 bg-black/50 px-1.5 py-0.5 font-display text-[10px] uppercase tracking-[0.08em] text-[color:var(--orange)] hover:border-red-500 hover:text-red-300"
                   >
-                    {nome} ✕
+                    {nome} <Icone nome="fechar" className="ml-0.5" />
                   </button>
                 ))}
                 <span className="self-center text-[10px] text-orange-400/50">

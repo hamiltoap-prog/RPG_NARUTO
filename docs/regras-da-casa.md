@@ -446,6 +446,26 @@ digitado enquanto tem o foco e só entrega para fora o que já é número; vazio
 fica na tela até a pessoa sair do campo (aí o mínimo de cada campo vale). Ao
 tocar, o número todo fica selecionado — digitar substitui.
 
+## Celular: ficha em abas e lupa na tela de jogo
+
+- **Ficha em abas.** No celular (abaixo de 1024px) a ficha ganha uma barra presa embaixo, ao alcance do polegar, com seis abas:
+  - **Combate:** PV, Chakra, condição, descanso, ações e atacar/lançar jutsu.
+  - **Ninja:** atributos, afinidades e experiência.
+  - **Itens:** inventário, loja e doação de chakra.
+  - **Jutsus** e **Perfil** (descrição e anotações).
+  - **Mesa:** grupo, adversários, missões e registro.
+
+  O topo (retrato, nome e os atalhos Jogo · Mundo · Manual · Tema) aparece em todas. Trocar de aba não perde o que estava digitado, e a aba fica lembrada enquanto a página estiver aberta. No computador a ficha continua toda aberta, sem abas.
+- **Toque.** Os botões −, +, guardar e tirar do inventário têm o tamanho de um dedo no celular. PV e Chakra usam a largura toda.
+- **Lupa da tela de jogo.** O mapa tem a proporção da cena, igual para todos, e no celular em pé isso deixava só uma faixa fina. A lupa é só de quem olha e não muda a cena de ninguém:
+  - pinça com dois dedos aproxima e arrasta;
+  - com a ferramenta **Mover**, arrastar fora das peças anda pelo mapa;
+  - no computador, a rodinha do mouse dá zoom;
+  - os botões ＋ e − aproximam e afastam, e ⤢ alterna entre o mapa inteiro e preencher a tela.
+
+  Peças, marcações e régua continuam caindo no lugar certo com zoom.
+- **Ícones.** Os emojis saíram da interface e deram lugar a ícones desenhados para o app (`src/components/Icone.tsx`): silhueta cheia com pontas e brilho de metal, no estilo de HUD de jogo. O ícone herda a cor do texto, então fica laranja quando o botão está ativo. A tela de jogo mostra só os ícones no celular e o nome junto do `sm` para cima.
+
 ---
 
 ## NPCs: aba própria, pastas e criação rápida

@@ -10,6 +10,7 @@ import {
   pastaDeCima,
   type NoDaPasta,
 } from '../lib/pastas'
+import { Icone } from './Icone'
 
 /**
  * A árvore de pastas e o seletor "mover para", usados pela biblioteca de
@@ -193,7 +194,7 @@ function Pasta<T>({
           className="flex items-center gap-1.5 font-display text-[11px] uppercase tracking-[0.12em] text-orange-400/80 hover:text-[color:var(--orange)]"
           onClick={() => alternar(no.caminho)}
         >
-          {aberta ? '▾' : '▸'} 📁 {no.nome} ({no.total})
+          {aberta ? '▾' : '▸'} <Icone nome="pasta" /> {no.nome} ({no.total})
         </button>
         {renomeando ? (
           <span className="flex items-center gap-1">

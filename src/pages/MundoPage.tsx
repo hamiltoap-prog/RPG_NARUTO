@@ -46,6 +46,7 @@ import {
   salvarVila,
 } from '../lib/store'
 import type { GameTable } from '../types'
+import { Icone } from '../components/Icone'
 
 /**
  * Mapa do mundo: o mapa geral (que vem com o app) com os países clicáveis.
@@ -96,21 +97,23 @@ export function MundoPage() {
       <IndicadorDaCall />
       {ehMestre ? <ResolvedorDeChamadas tableId={tableId} nomeDoMestre={table.gmName} /> : <ChamadasDoJogador tableId={tableId} uid={uid} />}
 
-      <div className="plaque z-20 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-none border-x-0 border-t-0 px-3 py-2">
-        <Link to={`/t/${tableId}`} className="text-sm text-orange-400 transition hover:text-orange-200">
-          ← ficha
+      <div className="plaque z-20 flex items-center gap-2 rounded-none border-x-0 border-t-0 px-3 py-2">
+        <Link to={`/t/${tableId}`} className="barra-link" title={ehMestre ? 'Painel do mestre' : 'Voltar para a ficha'}>
+          <Icone nome="voltar" />
+          <span>{ehMestre ? 'Painel' : 'Ficha'}</span>
         </Link>
-        <Link to={`/t/${tableId}/mapa`} className="text-sm text-orange-400 transition hover:text-orange-200">
-          tela de jogo
+        <Link to={`/t/${tableId}/mapa`} className="barra-link" title="Tela de jogo">
+          <Icone nome="mapa" tamanho={18} />
+          <span className="hidden sm:inline">tela de jogo</span>
         </Link>
-        <nav data-migalhas className="flex flex-wrap items-center gap-1.5 font-serif text-orange-100">
-          <button className={pais ? 'text-orange-300 hover:text-orange-100' : ''} onClick={() => ir()}>
-            🌏 Mundo
+        <nav data-migalhas className="flex min-w-0 flex-1 items-center gap-1.5 font-serif text-orange-100">
+          <button className={`inline-flex shrink-0 items-center gap-1.5 ${pais ? 'text-orange-300 hover:text-orange-100' : ''}`} onClick={() => ir()}>
+            <Icone nome="mundo" /> Mundo
           </button>
           {pais && (
             <>
               <span className="text-orange-400/50">›</span>
-              <button className={vila ? 'text-orange-300 hover:text-orange-100' : ''} onClick={() => ir(pais.id)}>
+              <button className={`truncate ${vila ? 'text-orange-300 hover:text-orange-100' : ''}`} onClick={() => ir(pais.id)}>
                 {pais.nome}
               </button>
             </>
@@ -118,7 +121,7 @@ export function MundoPage() {
           {pais && vila && (
             <>
               <span className="text-orange-400/50">›</span>
-              <span>{vila.nome}</span>
+              <span className="truncate">{vila.nome}</span>
             </>
           )}
         </nav>
@@ -566,7 +569,7 @@ function VistaDoMapa({
             </ul>
             <div className="flex flex-wrap gap-1.5">
               <Button variant="secondary" data-desfazer-margem disabled={historico.current.length === 0} onClick={desfazer}>
-                ↶ Desfazer
+                <Icone nome="desfazer" /> Desfazer
               </Button>
               <Button variant="primary" data-salvar-margens disabled={salvando} onClick={() => void salvarMargens()}>
                 Salvar margens
@@ -625,8 +628,8 @@ function VistaDoMapa({
                     className="flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-sm text-orange-100 transition hover:bg-[color:var(--surface-card-hover)]"
                     onClick={() => ir(pais.id, v.id)}
                   >
-                    <span>
-                      {v.mapaUrl ? '🗺️ ' : '📍 '}
+                    <span className="inline-flex items-center gap-1.5">
+                      <Icone nome={v.mapaUrl ? 'mapa' : 'pino'} className="text-[color:var(--orange)]" />
                       {v.nome}
                     </span>
                     {!v.visivel && <Badge tone="warn">oculta</Badge>}
@@ -642,11 +645,11 @@ function VistaDoMapa({
                 </Button>
                 {!editandoInfo && (
                   <Button variant="secondary" data-editar-info onClick={() => setEditandoInfo(true)}>
-                    ✎ Editar informações
+                    <Icone nome="lapis" /> Editar informações
                   </Button>
                 )}
                 <Button variant="secondary" data-editar-margens onClick={comecarEdicao}>
-                  ✎ Editar margens
+                  <Icone nome="lapis" /> Editar margens
                 </Button>
               </div>
             )}
@@ -812,7 +815,7 @@ function VistaDaVila({
           </a>
         ) : (
           <div className="flex flex-col items-center gap-2 text-center text-orange-300/70">
-            <span className="text-5xl">📍</span>
+            <Icone nome="pino" tamanho={56} className="text-[color:var(--orange)]" />
             <p className="font-serif text-xl text-orange-100">{vila.nome}</p>
             <p className="text-sm">
               {quebrou

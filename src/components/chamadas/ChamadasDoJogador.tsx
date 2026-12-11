@@ -10,6 +10,7 @@ import {
 } from '../../lib/chamadas'
 import { escolherDestinos, listenCharacters, listenMinhasChamadas, listenScene, pedirParaRolar } from '../../lib/store'
 import type { Character, SceneToken } from '../../types'
+import { Icone } from '../Icone'
 
 /**
  * O pedido do mestre na tela do jogador: "Rolar", e depois o resultado.
@@ -64,7 +65,8 @@ export function ChamadasDoJogador({ tableId, uid }: { tableId: string; uid: stri
     <div
       data-chamada={atual.id}
       data-chamada-status={atual.status}
-      className="plaque fixed bottom-4 right-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 rounded-lg p-4 shadow-2xl"
+      style={{ bottom: 'calc(1rem + var(--barra-da-ficha, 0px))' }}
+      className="plaque fixed right-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-3 rounded-lg p-4 shadow-2xl"
     >
       <div className="flex items-baseline justify-between gap-2">
         <p className="font-display text-xs uppercase tracking-[0.12em] text-[color:var(--orange)]">
@@ -85,7 +87,7 @@ export function ChamadasDoJogador({ tableId, uid }: { tableId: string; uid: stri
                 : 'Na sorte: metade das vezes se sabe.'}
           </p>
           <Button variant="primary" data-rolar-chamada onClick={() => void pedirParaRolar(tableId, atual.id)}>
-            🎲 Rolar
+            <Icone nome="dado" /> Rolar
           </Button>
         </>
       )}
@@ -180,7 +182,7 @@ function ResultadoBusca({
       {r.itens.length === 0 && r.ryo === 0 && <p className="text-sm text-orange-200/70">Nada de útil por aqui.</p>}
       {r.ryo > 0 && (
         <p data-ryo-achado={r.ryo} className="text-sm text-amber-200">
-          💰 {r.ryo} ryo — já na sua ficha.
+          <Icone nome="moeda" /> {r.ryo} ryo — já na sua ficha.
         </p>
       )}
 
@@ -197,7 +199,7 @@ function ResultadoBusca({
             <li key={item.id} data-item-achado={item.nome} className="well flex flex-col gap-1.5 rounded-md p-2 text-sm">
               <div className="flex items-baseline justify-between gap-2">
                 <span className={item.especial ? 'font-semibold text-amber-200' : 'text-orange-100'}>
-                  {item.especial && '✦ '}
+                  {item.especial && <Icone nome="estrela" className="mr-1" />}
                   {item.nome}
                   {item.quantidade > 1 && ` ×${item.quantidade}`}
                 </span>

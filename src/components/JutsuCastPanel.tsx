@@ -280,7 +280,7 @@ export function JutsuCastCard({
       </div>
 
       <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-1 flex-col gap-1 text-xs text-orange-400/60">
+        <label className="flex min-w-0 basis-full flex-col gap-1 text-xs text-orange-400/60 sm:basis-0 sm:flex-1">
           o que você faz
           <Select value={acao} onChange={(e) => setAcao(e.target.value)}>
             <option value="">Escolha uma arma ou um jutsu...</option>
@@ -306,7 +306,7 @@ export function JutsuCastCard({
             )}
           </Select>
         </label>
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-orange-400/60">
+        <label className="flex min-w-0 basis-full flex-col gap-1 text-xs text-orange-400/60 sm:basis-0 sm:flex-1">
           alvo (opcional)
           <Select value={alvoRef} onChange={(e) => setAlvoRef(e.target.value)}>
             <option value="">Sem alvo — só narrar</option>

@@ -41,7 +41,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
   return (
     <button
-      className={`whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-semibold ${variantClasses[variant]} ${disabledClasses} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-semibold ${variantClasses[variant]} ${disabledClasses} ${className}`}
       {...props}
     />
   )
@@ -148,7 +148,7 @@ export function Badge({ children, tone = 'default' }: PropsWithChildren<{ tone?:
   }[tone]
   return (
     <span
-      className={`inline-flex items-center rounded-sm border bg-transparent px-2 py-0.5 font-display text-[11px] font-medium uppercase tracking-[0.1em] ${toneClasses}`}
+      className={`inline-flex items-center gap-1 rounded-sm border bg-transparent px-2 py-0.5 font-display text-[11px] font-medium uppercase tracking-[0.1em] ${toneClasses}`}
     >
       {children}
     </span>
@@ -164,7 +164,7 @@ export function TabChip({
   return (
     <button
       data-active={active}
-      className={`tab-chip rounded-sm px-3 py-1.5 font-display text-sm uppercase tracking-[0.08em] ${className}`}
+      className={`tab-chip inline-flex items-center justify-center gap-1.5 rounded-sm px-3 py-1.5 font-display text-sm uppercase tracking-[0.08em] ${className}`}
       {...props}
     />
   )

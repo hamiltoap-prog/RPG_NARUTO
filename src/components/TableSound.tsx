@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AudioChannel, type ChannelStatus } from './AudioChannel'
 import { useVoz } from './voz/VozProvider'
 import { registrarLigarSom } from '../lib/ligarSom'
 import { Badge, Button, Card, Input, SectionTitle, Select, TabChip } from './ui'
+import { Icone } from './Icone'
 import { newId } from '../lib/id'
 import { normalizeAudioLink } from '../lib/audioLinks'
 import { resolveAudioPlan, type AudioPlan } from '../lib/audioPlan'
@@ -165,7 +166,7 @@ export function SoundHost({
 
       {!semSom && !ligado && !aberto && (
         <Button variant="primary" onClick={ligarOSom} data-ligar-som>
-          🔊 Ligar o som
+          <Icone nome="som" /> Ligar o som
         </Button>
       )}
 
@@ -220,12 +221,13 @@ export function SoundHost({
                   />
                 </label>
                 <Button variant={mudo ? 'primary' : 'secondary'} className="py-1 text-[11px]" onClick={alternarMudo}>
-                  {mudo ? '🔇 Silenciado nesta aba — reativar' : '🔈 Silenciar só para mim'}
+                  <Icone nome={mudo ? 'mudo' : 'som'} />
+                  {mudo ? 'Silenciado nesta aba — reativar' : 'Silenciar só para mim'}
                 </Button>
               </>
             ) : (
               <Button variant="primary" className="py-1 text-[11px]" onClick={ligarOSom}>
-                🔊 Ligar o som nesta aba
+                <Icone nome="som" /> Ligar o som nesta aba
               </Button>
             )}
             {!isGM && (
@@ -256,12 +258,13 @@ export function SoundHost({
                     : 'bg-zinc-600'
             }`}
           />
+          <Icone nome={ligado && mudo ? 'mudo' : 'mixer'} className="text-orange-200" />
           <span className="truncate text-orange-200">
             {!ligado
-              ? `🎚 Mesa de som${semSom ? ' — sem faixas' : ' · som desligado nesta aba'}`
+              ? `Mesa de som${semSom ? ' — sem faixas' : ' · som desligado nesta aba'}`
               : erros.length
                 ? 'som com problema — ver'
-                : `${mudo ? '🔇 silenciado · ' : ''}${
+                : `${mudo ? 'silenciado · ' : ''}${
                     carregando
                       ? 'carregando o som…'
                       : noAr.length
@@ -277,18 +280,18 @@ export function SoundHost({
 
 /** O que está no ar, canal por canal, com o estado de cada um. */
 function PlanoNoAr({ plano, status }: { plano: AudioPlan; status?: Partial<Record<Canal, ChannelStatus>> }) {
-  const icone: Record<string, string> = {
+  const icone: Record<string, ReactNode> = {
     playing: '▶',
     loading: '…',
-    error: '⚠',
-    locked: '🔒',
+    error: <Icone nome="alerta" />,
+    locked: <Icone nome="cadeado" />,
     idle: '·',
   }
   return (
     <div className="flex flex-col gap-1">
       {plano.combatTakeover && (
         <p className="text-[11px] text-red-300">
-          ⚔ Combate no ar — ambientação e clima voltam sozinhos quando a luta acabar.
+          <Icone nome="espadas" /> Combate no ar — ambientação e clima voltam sozinhos quando a luta acabar.
           {plano.bossFallback && ' (Luta de chefe sem faixa de chefe: tocando a de combate.)'}
         </p>
       )}
@@ -527,11 +530,11 @@ function AdicionarFaixa({
   )
 }
 
-const ICONE_DO_ESTADO: Record<string, string> = {
+const ICONE_DO_ESTADO: Record<string, ReactNode> = {
   playing: '▶',
   loading: '…',
-  error: '⚠',
-  locked: '🔒',
+  error: <Icone nome="alerta" />,
+  locked: <Icone nome="cadeado" />,
   idle: '·',
 }
 
@@ -574,7 +577,7 @@ function ControlesDoMestre({
     <div className="flex flex-col gap-2" data-controle-rapido>
       {plano.combatTakeover && (
         <p className="text-[11px] leading-relaxed text-red-300">
-          ⚔ Combate no ar
+          <Icone nome="espadas" /> Combate no ar
           {plano.bossFallback ? ' (luta de chefe sem faixa de chefe: tocando a de combate)' : ''}. Ambientação e clima
           voltam sozinhos quando a luta acabar.
         </p>
@@ -702,7 +705,7 @@ export function SoundBoard({
         <SectionTitle>No ar</SectionTitle>
         {plano.combatTakeover && (
           <p className="text-xs text-red-300" data-combate-assumiu>
-            ⚔ Combate em andamento: a faixa de{' '}
+            <Icone nome="espadas" /> Combate em andamento: a faixa de{' '}
             {plano.bossFallback
               ? 'combate (luta de chefe sem faixa de chefe)'
               : plano.combat?.kind === 'boss'

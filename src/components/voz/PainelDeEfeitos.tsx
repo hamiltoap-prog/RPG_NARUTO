@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Icone } from '../Icone'
 import { useVoz } from './VozProvider'
 import { AMBIENTES, EFEITOS_PRONTOS, LIMITES, aplicarPronto, prontoAtual, temEfeito, type EfeitosDeVoz } from '../../lib/efeitosDeVoz'
 
@@ -18,7 +19,7 @@ export function PainelDeEfeitos() {
     <div className="flex flex-col gap-2 border-t border-[color:var(--line)] pt-2" data-efeitos>
       <AmbienteDaCena />
       <div className="flex items-center justify-between gap-2 border-t border-[color:var(--line)] pt-2">
-        <span className="font-display text-[10px] uppercase tracking-[0.14em] text-orange-400/70">🎭 Efeitos na minha voz</span>
+        <span className="font-display text-[10px] uppercase tracking-[0.14em] text-orange-400/70"><Icone nome="mascara" /> Efeitos na minha voz</span>
         <button
           onClick={() => mudar({ ativo: !e.ativo })}
           className={`rounded-sm border px-2 py-0.5 text-[11px] font-semibold ${
@@ -141,7 +142,7 @@ function AmbienteDaCena() {
   const a = voz.ambiente
   return (
     <div className="flex flex-col gap-1.5" data-ambiente-da-cena>
-      <span className="font-display text-[10px] uppercase tracking-[0.14em] text-orange-400/70">🏔 Ambiente da cena — para todos</span>
+      <span className="font-display text-[10px] uppercase tracking-[0.14em] text-orange-400/70"><Icone nome="montanha" /> Ambiente da cena — para todos</span>
       <div className="flex flex-wrap gap-1">
         <button
           onClick={() => voz.definirAmbiente(null)}

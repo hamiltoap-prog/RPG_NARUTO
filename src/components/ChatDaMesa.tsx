@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Icone } from './Icone'
 import { Button } from './ui'
 import { TAMANHO_DA_MENSAGEM, apagarMensagem, enviarMensagem, listenChat, type MensagemDoChat } from '../lib/store'
 
@@ -65,11 +66,11 @@ export function ChatDaMesa({ tableId, uid, nome, ehMestre }: { tableId: string; 
     <>
       <button
         onClick={() => setAberto((a) => !a)}
-        className={`relative rounded-sm border px-2 py-0.5 text-xs ${aberto ? 'border-[color:var(--orange)] text-white' : 'border-[color:var(--line)] text-orange-300 hover:text-white'}`}
+        className={`relative inline-flex items-center rounded-sm border px-2 py-1 text-sm ${aberto ? 'border-[color:var(--orange)] text-white' : 'border-[color:var(--line)] text-orange-300 hover:text-white'}`}
         title="Chat da mesa"
         data-abrir-chat
       >
-        💬
+        <Icone nome="chat" titulo="Chat da mesa" />
         {novas > 0 && (
           <span className="absolute -right-2 -top-2 rounded-full bg-[color:var(--orange)] px-1 text-[9px] font-bold text-black" data-chat-novas>
             {novas}
@@ -79,7 +80,7 @@ export function ChatDaMesa({ tableId, uid, nome, ehMestre }: { tableId: string; 
       {aberto && (
         <div className="plaque fixed left-3 top-14 z-50 flex max-h-[55vh] w-80 max-w-[calc(100vw-1.5rem)] flex-col rounded-lg text-xs" data-chat>
           <div className="flex items-center justify-between border-b border-[color:var(--line)] px-3 py-1.5">
-            <span className="font-display text-[10px] uppercase tracking-[0.14em] text-orange-400/70">💬 Chat da mesa</span>
+            <span className="font-display text-[10px] uppercase tracking-[0.14em] text-orange-400/70"><Icone nome="chat" /> Chat da mesa</span>
             <button className="text-orange-400/60 hover:text-white" onClick={() => setAberto(false)}>
               fechar
             </button>

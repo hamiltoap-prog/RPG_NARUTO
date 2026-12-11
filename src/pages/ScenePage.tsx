@@ -2,6 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Badge, Button, Card, Input, SectionTitle, Select, TabChip } from '../components/ui'
 import { DiceOverlay } from '../components/DiceOverlay'
+import { Icone } from '../components/Icone'
+import {
+  CAMERA_INICIAL,
+  camaraDaPinca,
+  distancia,
+  limitarCamera,
+  meio,
+  zoomNoPonto,
+  zoomParaPreencher,
+  type CameraLocal,
+  type PontoNaTela,
+} from '../lib/cameraLocal'
 import { firebaseConfigured } from '../firebase'
 import { useAuthUid } from '../hooks/useAuth'
 import { drawFog, emptyFog, fogRows, isRevealed, paintFog, remapFog, resampleFog, setAll } from '../lib/fog'
@@ -151,6 +163,14 @@ export function ScenePage() {
   const draggingToken = useRef<string | null>(null)
   const paintingFog = useRef(false)
   const drawingRuler = useRef(false)
+  /* Lupa local (ver lib/cameraLocal): zoom e arraste só de quem olha. */
+  const [camera, setCamera] = useState<CameraLocal>(CAMERA_INICIAL)
+  /** Dedos na tela agora, em px a partir do centro da janela. */
+  const dedos = useRef(new Map<number, PontoNaTela>())
+  const pinca = useRef<{ camera: CameraLocal; distancia: number; meio: PontoNaTela } | null>(null)
+  /** Arrastar o mapa com um dedo (ferramenta Mover, fora das peças). */
+  const arrastoDoMapa = useRef<{ id: number; inicio: PontoNaTela; camera: CameraLocal } | null>(null)
+  const tamanhos = useRef({ palco: { width: 0, height: 0 }, janela: { width: 0, height: 0 } })
   /** Espelho da cena para os manipuladores de ponteiro: o `pointerup` pode
    * chegar antes do React repintar, e aí o estado do fecho ainda seria o
    * anterior ao último arraste. O ref é sempre o valor mais recente. */
@@ -240,6 +260,20 @@ export function ScenePage() {
     return () => observer.disconnect()
   }, [wrapEl])
 
+  // Rodinha do mouse: zoom da lupa local, em volta do ponteiro.
+  useEffect(() => {
+    if (!wrapEl) return
+    const roda = (e: WheelEvent) => {
+      e.preventDefault()
+      const r = wrapEl.getBoundingClientRect()
+      const q = { x: e.clientX - (r.left + r.width / 2), y: e.clientY - (r.top + r.height / 2) }
+      const { palco, janela } = tamanhos.current
+      setCamera((c) => limitarCamera(zoomNoPonto(limitarCamera(c, palco, janela), c.z * Math.pow(1.0018, -e.deltaY), q), palco, janela))
+    }
+    wrapEl.addEventListener('wheel', roda, { passive: false })
+    return () => wrapEl.removeEventListener('wheel', roda)
+  }, [wrapEl])
+
   // A cena pode existir só com o som: o mestre escolhe música antes de montar
   // o primeiro mapa, e o documento nasce sem peças nem fundo. Por baixo vai o
   // padrão, para nada aqui tropeçar num campo que ainda não existe.
@@ -248,6 +282,8 @@ export function ScenePage() {
   const aspect = stageAspect(scene)
   const columns = gridColumns(scene)
   const stage = fitStage(viewport.width, viewport.height, aspect)
+  tamanhos.current = { palco: stage, janela: viewport }
+  const cam = limitarCamera(camera, stage, viewport)
   const fog = scene.fog
   const locationLit = scene.locationLit ?? true
   const timeOfDay = scene.timeOfDay ?? 'day'
@@ -365,6 +401,11 @@ export function ScenePage() {
       setRuler({ from: point, to: point })
       return
     }
+    // Mover, fora das peças, com zoom: um dedo arrasta o mapa.
+    if (tool === 'mover' && cam.z > 1 && wrapEl) {
+      arrastoDoMapa.current = { id: e.pointerId, inicio: noCentro(e), camera: cam }
+      return
+    }
     if ((tool === 'revelar' || tool === 'esconder') && isGM) {
       if (!fog) return
       paintingFog.current = true
@@ -385,6 +426,62 @@ export function ScenePage() {
       if (isGM) persist({ ...sceneRef.current })
     }
     drawingRuler.current = false
+  }
+
+  // ---------- Lupa local: pinça, arraste e botões ----------
+  function noCentro(e: { clientX: number; clientY: number }): PontoNaTela {
+    const r = wrapEl?.getBoundingClientRect()
+    if (!r) return { x: 0, y: 0 }
+    return { x: e.clientX - (r.left + r.width / 2), y: e.clientY - (r.top + r.height / 2) }
+  }
+
+  /* Os três manipuladores abaixo rodam na fase de CAPTURA, antes das peças e
+   * do palco: assim que o segundo dedo encosta, o gesto vira pinça e nada
+   * mais (arrastar peça, régua, marcar) recebe o movimento. */
+  function dedoDesce(e: React.PointerEvent) {
+    if (e.pointerType === 'mouse') return
+    dedos.current.set(e.pointerId, noCentro(e))
+    if (dedos.current.size === 2) {
+      onStagePointerUp()
+      setRuler(null)
+      arrastoDoMapa.current = null
+      const [a, b] = [...dedos.current.values()]
+      pinca.current = { camera: cam, distancia: distancia(a, b), meio: meio(a, b) }
+    }
+    if (dedos.current.size >= 2) e.stopPropagation()
+  }
+
+  function dedoMove(e: React.PointerEvent) {
+    const arrasto = arrastoDoMapa.current
+    if (arrasto && arrasto.id === e.pointerId) {
+      e.stopPropagation()
+      const p = noCentro(e)
+      setCamera(limitarCamera({ ...arrasto.camera, x: arrasto.camera.x + p.x - arrasto.inicio.x, y: arrasto.camera.y + p.y - arrasto.inicio.y }, stage, viewport))
+      return
+    }
+    if (!dedos.current.has(e.pointerId)) return
+    dedos.current.set(e.pointerId, noCentro(e))
+    if (pinca.current && dedos.current.size >= 2) {
+      e.stopPropagation()
+      const [a, b] = [...dedos.current.values()]
+      setCamera(limitarCamera(camaraDaPinca(pinca.current, { distancia: distancia(a, b), meio: meio(a, b) }), stage, viewport))
+    }
+  }
+
+  function dedoSobe(e: React.PointerEvent) {
+    if (arrastoDoMapa.current?.id === e.pointerId) arrastoDoMapa.current = null
+    dedos.current.delete(e.pointerId)
+    if (dedos.current.size < 2) pinca.current = null
+  }
+
+  function zoomPelosBotoes(fator: number) {
+    setCamera(limitarCamera(zoomNoPonto(cam, cam.z * fator, { x: 0, y: 0 }), stage, viewport))
+  }
+
+  /** ⤢: do mapa inteiro para "preencher a tela", e de qualquer zoom de volta ao inteiro. */
+  function alternarEnquadramento() {
+    if (cam.z > 1.01) setCamera(CAMERA_INICIAL)
+    else setCamera(limitarCamera({ z: zoomParaPreencher(stage, viewport), x: 0, y: 0 }, stage, viewport))
   }
 
   // ---------- Ações do mestre ----------
@@ -606,16 +703,30 @@ export function ScenePage() {
 
       {/* Barra de comando */}
       <div className="plaque z-20 flex flex-wrap items-center gap-2 rounded-none border-x-0 border-t-0 px-3 py-2">
-        <Link to={`/t/${tableId}`} className="text-sm text-orange-400 transition hover:text-orange-200">
-          ← ficha
+        <Link to={`/t/${tableId}`} className="barra-link" title={isGM ? 'Painel do mestre' : 'Voltar para a ficha'} data-ir-ficha>
+          <Icone nome="voltar" />
+          <span>{isGM ? 'Painel' : 'Ficha'}</span>
         </Link>
-        <Link to={`/t/${tableId}/mundo`} data-ir-mundo className="text-sm text-orange-400 transition hover:text-orange-200">
-          🌏 mundo
+        <Link to={`/t/${tableId}/mundo`} data-ir-mundo className="barra-link" title="Mapa do mundo">
+          <Icone nome="mundo" tamanho={18} />
+          <span className="hidden sm:inline">mundo</span>
         </Link>
-        <span className="font-serif text-orange-100">{table.name}</span>
-        <Badge>{timeOfDay === 'day' ? '☀ Dia' : '🌙 Noite'}</Badge>
-        <Badge tone={locationLit ? 'good' : 'bad'}>{locationLit ? 'Local iluminado' : 'Sem luz'}</Badge>
-        {table.combatActive && <Badge tone="warn">combate</Badge>}
+        <span className="min-w-0 flex-1 truncate font-serif text-orange-100 sm:flex-none">{table.name}</span>
+        <span className="flex items-center gap-1.5">
+          <Badge>
+            <Icone nome={timeOfDay === 'day' ? 'sol' : 'lua'} titulo={timeOfDay === 'day' ? 'Dia' : 'Noite'} />
+            <span className="hidden sm:inline">{timeOfDay === 'day' ? 'Dia' : 'Noite'}</span>
+          </Badge>
+          <Badge tone={locationLit ? 'good' : 'bad'}>
+            <Icone nome="chama" titulo={locationLit ? 'Local iluminado' : 'Sem luz'} className={locationLit ? '' : 'opacity-40'} />
+            <span className="hidden sm:inline">{locationLit ? 'Local iluminado' : 'Sem luz'}</span>
+          </Badge>
+          {table.combatActive && (
+            <Badge tone="warn">
+              <Icone nome="espadas" /> <span className="hidden sm:inline">combate</span>
+            </Badge>
+          )}
+        </span>
         {/* Chat: discreto de propósito — a mesa está aqui para o mapa. */}
         <ChatDaMesa
           tableId={tableId}
@@ -624,16 +735,28 @@ export function ScenePage() {
           nome={isGM ? 'Mestre' : (myCharacter?.name ?? getStoredName(tableId) ?? 'Jogador')}
         />
 
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+        <div className={`flex w-full items-center gap-1.5 sm:ml-auto sm:w-auto sm:flex-wrap ${isGM ? 'flex-wrap' : ''}`} data-ferramentas>
           {(
             [
-              ['mover', 'Mover'],
-              ['marcar', 'Marcar'],
-              ['regua', 'Régua'],
-              ...(isGM ? ([['revelar', 'Revelar'], ['esconder', 'Esconder']] as [Tool, string][]) : []),
-            ] as [Tool, string][]
-          ).map(([key, label]) => (
-            <TabChip key={key} active={tool === key} className="px-2.5 py-1 text-xs" onClick={() => setTool(key)}>
+              ['mover', 'Mover', 'mover'],
+              ['marcar', 'Marcar', 'pino'],
+              ['regua', 'Régua', 'regua'],
+              ...(isGM
+                ? ([
+                    ['revelar', 'Revelar', 'olho'],
+                    ['esconder', 'Esconder', 'olhoFechado'],
+                  ] as const)
+                : []),
+            ] as const
+          ).map(([key, label, icone]) => (
+            <TabChip
+              key={key}
+              active={tool === key}
+              className={`py-1.5 text-xs sm:px-2.5 sm:py-1 ${isGM ? '' : 'flex-1 sm:flex-none'}`}
+              onClick={() => setTool(key)}
+              data-ferramenta={key}
+            >
+              <Icone nome={icone} />
               {label}
             </TabChip>
           ))}
@@ -693,7 +816,11 @@ export function ScenePage() {
                   className="px-2.5 py-1 text-xs"
                   onClick={() => setPanel(panel === p ? null : p)}
                 >
-                  {p === 'mapa' ? 'Mapa' : p === 'pecas' ? 'Peças' : p === 'biblioteca' ? 'Biblioteca' : p === 'som' ? 'Som' : '🎲 Testes'}
+                  {p === 'mapa' ? 'Mapa' : p === 'pecas' ? 'Peças' : p === 'biblioteca' ? 'Biblioteca' : p === 'som' ? 'Som' : (
+                    <>
+                      <Icone nome="dado" /> Testes
+                    </>
+                  )}
                 </TabChip>
               ))}
             </div>
@@ -738,14 +865,42 @@ export function ScenePage() {
       )}
 
       {/* Palco */}
-      <div ref={setWrapEl} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[color:var(--surface-board)] p-2">
+      <div
+        ref={setWrapEl}
+        onPointerDownCapture={dedoDesce}
+        onPointerMoveCapture={dedoMove}
+        onPointerUpCapture={dedoSobe}
+        onPointerCancelCapture={dedoSobe}
+        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[color:var(--surface-board)] p-2"
+        style={{ touchAction: 'none' }}
+      >
+        {!waiting && (
+          <div className="absolute right-2 top-2 z-30 flex flex-col gap-1" data-lupa>
+            <button className="lupa-botao" onClick={() => zoomPelosBotoes(1.5)} title="Aproximar" data-zoom-mais>
+              <Icone nome="mais" titulo="Aproximar" />
+            </button>
+            <button className="lupa-botao" onClick={() => zoomPelosBotoes(1 / 1.5)} disabled={cam.z <= 1.01} title="Afastar" data-zoom-menos>
+              <Icone nome="menos" titulo="Afastar" />
+            </button>
+            <button
+              className="lupa-botao"
+              onClick={alternarEnquadramento}
+              title={cam.z > 1.01 ? 'Ver o mapa inteiro' : 'Preencher a tela'}
+              data-zoom-enquadrar
+              data-ativo={cam.z > 1.01 || undefined}
+            >
+              <Icone nome="enquadrar" titulo={cam.z > 1.01 ? 'Ver o mapa inteiro' : 'Preencher a tela'} />
+            </button>
+          </div>
+        )}
         {colocando && isGM && (
           <div
             className="absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-sm border border-[color:var(--orange)] bg-black/90 px-3 py-1.5 text-xs text-white shadow-lg"
             data-aviso-colocar
           >
             <span>
-              📍 Clique no mapa para colocar{' '}
+              <Icone nome="pino" className="mr-1 text-[color:var(--orange)]" />
+              Clique no mapa para colocar{' '}
               <b>
                 {colocando.tipo === 'nova'
                   ? colocando.peca.label
@@ -774,7 +929,13 @@ export function ScenePage() {
             onPointerUp={onStagePointerUp}
             onPointerLeave={onStagePointerUp}
             className={`relative overflow-hidden rounded-sm border border-[color:var(--line-strong)] ${colocando && isGM ? 'cursor-crosshair' : ''}`}
-            style={{ width: stage.width || '100%', height: stage.height || 300, touchAction: 'none' }}
+            style={{
+              width: stage.width || '100%',
+              height: stage.height || 300,
+              touchAction: 'none',
+              transform: cam.z !== 1 || cam.x || cam.y ? `translate(${cam.x}px, ${cam.y}px) scale(${cam.z})` : undefined,
+            }}
+            data-zoom-local={cam.z.toFixed(2)}
           >
             {/* 1. Mapa */}
             {scene.backgroundUrl && (

@@ -7,6 +7,7 @@ import { useAuthUser } from '../hooks/useAuth'
 import { firebaseConfigured } from '../firebase'
 import { getRecentTables, rememberTable, setStoredName } from '../lib/localMemory'
 import { createTable, getTableByCode } from '../lib/store'
+import { Icone, type NomeDoIcone } from '../components/Icone'
 
 type Mode = 'menu' | 'player' | 'gm' | 'create'
 
@@ -45,13 +46,13 @@ export function Home() {
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             <MenuCard
-              icon="◈"
+              icon="shuriken"
               title="Entrar como Jogador"
               desc="Código da mesa e o nome do seu personagem"
               onClick={() => setMode('player')}
             />
-            <MenuCard icon="✦" title="Entrar como Mestre" desc="Sua conta de mestre e as suas mesas" onClick={() => setMode('gm')} />
-            <MenuCard icon="⛩" title="Criar uma Mesa" desc="Comece uma campanha nova agora" onClick={() => setMode('create')} />
+            <MenuCard icon="olho" title="Entrar como Mestre" desc="Sua conta de mestre e as suas mesas" onClick={() => setMode('gm')} />
+            <MenuCard icon="torii" title="Criar uma Mesa" desc="Comece uma campanha nova agora" onClick={() => setMode('create')} />
           </div>
 
           {recent.length > 0 && (
@@ -92,14 +93,16 @@ export function Home() {
   )
 }
 
-function MenuCard({ icon, title, desc, onClick }: { icon: string; title: string; desc: string; onClick: () => void }) {
+function MenuCard({ icon, title, desc, onClick }: { icon: NomeDoIcone; title: string; desc: string; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
       className="chamfer group relative border border-[color:var(--line)] bg-[color:var(--surface-card)] p-5 text-left transition-colors duration-150 hover:border-[color:var(--orange)] hover:bg-[color:var(--surface-card-hover)]"
     >
       <span className="edge-top pointer-events-none absolute inset-x-0 top-0 h-px opacity-0 transition-opacity group-hover:opacity-100" />
-      <span className="flex h-7 items-center font-display text-2xl leading-none text-[color:var(--orange)]">{icon}</span>
+      <span className="flex h-7 items-center font-display text-2xl leading-none text-[color:var(--orange)]">
+        <Icone nome={icon} tamanho={30} />
+      </span>
       <p className="mt-3 font-display text-sm font-semibold uppercase tracking-[0.12em] text-white">{title}</p>
       <p className="mt-1.5 text-xs leading-relaxed text-orange-300/60">{desc}</p>
     </button>

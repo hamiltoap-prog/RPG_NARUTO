@@ -572,3 +572,166 @@ input[type='range'] {
   border: 3px solid rgba(249, 115, 22, 1);
   animation: peca-destaque 0.7s ease-out infinite;
 }
+
+/* Ícones da casa (src/components/Icone.tsx): sentam na linha do texto e
+ * ganham uma sombra curta, o relevo de metal das peças de HUD. */
+.icone {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: -0.2em;
+  filter: drop-shadow(0 1px 0.6px rgba(0, 0, 0, 0.7));
+}
+:root[data-tema='claro'] .icone {
+  filter: drop-shadow(0 0.6px 0.4px rgba(0, 0, 0, 0.25));
+}
+
+/* Botões da lupa local da tela de jogo (＋ − ⤢): chapas quadradas com o
+ * tamanho de um dedo, por cima do mapa. */
+.lupa-botao {
+  display: flex;
+  height: 2.5rem;
+  width: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--surface-card) 88%, transparent);
+  color: #fff;
+  font-size: 1.05rem;
+  transition:
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+.lupa-botao:hover,
+.lupa-botao[data-ativo] {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+.lupa-botao:disabled {
+  opacity: 0.35;
+}
+:root[data-tema='claro'] .lupa-botao {
+  color: var(--body-text);
+}
+
+/* Links da barra de cima da tela de jogo: ícone sempre, nome do `sm` para
+ * cima. Do tamanho de um dedo no celular. */
+.barra-link {
+  display: inline-flex;
+  min-height: 2.25rem;
+  min-width: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--color-orange-300);
+  transition:
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+.barra-link:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+/* Controles das linhas do inventário (−, +, guardar, tirar). No celular têm
+ * o tamanho de um dedo; do `sm` para cima encolhem para não pesar a lista. */
+.controle-mini,
+.controle-texto {
+  display: inline-flex;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--color-orange-300);
+  transition:
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+.controle-mini {
+  min-width: 2.25rem;
+  font-size: 1rem;
+  line-height: 1;
+}
+.controle-texto {
+  padding: 0 0.5rem;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.controle-mini:hover,
+.controle-texto:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+.controle-apagar {
+  color: #f87171;
+}
+.controle-apagar:hover {
+  border-color: #ef4444;
+  color: #fecaca;
+}
+.controle-mini:disabled,
+.controle-texto:disabled {
+  opacity: 0.35;
+}
+@media (min-width: 640px) {
+  .controle-mini,
+  .controle-texto {
+    height: 1.625rem;
+  }
+  .controle-mini {
+    min-width: 1.625rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* Barra de abas da ficha no celular (PlayerView). */
+.barra-da-ficha {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.aba-da-ficha {
+  position: relative;
+  display: flex;
+  min-height: 3.5rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  font-family: var(--font-display);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-orange-400);
+  opacity: 0.75;
+  transition:
+    color 0.12s ease,
+    opacity 0.12s ease;
+}
+.aba-da-ficha[data-ativa] {
+  color: var(--orange);
+  opacity: 1;
+}
+.aba-da-ficha[data-ativa]::before {
+  content: '';
+  position: absolute;
+  inset: -1px 22% auto;
+  height: 2px;
+  background: var(--orange);
+}
+
+/* Com a barra da ficha na tela, os avisos fixos de baixo sobem por cima
+ * dela. Do `lg` para cima a barra não existe. */
+:root.com-barra-da-ficha {
+  --barra-da-ficha: calc(3.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  :root.com-barra-da-ficha {
+    --barra-da-ficha: 0px;
+  }
+}

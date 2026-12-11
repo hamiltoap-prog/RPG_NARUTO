@@ -1,6 +1,7 @@
 import { Badge, Input, Select } from './ui'
 import { CONDITIONS } from '../data/conditions'
 import { efeitoDaCondicao } from '../lib/conditions'
+import { Icone } from './Icone'
 
 /**
  * As condições que o golpe impõe, e quem mais está na área.
@@ -83,7 +84,7 @@ export function CondicoesDoGolpe({
               onClick={() => onCondicoes(condicoes.filter((c) => c !== nome))}
               className="rounded-sm border border-[color:var(--orange)]/60 bg-black/50 px-1.5 py-0.5 font-display text-[10px] uppercase tracking-[0.08em] text-[color:var(--orange)] hover:border-red-500 hover:text-red-300"
             >
-              {nome} ✕
+              {nome} <Icone nome="fechar" className="ml-0.5" />
             </button>
           ))}
           <span className="self-center text-[11px] text-orange-400/50">
