@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Button } from '../ui'
 import { useVoz } from './VozProvider'
+import { PainelDeEfeitos } from './PainelDeEfeitos'
+import { temEfeito } from '../../lib/efeitosDeVoz'
 import { MAXIMO_NA_SALA, type ParticipanteDeVoz } from '../../lib/voz'
 
 /**
@@ -13,6 +15,7 @@ export function PainelDaCall() {
   const voz = useVoz()
   const [aberto, setAberto] = useState(true)
   const [ajustes, setAjustes] = useState(false)
+  const [efeitos, setEfeitos] = useState(false)
 
   if (!voz.tableId) return null
 
@@ -47,6 +50,7 @@ export function PainelDaCall() {
           {falam.length ? falam.join(', ') : `call (${voz.participantes.length})`}
         </span>
         {voz.privadoCom && <span className="text-amber-300">🔒</span>}
+        {voz.ehMestre && temEfeito(voz.efeitos) && <span title="efeito de voz ligado">🎭</span>}
         {voz.ehMestre && voz.pedidos.length > 0 && <span className="rounded-sm bg-amber-500 px-1 text-[10px] font-bold text-black">🙋 {voz.pedidos.length}</span>}
       </button>
     )
@@ -82,6 +86,17 @@ export function PainelDaCall() {
         >
           {voz.silenciadoPeloMestre ? '🔇 Silenciado pelo mestre' : voz.mudo ? '🔇 Desmutar' : '🎤 Mutar'}
         </Button>
+        {voz.ehMestre && (
+          <Button
+            variant={temEfeito(voz.efeitos) ? 'primary' : 'ghost'}
+            className="px-2 py-1 text-[11px]"
+            onClick={() => setEfeitos((a) => !a)}
+            title={temEfeito(voz.efeitos) ? 'Efeitos de voz ligados' : 'Efeitos de voz'}
+            data-abrir-efeitos
+          >
+            🎭
+          </Button>
+        )}
         <Button variant="ghost" className="px-2 py-1 text-[11px]" onClick={() => setAjustes((a) => !a)} title="Microfone e volumes" data-ajustes-call>
           ⚙
         </Button>
@@ -90,6 +105,7 @@ export function PainelDaCall() {
         </Button>
       </div>
 
+      {voz.ehMestre && efeitos && <PainelDeEfeitos />}
       {ajustes && <AjustesDoMicrofone />}
     </div>
   )

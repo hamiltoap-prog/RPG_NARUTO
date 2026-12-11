@@ -24,6 +24,7 @@ import {
   type PedidoDeConversa,
 } from '../../lib/store'
 import { getStoredName } from '../../lib/localMemory'
+import { EFEITOS_DESLIGADOS, normalizarEfeitos, type EfeitosDeVoz } from '../../lib/efeitosDeVoz'
 import {
   BATIDA_MS,
   MAXIMO_NA_SALA,
@@ -97,6 +98,10 @@ export interface Voz {
   pedirConversa: () => void
   cancelarPedido: () => void
   recusarPedido: (uid: string) => void
+
+  /* Efeitos de voz (só o mestre) */
+  efeitos: EfeitosDeVoz
+  mudarEfeitos: (e: EfeitosDeVoz) => void
 }
 
 const VozContext = createContext<Voz | null>(null)
@@ -123,6 +128,17 @@ function gravarTratamento(t: TratamentoDoMicrofone) {
     window.localStorage.setItem(CHAVE_TRATAMENTO, JSON.stringify(t))
   } catch {
     // aba anônima: vale só agora
+  }
+}
+
+const CHAVE_EFEITOS = 'mesa-ninja:voz-efeitos'
+
+function lerEfeitos(): EfeitosDeVoz {
+  try {
+    const bruto = window.localStorage.getItem(CHAVE_EFEITOS)
+    return bruto ? normalizarEfeitos(JSON.parse(bruto) as Partial<EfeitosDeVoz>) : EFEITOS_DESLIGADOS
+  } catch {
+    return EFEITOS_DESLIGADOS
   }
 }
 
@@ -183,6 +199,7 @@ export function VozProvider({ children }: { children: ReactNode }) {
   const [conversas, setConversas] = useState<ConversaASos[]>([])
   const [pedidos, setPedidos] = useState<PedidoDeConversa[]>([])
   const [meuPedido, setMeuPedido] = useState<PedidoDeConversa | null>(null)
+  const [efeitos, setEfeitos] = useState<EfeitosDeVoz>(lerEfeitos)
 
   const ehMestre = Boolean(uid && table && table.gmUid === uid)
 
@@ -263,6 +280,8 @@ export function VozProvider({ children }: { children: ReactNode }) {
     ligarSomDaMesa()
     const m = new MotorDeVoz(tableId, uid, () => setVersao((v) => v + 1))
     motor.current = m
+    // Só no desenvolvimento: os testes de navegador medem o áudio por aqui.
+    if (import.meta.env.DEV) (window as unknown as { __vozMotor?: MotorDeVoz }).__vozMotor = m
     setEntrando(true)
     m.ligar(tratamento, microfone || undefined)
       .then(async () => {
@@ -430,6 +449,22 @@ export function VozProvider({ children }: { children: ReactNode }) {
     }
   }, [ehMestre, tableId, naSala, conversas, presentes])
 
+  // Efeitos de voz: só o mestre tem, e o pedal segue o que ele ajustar.
+  useEffect(() => {
+    if (!naSala || !ehMestre) return
+    void motor.current?.definirEfeitos(efeitos)
+  }, [naSala, ehMestre, efeitos])
+
+  const mudarEfeitos = useCallback((e: EfeitosDeVoz) => {
+    const n = normalizarEfeitos(e)
+    setEfeitos(n)
+    try {
+      window.localStorage.setItem(CHAVE_EFEITOS, JSON.stringify(n))
+    } catch {
+      // aba anônima: vale só agora
+    }
+  }, [])
+
   const eSilenciado = Boolean(uid && silenciadoPeloMestre(uid, silenciados))
   const privadoCom = uid ? privadoComQuem(uid, ehMestre, gmUid, conversas) : null
 
@@ -528,6 +563,8 @@ export function VozProvider({ children }: { children: ReactNode }) {
     pedirConversa,
     cancelarPedido,
     recusarPedido,
+    efeitos,
+    mudarEfeitos,
   }
 
   return <VozContext.Provider value={valor}>{children}</VozContext.Provider>

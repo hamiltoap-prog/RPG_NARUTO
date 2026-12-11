@@ -590,4 +590,25 @@ Call **só de áudio**, de navegador para navegador, aberta pela tela de jogo
   vê "🙋 Fulano pede conversa a sós" com aceitar/recusar (e um contador na
   placa encolhida e na ficha). Também secreto: `vozPedidos/{uid}`.
 
-Próximas fases: efeitos de voz do mestre e o chatzinho de texto escondido.
+### Efeitos de voz do mestre (fase 3)
+
+Botão 🎭 no painel da call (só o mestre tem). O efeito é aplicado **antes**
+de a voz sair do aparelho do mestre: todos ouvem a voz já modificada.
+
+- **Liga/desliga geral**, para usar no meio da narração sem perder os ajustes
+  (ficam guardados no navegador do mestre, inclusive depois de recarregar).
+- **Efeitos prontos:** Caverna, Templo, Eco distante, Voz sombria e Bijuu.
+- **Ajuste fino:** eco (distância, repetições, volume), reverb (tamanho,
+  volume) e voz sombria (tom em semitons para baixo e peso: graves
+  reforçados e agudos abafados).
+- **Me ouvir com o efeito:** só com fone (sem fone, microfonia).
+- Sem efeito ligado, a voz sai crua, direto do microfone: o "pedal" só entra
+  no caminho quando há o que fazer. A voz sombria acrescenta ~0,1 s de atraso
+  à voz do mestre (é o custo da troca de tom).
+- Como é feito (`cadeiaDeEfeitos.ts`): Web Audio do navegador. Eco = linha de
+  atraso com repetição filtrada; reverb = convolução com um "som de sala"
+  gerado na hora; tom = duas linhas de atraso moduladas que se cruzam (o
+  método "Jungle"). Medido: 440 Hz saem 327 Hz com −5 semitons e 220 Hz com
+  −12.
+
+Próxima fase: o chatzinho de texto escondido.

@@ -1,4 +1,6 @@
 import { apagarSinal, enviarSinal, type SinalDeVoz } from './store'
+import { CadeiaDeEfeitos } from './cadeiaDeEfeitos'
+import { EFEITOS_DESLIGADOS, temEfeito, type EfeitosDeVoz } from './efeitosDeVoz'
 import {
   atualizarFala,
   comQuemConectar,
@@ -146,6 +148,27 @@ export class MotorDeVoz {
     this.fonteLocal.connect(this.analisadorLocal)
   }
 
+  /* --- Efeitos de voz (mestre) ------------------------------------------- */
+
+  private cadeia: CadeiaDeEfeitos | null = null
+  private efeitos: EfeitosDeVoz = EFEITOS_DESLIGADOS
+
+  /**
+   * Liga, ajusta ou desliga os efeitos. Sem efeito nenhum, a voz sai crua,
+   * direto do microfone — o pedal só entra no caminho quando há o que fazer.
+   */
+  async definirEfeitos(e: EfeitosDeVoz) {
+    this.efeitos = e
+    if (temEfeito(e) && !this.cadeia && this.ctx && this.microfone) this.cadeia = new CadeiaDeEfeitos(this.ctx, this.microfone)
+    this.cadeia?.ajustar(e)
+    for (const par of this.pares.values()) await this.aplicarDestino(par)
+  }
+
+  /** O que vai para a mesa: a voz com efeito, ou a crua. */
+  private get trilhaEnviada(): MediaStreamTrack | null {
+    return this.cadeia && temEfeito(this.efeitos) ? this.cadeia.trilha : this.trilhaDoMicrofone
+  }
+
   get trilhaDoMicrofone(): MediaStreamTrack | null {
     return this.microfone?.getAudioTracks()[0] ?? null
   }
@@ -197,6 +220,7 @@ export class MotorDeVoz {
     const antigo = this.microfone
     this.microfone = novo
     this.ligarAnalisadorLocal()
+    this.cadeia?.trocarEntrada(novo)
     for (const par of this.pares.values()) await this.aplicarDestino(par)
     antigo?.getTracks().forEach((x) => x.stop())
     this.aoMudar()
@@ -236,7 +260,7 @@ export class MotorDeVoz {
   private async aplicarDestino(par: Par) {
     if (!par.remetente) return
     const destinos = destinosDaMinhaVoz(this.uid, [...this.pares.keys()], this.privadoCom)
-    const trilha = destinos.has(par.uid) ? this.trilhaDoMicrofone : null
+    const trilha = destinos.has(par.uid) ? this.trilhaEnviada : null
     if (par.remetente.track !== trilha) await par.remetente.replaceTrack(trilha).catch(() => undefined)
   }
 
@@ -424,6 +448,13 @@ export class MotorDeVoz {
     if (mudou) this.aoMudar()
   }
 
+  /** Nível atual da voz de alguém, como este navegador recebe (0..1). */
+  nivelDe(uid: string): number {
+    if (uid === this.uid) return this.nivel(this.analisadorLocal)
+    const par = this.pares.get(uid)
+    return par ? this.nivelRecebido(par) : 0
+  }
+
   quemFala(): Set<string> {
     const s = new Set<string>()
     for (const [uid, f] of this.fala) if (f.falando) s.add(uid)
@@ -432,6 +463,8 @@ export class MotorDeVoz {
 
   desligar() {
     this.ligado = false
+    this.cadeia?.desligar()
+    this.cadeia = null
     if (this.relogio) window.clearInterval(this.relogio)
     for (const [uid, par] of this.pares) this.fechar(uid, par)
     this.microfone?.getTracks().forEach((t) => t.stop())
