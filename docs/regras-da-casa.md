@@ -676,3 +676,51 @@ lê** (regra do banco) — não chega ao navegador do jogador, então nem mexend
 no navegador dá para descobrir. Na tela do mestre a cena é uma lista só; quem
 separa é a gravação (`saveScene`), então arrastar, girar, guardar na
 biblioteca e enquadrar o mapa funcionam igual com peças ocultas.
+
+## O mestre manda rolar: busca e "sabe ou não sabe"
+
+O mestre libera um teste para um ou mais personagens; cada jogador rola na própria tela (ficha ou tela de jogo). O pedido aparece num cartão no canto, com o botão **🎲 Rolar**. O mestre pede pela aba **🎲 Testes** da tela de jogo ou pela aba **Busca e saber** da ficha do mestre.
+
+**Quem rola de verdade é o aparelho do mestre**, como no jutsu: o jogador só aperta "Rolar". O resultado, os itens e as fichas são escritos pelo mestre, e o banco não deixa o jogador escrever o próprio resultado.
+
+### Busca
+
+| Nível | CD sugerida | O que pode ter (sorteado do catálogo) | Dinheiro |
+|---|---|---|---|
+| Simples | 10 | itens de até 50 ryo (kunai, rações, corda…) | ×1 |
+| Média | 13 | até 300 ryo | ×5 |
+| Avançada | 16 | até 1000 ryo | ×20 |
+
+- **d20 + perícia** (Investigação por padrão; o mestre troca) contra a CD. A margem dá a faixa:
+
+  | Margem | Faixa | O que acha |
+  |---|---|---|
+  | −6 ou menos | Falha | nada (às vezes umas moedas) |
+  | −5 a −1 | Quase nada | 1 coisa banal e pouco dinheiro |
+  | 0 a 4 | Sucesso | 1–2 itens, quase sempre banais |
+  | 5 a 9 | Bom achado | 2 itens, puxando para o melhor |
+  | 10 ou mais | Achado excelente | 2–3 itens, puxando para o melhor que o lugar tem |
+
+  O 20 natural sobe uma faixa e o 1 natural é falha.
+- Dado ruim prioriza coisa banal e pouco dinheiro; dado bom prioriza o melhor que o nível do lugar permite. Nada acima de 1000 ryo é sorteado: isso é coisa que o mestre deixa à mão.
+- **Itens especiais:** o mestre escreve o item, a quantidade e a partir de qual faixa ele aparece (sucesso, bom ou só no excelente). Se o nome for do catálogo, entra como arma ou armadura; senão, vai para a mochila.
+- **Informação (só nas buscas média e avançada):** o mestre escreve antes. Se o campo estiver vazio, nem é sorteado. Na média sai com 50% no sucesso, 75% no bom e sempre no excelente; na avançada, 60%, 85% e sempre.
+- O **dinheiro** vai direto para quem achou. Os **itens** ficam esperando o jogador escolher, item por item: "fica comigo" ou "entregar para" um companheiro que esteja **à vista no mapa** (peça fora da bandeja e não oculta). Se alguém forçar a entrega para quem não está na tela, o item volta para quem achou.
+- Armadura achada vai **guardada**, não vestida.
+- Fica no registro público: o dado, a faixa e quantas coisas foram achadas, além de quem passou o quê para quem. A informação não vai para o registro.
+
+### Sabe ou não sabe
+
+- **50/50:** d20; 11 ou mais = SIM.
+- **Por perícias:** o mestre marca as perícias que ajudam. Podem ser do manual ou livres, como um idioma ou um clã; as livres batem com as proficiências da ficha.
+  - Tem **todas**: vantagem.
+  - Tem **parte**: rolagem normal.
+  - Tem **nenhuma**: desvantagem.
+
+  Soma o melhor atributo entre as perícias do manual escolhidas e, se tiver ao menos uma, a proficiência, contra a CD (12 por padrão). O 20 natural sempre sabe e o 1 natural nunca. O painel mostra ao mestre a chance de cada personagem antes de mandar.
+- O **SIM/NÃO é público** e vai para o registro, com a animação dos dados. A pergunta não vai.
+- O mestre pode escrever um texto **se souber** e outro **se não souber**, ambos opcionais. O texto vai **só para quem rolou**.
+
+### Segredo
+
+A CD, os itens especiais, a informação e os textos moram num documento só do mestre (`chamadasMestre`). O pedido que o jogador lê (`chamadas`) só tem o título e o tipo de teste. Cada jogador só lê os próprios pedidos.

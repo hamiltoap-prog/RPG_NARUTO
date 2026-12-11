@@ -11,6 +11,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
@@ -22,6 +23,7 @@ import { lerFaixa } from './audioLinks'
 import { caminhoDepoisDeMover, paraGravar } from './pastas'
 import type { ConversaASos, ParticipanteDeVoz } from './voz'
 import type { AmbienteDeVoz } from './efeitosDeVoz'
+import type { Chamada, ResultadoDaBusca, ResultadoDoSaber, SegredosDaChamada } from './chamadas'
 import type {
   ActiveCondition,
   AudioTrack,
@@ -184,6 +186,8 @@ const TABLE_SUBCOLLECTIONS = [
   'vozPrivado',
   'vozPedidos',
   'chat',
+  'chamadas',
+  'chamadasMestre',
 ]
 
 /** Apaga a mesa e tudo que vive dentro dela. Não tem volta. */
@@ -663,13 +667,16 @@ export async function saveScene(tableId: string, scene: Scene) {
   const tokens = scene.tokens ?? []
   const visiveis = tokens.filter((t) => !t.oculta)
   const ocultas = tokens.filter((t) => t.oculta)
-  const escritas: Promise<void>[] = [setDoc(sceneDoc(tableId), stripUndefined({ ...scene, tokens: visiveis, updatedAt: Date.now() }))]
+  // Uma escrita só para os dois documentos: ao revelar (ou esconder), a peça
+  // passa de um para o outro de uma vez — nunca fica nos dois, nem em nenhum.
+  const lote = writeBatch(requireDb())
+  lote.set(sceneDoc(tableId), stripUndefined({ ...scene, tokens: visiveis, updatedAt: Date.now() }))
   const assinatura = JSON.stringify(ocultas)
   if (ultimasOcultasGravadas.get(tableId) !== assinatura) {
     ultimasOcultasGravadas.set(tableId, assinatura)
-    escritas.push(setDoc(sceneOcultasDoc(tableId), stripUndefined({ tokens: ocultas, updatedAt: Date.now() })))
+    lote.set(sceneOcultasDoc(tableId), stripUndefined({ tokens: ocultas, updatedAt: Date.now() }))
   }
-  await Promise.all(escritas)
+  await lote.commit()
 }
 
 export function listenSceneOcultas(tableId: string, cb: (tokens: SceneToken[]) => void) {
@@ -1440,4 +1447,116 @@ export async function apagarMensagem(tableId: string, id: string) {
 export function listenChat(tableId: string, cb: (l: MensagemDoChat[]) => void, max = 80) {
   const q = query(collection(requireDb(), 'tables', tableId, 'chat'), orderBy('em', 'desc'), limit(max))
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as MensagemDoChat).reverse()), defaultOnError('chat'))
+}
+
+/* ---------------------------------------------------------------------------
+ * "O mestre manda rolar": busca e sabe-ou-não-sabe (ver lib/chamadas).
+ *
+ * Duas coleções: `chamadas`, que o dono lê, e `chamadasMestre`, só do mestre,
+ * com o que estragaria a surpresa. O jogador só aperta "Rolar" e escolhe com
+ * quem fica cada item; quem rola e mexe nas fichas é o aparelho do mestre.
+ * ------------------------------------------------------------------------- */
+
+function chamadasCol(tableId: string) {
+  return collection(requireDb(), 'tables', tableId, 'chamadas')
+}
+function segredosCol(tableId: string) {
+  return collection(requireDb(), 'tables', tableId, 'chamadasMestre')
+}
+
+export async function criarChamada(
+  tableId: string,
+  chamada: Omit<Chamada, 'id' | 'tableId' | 'status' | 'criadaEm'>,
+  segredos: Omit<SegredosDaChamada, 'id'>,
+): Promise<string> {
+  const id = newId()
+  const batch = writeBatch(requireDb())
+  batch.set(doc(chamadasCol(tableId), id), stripUndefined({ ...chamada, id, tableId, status: 'aguardando', criadaEm: Date.now() }))
+  batch.set(doc(segredosCol(tableId), id), stripUndefined({ ...segredos, id }))
+  await batch.commit()
+  return id
+}
+
+export async function apagarChamada(tableId: string, id: string) {
+  const batch = writeBatch(requireDb())
+  batch.delete(doc(chamadasCol(tableId), id))
+  batch.delete(doc(segredosCol(tableId), id))
+  await batch.commit()
+}
+
+export async function cancelarChamada(tableId: string, id: string) {
+  await updateDoc(doc(chamadasCol(tableId), id), { status: 'cancelada' })
+}
+
+/** Tudo da mesa, para o mestre acompanhar. */
+export function listenChamadas(tableId: string, cb: (lista: Chamada[]) => void) {
+  const q = query(chamadasCol(tableId), orderBy('criadaEm', 'desc'), limit(60))
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as Chamada)), defaultOnError('testes pedidos pelo mestre'))
+}
+
+/** As do jogador. Sem ordenação no servidor (dispensa índice composto). */
+export function listenMinhasChamadas(tableId: string, uid: string, cb: (lista: Chamada[]) => void) {
+  const q = query(chamadasCol(tableId), where('ownerUid', '==', uid))
+  return onSnapshot(
+    q,
+    (snap) => cb(snap.docs.map((d) => d.data() as Chamada).sort((a, b) => b.criadaEm - a.criadaEm)),
+    defaultOnError('testes que o mestre pediu'),
+  )
+}
+
+export function listenSegredosDasChamadas(tableId: string, cb: (lista: SegredosDaChamada[]) => void) {
+  return onSnapshot(segredosCol(tableId), (snap) => cb(snap.docs.map((d) => d.data() as SegredosDaChamada)), defaultOnError('segredos dos testes'))
+}
+
+/** O jogador apertou "Rolar". */
+export async function pedirParaRolar(tableId: string, id: string) {
+  await updateDoc(doc(chamadasCol(tableId), id), { status: 'rolando', pedidaEm: Date.now() })
+}
+
+/** O jogador disse com quem fica cada item achado. */
+export async function escolherDestinos(tableId: string, id: string, destinos: Record<string, string>) {
+  await updateDoc(doc(chamadasCol(tableId), id), { status: 'distribuindo', destinos })
+}
+
+/**
+ * O aparelho do mestre resolve uma rolagem pedida. Transação: se o mestre
+ * estiver com duas abas abertas, só uma rola. Devolve null se outra já
+ * resolveu (ou se a chamada foi cancelada no meio).
+ */
+export async function resolverChamada(
+  tableId: string,
+  id: string,
+  calcular: (chamada: Chamada, segredos: SegredosDaChamada) => ResultadoDaBusca | ResultadoDoSaber,
+  statusDepois: (resultado: ResultadoDaBusca | ResultadoDoSaber) => Chamada['status'],
+): Promise<{ chamada: Chamada; resultado: ResultadoDaBusca | ResultadoDoSaber } | null> {
+  const database = requireDb()
+  return runTransaction(database, async (tx) => {
+    const ref = doc(chamadasCol(tableId), id)
+    const snap = await tx.get(ref)
+    if (!snap.exists()) return null
+    const chamada = snap.data() as Chamada
+    if (chamada.status !== 'rolando') return null
+    const seg = await tx.get(doc(segredosCol(tableId), id))
+    const segredos = (seg.exists() ? seg.data() : { id, cd: 10 }) as SegredosDaChamada
+    const resultado = calcular(chamada, segredos)
+    tx.update(ref, stripUndefined({ status: statusDepois(resultado), resultado, resolvidaEm: Date.now() }))
+    return { chamada, resultado }
+  })
+}
+
+/** O aparelho do mestre pega a entrega para si (uma vez só) antes de mexer
+ * nas fichas. */
+export async function assumirEntrega(
+  tableId: string,
+  id: string,
+  entregues: { nome: string; para: string }[],
+): Promise<boolean> {
+  const database = requireDb()
+  return runTransaction(database, async (tx) => {
+    const ref = doc(chamadasCol(tableId), id)
+    const snap = await tx.get(ref)
+    if (!snap.exists() || (snap.data() as Chamada).status !== 'distribuindo') return false
+    tx.update(ref, { status: 'concluida', entregues })
+    return true
+  })
 }

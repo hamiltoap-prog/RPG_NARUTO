@@ -20,6 +20,9 @@ import { mostrarCaminho, paraGravar, todasAsPastas } from '../lib/pastas'
 import { HistoriaNaTela, useHistoriaNoAr } from '../components/ModoHistoria'
 import { PainelDaCall } from '../components/voz/PainelDaCall'
 import { ChatDaMesa } from '../components/ChatDaMesa'
+import { PainelDeTestes } from '../components/chamadas/PainelDeTestes'
+import { ResolvedorDeChamadas } from '../components/chamadas/ResolvedorDeChamadas'
+import { ChamadasDoJogador } from '../components/chamadas/ChamadasDoJogador'
 import { getStoredName } from '../lib/localMemory'
 import { useVoz } from '../components/voz/VozProvider'
 import type { Ficha } from '../lib/conditions'
@@ -134,7 +137,7 @@ export function ScenePage() {
 
   const [tool, setTool] = useState<Tool>('mover')
   const [brush, setBrush] = useState(4)
-  const [panel, setPanel] = useState<'mapa' | 'pecas' | 'biblioteca' | 'som' | null>(null)
+  const [panel, setPanel] = useState<'mapa' | 'pecas' | 'biblioteca' | 'som' | 'testes' | null>(null)
   const [ruler, setRuler] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null)
   const [now, setNow] = useState(Date.now())
 
@@ -595,6 +598,8 @@ export function ScenePage() {
   return (
     <div className="flex h-screen flex-col">
       <DiceOverlay tableId={tableId} />
+      {/* "O mestre manda rolar": o mestre resolve, o jogador vê o pedido. */}
+      {isGM ? <ResolvedorDeChamadas tableId={tableId} nomeDoMestre={table.gmName} /> : <ChamadasDoJogador tableId={tableId} uid={uid} />}
       <PainelDaCall />
       <HistoriaNaTela tableId={tableId} isGM={isGM} library={library} />
       <SoundHost table={table} tracks={tracks} sceneAudio={sceneAudio} isGM={isGM} />
@@ -677,9 +682,15 @@ export function ScenePage() {
               jogadores movem a própria peça
             </label>
             <div className="ml-auto flex gap-1.5">
-              {(['mapa', 'pecas', 'biblioteca', 'som'] as const).map((p) => (
-                <TabChip key={p} active={panel === p} className="px-2.5 py-1 text-xs" onClick={() => setPanel(panel === p ? null : p)}>
-                  {p === 'mapa' ? 'Mapa' : p === 'pecas' ? 'Peças' : p === 'biblioteca' ? 'Biblioteca' : 'Som'}
+              {(['mapa', 'pecas', 'biblioteca', 'som', 'testes'] as const).map((p) => (
+                <TabChip
+                  key={p}
+                  data-painel-mestre={p}
+                  active={panel === p}
+                  className="px-2.5 py-1 text-xs"
+                  onClick={() => setPanel(panel === p ? null : p)}
+                >
+                  {p === 'mapa' ? 'Mapa' : p === 'pecas' ? 'Peças' : p === 'biblioteca' ? 'Biblioteca' : p === 'som' ? 'Som' : '🎲 Testes'}
                 </TabChip>
               ))}
             </div>
@@ -693,7 +704,13 @@ export function ScenePage() {
         </Card>
       )}
 
-      {isGM && panel && panel !== 'som' && (
+      {isGM && panel === 'testes' && (
+        <Card className="z-10 flex max-h-[45vh] shrink-0 flex-col gap-3 overflow-y-auto rounded-none border-x-0 p-3">
+          <PainelDeTestes tableId={tableId} />
+        </Card>
+      )}
+
+      {isGM && panel && panel !== 'som' && panel !== 'testes' && (
         <GMPanel
           panel={panel}
           sceneAudio={sceneAudio}

@@ -42,8 +42,9 @@ import { useTableJutsus } from '../hooks/useTableJutsus'
 import { REQUESTABLE_FIELDS, REQUESTABLE_FIELD_LABELS } from '../types'
 import type { Character, Clan, Companion, GameTable, Mission, NPC, RequestableField, Scene } from '../types'
 import { PlayerView } from './PlayerView'
+import { PainelDeTestes } from '../components/chamadas/PainelDeTestes'
 
-type Tab = 'personagens' | 'combate' | 'npcs' | 'bestiario' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'pedidos' | 'config'
+type Tab = 'personagens' | 'combate' | 'npcs' | 'bestiario' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'testes' | 'pedidos' | 'config'
 
 export function GMDashboard({ table }: { table: GameTable }) {
   const [characters, setCharacters] = useState<Character[]>([])
@@ -164,6 +165,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
             ['sobrevivencia', 'Fome e sede'],
             ['missoes', `Missões (${missions.length})`],
             ['rolagens', 'Rolagens'],
+            ['testes', 'Busca e saber'],
             ['pedidos', `Pedidos Pendentes (${pendingCount + pendingRolls + pendingGifts + pendingCasts})`],
             ['config', 'Configurações'],
           ] as [Tab, string][]
@@ -367,6 +369,8 @@ export function GMDashboard({ table }: { table: GameTable }) {
       {tab === 'sobrevivencia' && <SurvivalPanel table={table} characters={characters} />}
 
       {tab === 'rolagens' && <GMRoller table={table} gmName={table.gmName} npcs={npcs} characters={characters} />}
+
+      {tab === 'testes' && <PainelDeTestes tableId={table.id} />}
 
       {tab === 'pedidos' && (
         <div className="flex flex-col gap-3">

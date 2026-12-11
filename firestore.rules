@@ -227,6 +227,31 @@ service cloud.firestore {
         allow delete: if signedIn() && (request.auth.uid == uid || isGM(tableId));
       }
 
+      // "O mestre manda rolar" (busca e sabe-ou-não-sabe). O dono lê a sua;
+      // só pode apertar "Rolar" (aguardando → rolando) e, na busca, dizer
+      // com quem fica cada item (resolvida → distribuindo). Resultado, itens
+      // e fichas quem escreve é o aparelho do mestre.
+      match /chamadas/{chamadaId} {
+        allow read: if signedIn() && (isGM(tableId) || resource.data.ownerUid == request.auth.uid);
+        allow create, delete: if isGM(tableId);
+        allow update: if isGM(tableId) || (
+          signedIn()
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'pedidaEm', 'destinos'])
+          && (
+            (resource.data.status == 'aguardando' && request.resource.data.status == 'rolando')
+            || (resource.data.tipo == 'busca' && resource.data.status == 'resolvida'
+                && request.resource.data.status == 'distribuindo')
+          )
+        );
+      }
+
+      // O que estragaria a surpresa (CD, itens especiais, informação, textos)
+      // mora aqui, longe dos olhos do jogador até sair o resultado.
+      match /chamadasMestre/{chamadaId} {
+        allow read, write: if isGM(tableId);
+      }
+
       // Chat da mesa: todos leem; cada um escreve as próprias mensagens (com
       // um teto de tamanho); apaga quem escreveu ou o mestre.
       match /chat/{msgId} {

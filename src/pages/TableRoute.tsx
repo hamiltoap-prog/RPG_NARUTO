@@ -12,6 +12,8 @@ import type { Character, GameTable } from '../types'
 import { CharacterCreate } from './CharacterCreate'
 import { GMDashboard } from './GMDashboard'
 import { PlayerView } from './PlayerView'
+import { ResolvedorDeChamadas } from '../components/chamadas/ResolvedorDeChamadas'
+import { ChamadasDoJogador } from '../components/chamadas/ChamadasDoJogador'
 
 export function TableRoute() {
   const { code = '' } = useParams()
@@ -93,6 +95,11 @@ export function TableRoute() {
     <>
       <DiceOverlay tableId={table.id} />
       <IndicadorDaCall />
+      {isGM ? (
+        <ResolvedorDeChamadas tableId={table.id} nomeDoMestre={table.gmName} />
+      ) : (
+        <ChamadasDoJogador tableId={table.id} uid={uid} />
+      )}
     </>
   )
 
