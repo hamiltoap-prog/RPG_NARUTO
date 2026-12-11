@@ -16,6 +16,8 @@ import { SoundBoard, SoundHost, useMesaDeSom } from '../components/TableSound'
 import { somDaCena } from '../lib/audioPlan'
 import { mostrarCaminho, paraGravar, todasAsPastas } from '../lib/pastas'
 import { HistoriaNaTela, useHistoriaNoAr } from '../components/ModoHistoria'
+import { PainelDaCall } from '../components/voz/PainelDaCall'
+import { useVoz } from '../components/voz/VozProvider'
 import type { Ficha } from '../lib/conditions'
 import {
   EMPTY_MAP,
@@ -165,6 +167,7 @@ export function ScenePage() {
   // O som toca aqui, e só aqui — nas fichas não.
   const { tracks, sceneAudio } = useMesaDeSom(tableId)
   const historiaNoAr = useHistoriaNoAr(tableId)
+  const voz = useVoz()
 
   useEffect(() => {
     if (!isGM) return
@@ -501,6 +504,7 @@ export function ScenePage() {
   return (
     <div className="flex h-screen flex-col">
       <DiceOverlay tableId={tableId} />
+      <PainelDaCall />
       <HistoriaNaTela tableId={tableId} isGM={isGM} library={library} />
       <SoundHost table={table} tracks={tracks} sceneAudio={sceneAudio} isGM={isGM} />
 
@@ -669,6 +673,8 @@ export function ScenePage() {
               // A arte vem da FICHA, não da peça: trocar o PNG de um NPC muda
               // todas as peças dele de uma vez, e o clone acompanha o dono.
               const arte = arteDaPeca(ref, t)
+              // Call de voz: a peça de quem está falando ganha um anel que pulsa.
+              const falandoAgora = t.refType === 'character' && Boolean(t.refId && voz.personagensFalando.has(t.refId))
               return (
                 <div
                   key={t.id}
@@ -676,7 +682,10 @@ export function ScenePage() {
                   className={`absolute z-[3] -translate-x-1/2 -translate-y-1/2 select-none ${canDrag(t) ? 'cursor-grab active:cursor-grabbing' : ''}`}
                   style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, width: `${width * 100}%` }}
                   title={rotuloDe(t)}
+                  data-peca={rotuloDe(t)}
+                  data-falando={falandoAgora ? 'sim' : undefined}
                 >
+                  {falandoAgora && <span className="voz-falando-anel pointer-events-none absolute left-0 top-0 z-[1] aspect-square w-full rounded-full" />}
                   {arte.recortado ? (
                     // PNG sem fundo: desenha inteiro, sem moldura nem recorte
                     // redondo — recortar um PNG recortado joga fora justamente

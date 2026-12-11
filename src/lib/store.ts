@@ -18,6 +18,7 @@ import { db } from '../firebase'
 import { jutsuDocId } from './jutsuCatalog'
 import { lerFaixa } from './audioLinks'
 import { caminhoDepoisDeMover, paraGravar } from './pastas'
+import type { ParticipanteDeVoz } from './voz'
 import type {
   ActiveCondition,
   AudioTrack,
@@ -174,6 +175,8 @@ const TABLE_SUBCOLLECTIONS = [
   'chakraGifts',
   'jutsuCasts',
   'sound',
+  'voz',
+  'vozSinais',
 ]
 
 /** Apaga a mesa e tudo que vive dentro dela. Não tem volta. */
@@ -1208,4 +1211,57 @@ export function listenSceneAudio(tableId: string, cb: (audio: SceneAudio | null)
 export function listenLog(tableId: string, cb: (entries: LogEntry[]) => void, max = 150) {
   const q = query(logCol(tableId), orderBy('ts', 'desc'), limit(max))
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as LogEntry)), defaultOnError('registro da mesa'))
+}
+
+// ---------- Call de voz ----------
+//
+// Presença em `voz/{uid}` (cada um escreve a sua) e sinais de conexão em
+// `vozSinais` (oferta e resposta WebRTC, cada uma endereçada a uma pessoa e a
+// uma sessão dela). O áudio em si nunca passa pelo banco.
+
+export function vozCol(tableId: string) {
+  return collection(requireDb(), 'tables', tableId, 'voz')
+}
+
+export async function entrarNaVoz(tableId: string, p: ParticipanteDeVoz) {
+  await setDoc(doc(vozCol(tableId), p.uid), stripUndefined(p))
+}
+
+export async function atualizarMinhaVoz(tableId: string, uid: string, patch: Partial<ParticipanteDeVoz>) {
+  await updateDoc(doc(vozCol(tableId), uid), stripUndefined(patch))
+}
+
+export async function sairDaVoz(tableId: string, uid: string) {
+  await deleteDoc(doc(vozCol(tableId), uid))
+}
+
+export function listenVoz(tableId: string, cb: (l: ParticipanteDeVoz[]) => void) {
+  return onSnapshot(vozCol(tableId), (snap) => cb(snap.docs.map((d) => d.data() as ParticipanteDeVoz)), defaultOnError('call de voz'))
+}
+
+/** Uma oferta ou resposta de conexão, de uma sessão para outra. */
+export interface SinalDeVoz {
+  id: string
+  de: string
+  para: string
+  sessaoDe: string
+  sessaoPara: string
+  tipo: 'oferta' | 'resposta'
+  sdp: string
+  criadoEm: number
+}
+
+export async function enviarSinal(tableId: string, s: Omit<SinalDeVoz, 'id'>) {
+  const id = newId()
+  await setDoc(doc(requireDb(), 'tables', tableId, 'vozSinais', id), { ...s, id })
+}
+
+/** Os sinais endereçados a mim. A regra do banco só deixa ler o que é meu. */
+export function listenMeusSinais(tableId: string, uid: string, cb: (l: SinalDeVoz[]) => void) {
+  const q = query(collection(requireDb(), 'tables', tableId, 'vozSinais'), where('para', '==', uid))
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as SinalDeVoz)), defaultOnError('sinais da call'))
+}
+
+export async function apagarSinal(tableId: string, id: string) {
+  await deleteDoc(doc(requireDb(), 'tables', tableId, 'vozSinais', id)).catch(() => undefined)
 }

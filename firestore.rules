@@ -182,6 +182,27 @@ service cloud.firestore {
         allow update, delete: if isGM(tableId);
       }
 
+      // Call de voz: presença. Todos da mesa veem quem está na sala; cada
+      // um escreve só a própria presença. O mestre pode tirar alguém que
+      // ficou preso na sala (aba que fechou sem avisar).
+      match /voz/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && request.auth.uid == uid &&
+          request.resource.data.uid == uid;
+        allow delete: if signedIn() && (request.auth.uid == uid || isGM(tableId));
+      }
+
+      // Sinais de conexão da call (oferta/resposta WebRTC). Cada sinal tem
+      // remetente e destinatário, e só os dois leem — ninguém mais fica
+      // sabendo quem está se conectando com quem.
+      match /vozSinais/{sinalId} {
+        allow read: if signedIn() &&
+          (resource.data.para == request.auth.uid || resource.data.de == request.auth.uid);
+        allow create: if signedIn() && request.resource.data.de == request.auth.uid;
+        allow delete: if signedIn() &&
+          (resource.data.para == request.auth.uid || resource.data.de == request.auth.uid || isGM(tableId));
+      }
+
       // Mesa de som: o player de cada um precisa saber o que tocar, então
       // todos leem; a trilha em si é do mestre.
       match /sound/{trackId} {

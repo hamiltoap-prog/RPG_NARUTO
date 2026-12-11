@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { Button, Card, Input } from '../components/ui'
 import { DiceOverlay } from '../components/DiceOverlay'
+import { IndicadorDaCall } from '../components/voz/PainelDaCall'
 import { useAuthUid } from '../hooks/useAuth'
 import { firebaseConfigured } from '../firebase'
 import { getStoredName, rememberTable, setStoredName } from '../lib/localMemory'
@@ -87,7 +88,13 @@ export function TableRoute() {
   // O som NÃO fica aqui: ele toca só na tela de jogo (ver ScenePage), para
   // não tocar em segundo plano numa aba de ficha.
   // O modo história também não: ele aparece só na tela de jogo.
-  const diceOverlay = <DiceOverlay tableId={table.id} />
+  // A call de voz segue ligada nas fichas: aqui só um lembrete com mutar e sair.
+  const diceOverlay = (
+    <>
+      <DiceOverlay tableId={table.id} />
+      <IndicadorDaCall />
+    </>
+  )
 
   /** Os dados valem para quem estiver na mesa, em qualquer tela dela
    * — inclusive na entrada e na criação de personagem, que também fazem parte

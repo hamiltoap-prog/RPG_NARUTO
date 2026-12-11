@@ -7,10 +7,14 @@ const RulesPage = lazy(() => import('./pages/RulesPage').then((m) => ({ default:
 import { Home } from './pages/Home'
 import { ScenePage } from './pages/ScenePage'
 import { TableRoute } from './pages/TableRoute'
+import { VozProvider } from './components/voz/VozProvider'
 
 export default function App() {
   return (
     <BrowserRouter>
+      {/* A call de voz vive acima das rotas: trocar entre o mapa e a ficha
+          não derruba ninguém da sala. */}
+      <VozProvider>
       <div className="min-h-screen">
         <Routes>
           <Route path="/" element={<Home />} />
@@ -28,6 +32,7 @@ export default function App() {
           <Route path="*" element={<Home />} />
         </Routes>
       </div>
+      </VozProvider>
     </BrowserRouter>
   )
 }

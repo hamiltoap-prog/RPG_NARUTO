@@ -532,3 +532,37 @@ mestre as lê da própria biblioteca.
 Histórias do formato antigo (imagem + título + texto) abrem convertidas em
 camadas (fundo, faixa escura, título e texto), tanto na apresentação quanto
 no editor. Nada a migrar no banco.
+
+---
+
+## Call de voz da mesa (fase 1)
+
+Call **só de áudio**, de navegador para navegador, aberta pela tela de jogo
+("🎙 Entrar na call da mesa", no canto de baixo à esquerda).
+
+- **Como conecta:** cada participante mantém uma conexão direta (WebRTC) com
+  cada um dos outros. O Firestore serve só para a presença (`voz/{uid}`) e
+  para os aparelhos trocarem os dados de conexão (`vozSinais`, apagados depois
+  de usados). O áudio nunca passa pelo banco. Limite confortável: 8 na sala.
+- **Sem servidor de retransmissão (TURN) por enquanto:** numa rede muito
+  fechada (alguns 4G, Wi-Fi de empresa) a conexão direta pode falhar; o painel
+  mostra "sem conexão" e o app tenta de novo sozinho.
+- **Nome na sala:** o do personagem; o mestre entra como "Mestre".
+- **Quem está falando** acende na lista e a **peça dele no mapa ganha um anel
+  verde que pulsa**. Cada navegador mede o nível da voz que recebe (pelo
+  próprio WebRTC); nada é gravado no banco a cada palavra.
+- **Mutar, sair e volume de cada pessoa** (o volume vale só para você).
+- **Tratamento do microfone** (redução de ruído, cancelamento de eco, volume
+  automático): ligado por padrão; cada um pode desligar o seu, e a escolha
+  fica guardada no navegador. Com microfone bom e fone, desligar deixa a voz
+  crua (o grito sai grito). Sem fone, deixe o cancelamento de eco ligado.
+- **Som da mesa junto:** entrar na call liga o som da mesa no mesmo clique.
+  Quem não entra na call continua usando o "Ligar o som".
+- **A call não cai ao abrir a ficha:** ela vive acima das telas da mesa; na
+  ficha aparece um indicador com mutar e sair.
+- **Recarregar a página** tira a pessoa da sala na hora (a página nova apaga
+  a presença que sobrou); para voltar, é só entrar de novo.
+
+Próximas fases: controles do mestre (mutar os outros, conversa a sós
+secreta, pedido de conversa pelo jogador), efeitos de voz do mestre e o
+chatzinho de texto escondido.

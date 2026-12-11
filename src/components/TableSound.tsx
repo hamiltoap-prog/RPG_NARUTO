@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AudioChannel, type ChannelStatus } from './AudioChannel'
+import { useVoz } from './voz/VozProvider'
+import { registrarLigarSom } from '../lib/ligarSom'
 import { Badge, Button, Card, Input, SectionTitle, Select, TabChip } from './ui'
 import { newId } from '../lib/id'
 import { normalizeAudioLink } from '../lib/audioLinks'
@@ -102,6 +104,17 @@ export function SoundHost({
     for (const unlock of unlocks.current.values()) unlock()
     setLigado(true)
   }
+
+  // A call de voz liga o som da mesa no mesmo clique em que a pessoa entra
+  // na sala. E quem já está na call quando a tela de jogo abre (vindo da
+  // ficha) já deu o gesto que o navegador pede nesta página: liga sozinho.
+  const ligarRef = useRef(ligarOSom)
+  ligarRef.current = ligarOSom
+  useEffect(() => registrarLigarSom(() => ligarRef.current()), [])
+  const { naSala } = useVoz()
+  useEffect(() => {
+    if (naSala && !ligado) ligarRef.current()
+  }, [naSala, ligado])
 
   function alternarMudo() {
     setMudo((m) => {
