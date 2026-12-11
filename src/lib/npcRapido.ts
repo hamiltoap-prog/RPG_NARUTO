@@ -162,7 +162,7 @@ function pesoDoJutsu(j: JutsuCatalogEntry, c: CharClass, rankMax: number): numbe
   return peso
 }
 
-function detalhesDoJutsu(entry: JutsuCatalogEntry): string {
+export function detalhesDoJutsu(entry: JutsuCatalogEntry): string {
   return [
     `${entry.classification} · ${entry.rank}`,
     `Tempo: ${entry.castingTime} · Alcance: ${entry.range} · Duração: ${entry.duration}`,

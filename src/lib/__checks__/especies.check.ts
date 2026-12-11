@@ -1,4 +1,5 @@
 import { SUMMON_BESTIARY } from '../../data/summons'
+import { FAUNA_DA_CASA } from '../../data/faunaDaCasa'
 import { buildSummon } from '../companions'
 import { npcDaCriatura } from '../bestiario'
 import {
@@ -20,7 +21,7 @@ const ok = (c: boolean, m: string) => { if (!c) throw new Error('FALHOU: ' + m) 
 
 // --- Toda tribo do manual tem arte, e só elas
 {
-  const tribos = SUMMON_BESTIARY.map((c) => c.id).sort()
+  const tribos = [...SUMMON_BESTIARY, ...FAUNA_DA_CASA].map((c) => c.id).sort()
   const comArte = Object.keys(ARTE_DAS_TRIBOS).sort()
   ok(JSON.stringify(tribos) === JSON.stringify(comArte), `tribos sem arte ou arte sem tribo: ${tribos} × ${comArte}`)
   for (const id of tribos) ok(especiesDaTribo(id).length > 0, `${id} tem ao menos uma espécie`)
@@ -36,7 +37,7 @@ const ok = (c: boolean, m: string) => { if (!c) throw new Error('FALHOU: ' + m) 
   for (const arte of Object.values(ARTE_DAS_TRIBOS))
     for (const e of arte.especies) for (let n = 1; n <= e.imagens; n++) esperadas.add(`${e.id}-${n}.webp`)
   for (const f of esperadas) ok(noDisco.has(f), `falta a imagem ${f}`)
-  for (const f of noDisco) ok(esperadas.has(f), `imagem sem espécie: ${f}`)
+  for (const f of noDisco) ok(esperadas.has(f), `imagem sem espécie (ou espécie marcada com 0 imagens): ${f}`)
   ok(esperadas.size === 61, `61 imagens, achei ${esperadas.size}`)
 }
 
@@ -59,6 +60,7 @@ const ok = (c: boolean, m: string) => { if (!c) throw new Error('FALHOU: ' + m) 
   ok(imagemDaInvocacao('urso', undefined, 'GG') === '/bestiario/urso-3.webp', 'urso gigantesco → 3')
   ok(imagemDaInvocacao('boi-carneiro', 'carneiro', 'GG') === '/bestiario/carneiro-1.webp', 'carneiro só tem a 1')
   ok(imagemDaInvocacao('nao-existe', undefined, 'M') === undefined, 'tribo sem arte: sem imagem')
+  ok(imagemDaInvocacao('cervo', undefined, 'M') === undefined, 'bicho ainda sem imagem: sem link quebrado')
   ok(ehImagemDoBestiario('/bestiario/urso-1.webp') && !ehImagemDoBestiario('https://x/y.png'), 'reconhece a imagem padrão')
   ok(nomeDaEspecie('Tigre / Leão', 'tigre-le-o', 'leao') === 'Leão', 'nome com a espécie')
   ok(nomeDaEspecie('Urso', 'urso', undefined) === 'Urso', 'tribo de um bicho só fica com o nome')

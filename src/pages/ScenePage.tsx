@@ -28,6 +28,10 @@ import { AvisoDoDrive } from '../components/AvisoDoDrive'
 import { SceneLibraryPanel } from '../components/SceneLibraryPanel'
 import { SoundBoard, SoundHost, useMesaDeSom } from '../components/TableSound'
 import { PainelDePecas, type AlvoDeColocar, type PedidoDePeca } from '../components/PainelDePecas'
+import { PainelDeEncontro, PREFERENCIAS_PADRAO } from '../components/PainelDeEncontro'
+import { useFaxinaDosEncontros } from '../hooks/useFaxinaDosEncontros'
+import { gerarCriatura } from '../lib/criaturaRapida'
+import type { EncontroSorteado } from '../lib/encontros'
 import { npcDaCriatura } from '../lib/bestiario'
 import { somDaCena } from '../lib/audioPlan'
 import { mostrarCaminho, paraGravar, todasAsPastas } from '../lib/pastas'
@@ -56,10 +60,13 @@ import {
   remapTokens,
   snapToGrid,
   stageAspect,
+  tokenSquares,
   tokenWidth,
+  vagasPerto,
 } from '../lib/sceneGeometry'
 import {
   addScenePing,
+  encerrarBichosDoEncontro,
   addSceneLibraryItem,
   cleanupOldPings,
   createNPC,
@@ -151,7 +158,7 @@ export function ScenePage() {
 
   const [tool, setTool] = useState<Tool>('mover')
   const [brush, setBrush] = useState(4)
-  const [panel, setPanel] = useState<'mapa' | 'pecas' | 'biblioteca' | 'som' | 'testes' | null>(null)
+  const [panel, setPanel] = useState<'mapa' | 'pecas' | 'biblioteca' | 'som' | 'testes' | 'encontro' | null>(null)
   const [ruler, setRuler] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null)
   const [now, setNow] = useState(Date.now())
 
@@ -210,7 +217,17 @@ export function ScenePage() {
 
   useTableJutsus(tableId)
   useEffect(() => listenCharacters(tableId, setCharacters), [tableId])
-  useEffect(() => listenNPCs(tableId, setNpcs), [tableId])
+  // `npcsProntos`: a faxina das peças de encontro só confia na lista depois
+  // da primeira leitura — antes dela, "não tem a ficha" não quer dizer nada.
+  const [npcsProntos, setNpcsProntos] = useState(false)
+  useEffect(
+    () =>
+      listenNPCs(tableId, (lista) => {
+        setNpcs(lista)
+        setNpcsProntos(true)
+      }),
+    [tableId],
+  )
   useEffect(() => listenCompanions(tableId, setCompanions), [tableId])
   useEffect(() => listenScenePings(tableId, setPings), [tableId])
 
@@ -553,7 +570,8 @@ export function ScenePage() {
     if (alvo.tipo !== 'criatura') return null
     const e = alvo.criatura
     const npc = await createNPC(tableId, npcDaCriatura(e, tableId))
-    const quadrados = e.kind === 'summon' ? quadradosDoTamanho(e.size) : 1
+    // Invocação e bicho feito pela tabela (criação rápida) ocupam o tamanho dele.
+    const quadrados = e.kind === 'summon' || (e.sourceId && e.size) ? quadradosDoTamanho(e.size) : 1
     return { label: e.name, kind: e.kind === 'boss' ? 'boss' : 'monster', imageUrl: e.imageUrl, refType: 'npc', refId: npc.id, squares: quadrados }
   }
 
@@ -570,6 +588,56 @@ export function ScenePage() {
     }
     const peca = await pecaDoAlvo(alvo)
     if (peca) addToken(peca, { onde, oculta: alvo.oculta, noMapa: Boolean(onde) })
+  }
+
+  /**
+   * Encontro sorteado vai para o mapa: cada bicho vira ficha temporária
+   * (pasta "Encontros") e peça oculta perto do grupo, sem cair em cima de
+   * ninguém. Uma gravação só da cena no fim — várias `addToken` seguidas
+   * passariam umas por cima das outras.
+   */
+  async function porEncontroNoMapa(enc: EncontroSorteado) {
+    const fichas = enc.individuos.map((ind) => gerarCriatura({ familiaId: enc.familiaId, especie: enc.especie, rank: ind.rank, kind: 'animal' }))
+    const varios = enc.individuos.length > 1
+    const criados = await Promise.all(
+      fichas.map(async (f, i) => {
+        if (!f) return null
+        const ind = enc.individuos[i]
+        const nome = varios ? f.name.replace(' (', ` ${i + 1} (`) : f.name
+        const nomeFinal = ind.alfa ? nome.replace(' (', ' alfa (') : nome
+        const entry = { ...f, name: nomeFinal, id: '', tableId, createdAt: Date.now() }
+        const npc = await createNPC(tableId, { ...npcDaCriatura(entry, tableId), visible: false, folder: 'Encontros', encontro: true })
+        return { npc, squares: quadradosDoTamanho(f.size), imageUrl: f.imageUrl }
+      }),
+    )
+    const ok = criados.filter((c): c is NonNullable<typeof c> => Boolean(c))
+    if (ok.length === 0) return
+    const atual = sceneRef.current
+    const noMapa = atual.tokens.filter((t) => t.onBoard !== false)
+    const grupo = noMapa.filter((t) => t.refType === 'character' || t.kind === 'pc')
+    const centro =
+      grupo.length > 0
+        ? { x: grupo.reduce((s, t) => s + t.x, 0) / grupo.length, y: grupo.reduce((s, t) => s + t.y, 0) / grupo.length }
+        : { x: 0.5, y: 0.5 }
+    const ocupadas = noMapa.map((t) => ({ x: t.x, y: t.y, squares: tokenSquares(t, columns) }))
+    const vagas = vagasPerto(centro, ok.map((c) => c.squares), ocupadas, columns, aspect)
+    const novas: SceneToken[] = ok.map((c, i) => ({
+      id: newId(),
+      label: c.npc.name,
+      kind: 'monster',
+      imageUrl: c.imageUrl,
+      x: vagas[i].x,
+      y: vagas[i].y,
+      size: 0.07,
+      squares: c.squares,
+      refType: 'npc',
+      refId: c.npc.id,
+      onBoard: true,
+      oculta: true,
+      encontro: true,
+    }))
+    const depois = sceneRef.current
+    persist({ ...depois, tokens: [...depois.tokens, ...novas] })
   }
 
   // Esc cancela o "clique para colocar".
@@ -636,6 +704,17 @@ export function ScenePage() {
     // na cena mandaria as peças ocultas para a tela dos jogadores.
     void saveScene(tableId, { ...sceneState, tokens: (sceneState.tokens ?? []).filter((t) => !sobrando.includes(t)) })
   }, [isGM, companions, sceneState, tableId])
+
+  // Bicho de encontro: ficha que chega a 0 PV some junto com a peça.
+  useFaxinaDosEncontros(tableId, isGM, npcs)
+  // Peça de encontro cuja ficha foi apagada por fora (aba NPCs) também sai.
+  useEffect(() => {
+    if (!isGM || !sceneState || !npcsProntos) return
+    const existem = new Set(npcs.map((n) => n.id))
+    const orfas = (sceneState.tokens ?? []).filter((t) => t.encontro && t.refId && !existem.has(t.refId))
+    if (orfas.length === 0) return
+    void saveScene(tableId, { ...sceneState, tokens: (sceneState.tokens ?? []).filter((t) => !orfas.includes(t)) })
+  }, [isGM, npcs, npcsProntos, sceneState, tableId])
 
   const litTokens = boardTokens.filter((t) => {
     if (t.refType !== 'character') return false
@@ -809,8 +888,8 @@ export function ScenePage() {
               />
               jogadores movem a própria peça
             </label>
-            <div className="ml-auto flex gap-1.5">
-              {(['mapa', 'pecas', 'biblioteca', 'som', 'testes'] as const).map((p) => (
+            <div className="ml-auto flex flex-wrap gap-1.5">
+              {(['mapa', 'pecas', 'biblioteca', 'som', 'testes', 'encontro'] as const).map((p) => (
                 <TabChip
                   key={p}
                   data-painel-mestre={p}
@@ -818,7 +897,11 @@ export function ScenePage() {
                   className="px-2.5 py-1 text-xs"
                   onClick={() => setPanel(panel === p ? null : p)}
                 >
-                  {p === 'mapa' ? 'Mapa' : p === 'pecas' ? 'Peças' : p === 'biblioteca' ? 'Biblioteca' : p === 'som' ? 'Som' : (
+                  {p === 'mapa' ? 'Mapa' : p === 'pecas' ? 'Peças' : p === 'biblioteca' ? 'Biblioteca' : p === 'som' ? 'Som' : p === 'encontro' ? (
+                    <>
+                      <Icone nome="espadas" /> Encontro
+                    </>
+                  ) : (
                     <>
                       <Icone nome="dado" /> Testes
                     </>
@@ -842,7 +925,20 @@ export function ScenePage() {
         </Card>
       )}
 
-      {isGM && panel && panel !== 'som' && panel !== 'testes' && (
+      {isGM && panel === 'encontro' && (
+        <Card className="z-10 flex max-h-[45vh] shrink-0 flex-col gap-3 overflow-y-auto rounded-none border-x-0 p-3">
+          <PainelDeEncontro
+            prefs={{ ...PREFERENCIAS_PADRAO, ...scene.encontro }}
+            onPrefs={(p) => persist({ ...sceneRef.current, encontro: p })}
+            niveis={characters.map((c) => c.level)}
+            ativos={npcs.filter((n) => n.encontro)}
+            onPorNoMapa={porEncontroNoMapa}
+            onDispensar={() => encerrarBichosDoEncontro(tableId, npcs.filter((n) => n.encontro).map((n) => n.id))}
+          />
+        </Card>
+      )}
+
+      {isGM && panel && panel !== 'som' && panel !== 'testes' && panel !== 'encontro' && (
         <GMPanel
           panel={panel}
           sceneAudio={sceneAudio}

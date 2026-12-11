@@ -18,7 +18,8 @@ import type { SummonSizeKey } from '../types'
 export interface EspecieDeInvocacao {
   id: string
   nome: string
-  /** Quantas imagens o bicho tem (1 = menor). */
+  /** Quantas imagens o bicho tem (1 = menor). Zero = ainda sem imagem: a
+   * peça fica com as iniciais até a arte chegar. */
   imagens: number
 }
 
@@ -35,10 +36,17 @@ const e = (id: string, nome: string, imagens: number): EspecieDeInvocacao => ({ 
 export const ARTE_DAS_TRIBOS: Record<string, ArteDaTribo> = {
   urso: { especies: [e('urso', 'Urso', 3)] },
   javali: { especies: [e('javali', 'Javali', 3)] },
-  'cachorro-lobo': { especies: [e('cachorro', 'Cachorro', 2), e('lobo', 'Lobo', 2)] },
+  'cachorro-lobo': { especies: [e('cachorro', 'Cachorro', 2), e('lobo', 'Lobo', 2), e('raposa', 'Raposa', 0)] },
   'lebre-coelho': { especies: [e('coelho', 'Coelho', 2)] },
   'falc-o-aves-predadoras': {
-    especies: [e('falcao', 'Falcão', 2), e('coruja', 'Coruja', 3), e('harpia', 'Harpia', 3), e('casuar', 'Casuar', 2)],
+    especies: [
+      e('falcao', 'Falcão', 2),
+      e('coruja', 'Coruja', 3),
+      e('harpia', 'Harpia', 3),
+      e('casuar', 'Casuar', 2),
+      e('aguia', 'Águia', 0),
+      e('garca', 'Garça', 0),
+    ],
   },
   'enxame-de-insetos': {
     enxame: true,
@@ -52,11 +60,12 @@ export const ARTE_DAS_TRIBOS: Record<string, ArteDaTribo> = {
       e('louva-deus', 'Louva-a-deus', 1),
       e('besouro-cervo', 'Besouros-cervo', 1),
       e('besouro-rinoceronte', 'Besouros-rinoceronte', 1),
+      e('libelula', 'Libélulas', 0),
     ],
   },
-  lagarto: { especies: [e('lagarto', 'Lagarto', 3)] },
+  lagarto: { especies: [e('lagarto', 'Lagarto', 3), e('salamandra', 'Salamandra', 0)] },
   'macaco-primata': { especies: [e('macaco', 'Macaco', 3)] },
-  'boi-carneiro': { especies: [e('boi', 'Boi', 2), e('carneiro', 'Carneiro', 1)] },
+  'boi-carneiro': { especies: [e('boi', 'Boi', 2), e('carneiro', 'Carneiro', 1), e('cabra', 'Cabra-montesa', 0)] },
   rato: { especies: [e('rato', 'Rato', 2)] },
   'tubar-o': { especies: [e('tubarao', 'Tubarão', 2)] },
   lesma: { especies: [e('lesma', 'Lesma', 3)] },
@@ -65,6 +74,14 @@ export const ARTE_DAS_TRIBOS: Record<string, ArteDaTribo> = {
   'tigre-le-o': { especies: [e('tigre', 'Tigre', 2), e('leao', 'Leão', 2)] },
   sapo: { especies: [e('sapo', 'Sapo', 3)] },
   tartaruga: { especies: [e('tartaruga', 'Tartaruga', 2)] },
+
+  // Fauna da casa (src/data/faunaDaCasa.ts) — ainda sem imagem.
+  cervo: { especies: [e('cervo', 'Cervo', 0)] },
+  escorpiao: { especies: [e('escorpiao', 'Escorpião', 0)] },
+  camelo: { especies: [e('camelo', 'Camelo', 0)] },
+  crocodilo: { especies: [e('crocodilo', 'Crocodilo', 0)] },
+  caranguejo: { especies: [e('caranguejo', 'Caranguejo', 0)] },
+  polvo: { especies: [e('polvo', 'Polvo', 0)] },
 }
 
 /** Pasta das imagens no site. */
@@ -95,7 +112,7 @@ export function numeroDaImagem(imagens: number, tamanho: SummonSizeKey | undefin
 /** Link da imagem da invocação, ou nada se a tribo não tem arte. */
 export function imagemDaInvocacao(triboId: string | undefined, especieId: string | undefined, tamanho: SummonSizeKey | undefined): string | undefined {
   const especie = especieDaTribo(triboId, especieId)
-  if (!especie) return undefined
+  if (!especie || especie.imagens < 1) return undefined
   return `${PASTA_DO_BESTIARIO}${especie.id}-${numeroDaImagem(especie.imagens, tamanho)}.webp`
 }
 

@@ -1,9 +1,13 @@
 import { useState } from 'react'
-import type { ButtonHTMLAttributes, ChangeEvent, FocusEvent, InputHTMLAttributes, Ref, PropsWithChildren, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, ChangeEvent, FocusEvent, HTMLAttributes, InputHTMLAttributes, Ref, PropsWithChildren, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import { normalizeImageUrl } from '../lib/imageUrl'
 
-export function Card({ children, className = '' }: PropsWithChildren<{ className?: string }>) {
-  return <div className={`plaque rounded-lg ${className}`}>{children}</div>
+export function Card({ children, className = '', ...rest }: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div {...rest} className={`plaque rounded-lg ${className}`}>
+      {children}
+    </div>
+  )
 }
 
 export function SectionTitle({ children, className = '' }: PropsWithChildren<{ className?: string }>) {

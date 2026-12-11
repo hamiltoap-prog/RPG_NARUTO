@@ -370,6 +370,12 @@ export interface NPC {
   conditions?: ActiveCondition[]
   /** Enxame (ex.: insetos): a peça no mapa ganha o visual de enxame. */
   enxame?: boolean
+  /**
+   * Bicho de encontro sorteado: ficha temporária, na pasta "Encontros", que
+   * some (com a peça) quando chega a 0 PV ou quando o mestre dispensa o
+   * encontro.
+   */
+  encontro?: boolean
 }
 
 /* ---------------------------------------------------------------------------
@@ -727,6 +733,8 @@ export interface SceneToken {
    * não dá para descobrir mexendo no navegador. Revelar a devolve à cena.
    */
   oculta?: boolean
+  /** Peça de um bicho de encontro sorteado — sai junto com a ficha. */
+  encontro?: boolean
 }
 
 export type TimeOfDay = 'day' | 'night'
@@ -796,6 +804,20 @@ export interface Scene {
    * cena, e não na tela, para sobreviver a um recarregar de página.
    */
   fromLibraryId?: string
+  /** O que o mestre deixou marcado no sorteio de encontros desta cena. */
+  encontro?: PreferenciasDeEncontro
+}
+
+/** Onde o grupo está e como sortear encontros (lembrado na cena). */
+export interface PreferenciasDeEncontro {
+  pais?: string
+  regiao: string
+  /** 0 a 100. */
+  chance: number
+  /** Passos de rank acima (+) ou abaixo (−) do nível do grupo. */
+  ajuste: number
+  /** Bichos tirados do sorteio (chaveDoBicho). */
+  fora?: string[]
 }
 
 /**

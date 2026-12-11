@@ -753,6 +753,35 @@ export async function saveScene(tableId: string, scene: Scene) {
   await lote.commit()
 }
 
+/**
+ * Encerra bichos de encontro: apaga as fichas temporárias e tira as peças
+ * deles do mapa (visíveis e ocultas), numa escrita só.
+ *
+ * Lê a cena do banco em vez de receber a da tela porque roda também do
+ * painel do mestre, que não tem o mapa aberto.
+ */
+export async function encerrarBichosDoEncontro(tableId: string, npcIds: readonly string[]) {
+  if (npcIds.length === 0) return
+  const ids = new Set(npcIds)
+  const [atual, ocultas] = await Promise.all([getDoc(sceneDoc(tableId)), getDoc(sceneOcultasDoc(tableId))])
+  const lote = writeBatch(requireDb())
+  for (const id of ids) lote.delete(doc(npcsCol(tableId), id))
+  const sai = (t: SceneToken) => t.refType === 'npc' && Boolean(t.refId && ids.has(t.refId))
+  if (atual.exists()) {
+    const tokens = ((atual.data().tokens ?? []) as SceneToken[])
+    if (tokens.some(sai)) lote.update(sceneDoc(tableId), { tokens: tokens.filter((t) => !sai(t)).map(stripUndefined), updatedAt: Date.now() })
+  }
+  if (ocultas.exists()) {
+    const tokens = ((ocultas.data().tokens ?? []) as SceneToken[])
+    if (tokens.some(sai)) {
+      const ficam = tokens.filter((t) => !sai(t))
+      ultimasOcultasGravadas.set(tableId, JSON.stringify(ficam.map((t) => ({ ...t, oculta: true }))))
+      lote.update(sceneOcultasDoc(tableId), { tokens: ficam.map(stripUndefined), updatedAt: Date.now() })
+    }
+  }
+  await lote.commit()
+}
+
 export function listenSceneOcultas(tableId: string, cb: (tokens: SceneToken[]) => void) {
   return onSnapshot(
     sceneOcultasDoc(tableId),

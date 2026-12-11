@@ -9,8 +9,10 @@ import { ArvoreDePastas, SelectDePasta } from './Pastas'
 import { todasAsPastas } from '../lib/pastas'
 import { npcDaCriatura } from '../lib/bestiario'
 import { summonSize } from '../lib/summon'
-import { ehImagemDoBestiario, especieDaTribo, especiesDaTribo, imagemDaInvocacao, nomeDaEspecie, triboEhEnxame } from '../lib/especies'
+import { ehImagemDoBestiario, especiesDaTribo, imagemDaInvocacao, nomeDaEspecie } from '../lib/especies'
 import { EscolhaDaEspecie } from './EscolhaDaEspecie'
+import { CriacaoRapidaDeCriatura } from './CriacaoRapidaDeCriatura'
+import { RANKS_DE_CRIATURA, familiaDoBicho, gerarCriatura, sortearJutsusDaCriatura } from '../lib/criaturaRapida'
 import { EscolherJutsu } from './EscolherJutsu'
 import { ELEMENTS } from '../lib/jutsuAccess'
 import { WEAPONS } from '../data/equipment'
@@ -28,12 +30,6 @@ import type {
 
 type Aba = 'minhas' | 'manual'
 
-/** Média de um dado, para sugerir PV sem obrigar o mestre a rolar. */
-function mediaDoDado(notacao: string): number {
-  const lados = Number(notacao.replace(/\D/g, '')) || 6
-  return (lados + 1) / 2
-}
-
 /**
  * Bestiário.
  *
@@ -50,6 +46,7 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
   const [entries, setEntries] = useState<BestiaryEntry[]>([])
   const [editando, setEditando] = useState<BestiaryEntry | null>(null)
   const [aviso, setAviso] = useState('')
+  const [rapida, setRapida] = useState(false)
 
   useEffect(() => listenBestiary(table.id, setEntries), [table.id])
   const pastas = useMemo(() => todasAsPastas(entries.map((e) => e.folder)), [entries])
@@ -77,39 +74,13 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
 
   /**
    * Puxa uma tribo do manual para uma ficha editável, com o rank e o tamanho
-   * escolhidos.
-   *
-   * CA, PR, Bônus de Ataque e Dado de Dano saem da tabela de Modificadores de
-   * Tamanho, como o manual manda — antes o app usava o Dado de Vida da tribo
-   * como dado de dano e um PR genérico, o que não era o que está escrito.
+   * escolhidos — pela mesma tabela de progressão da criação rápida
+   * (lib/criaturaRapida): atributos, características e jutsus do rank.
    */
   function doManual(c: SummonCreature, rankIdx: number, size: SummonSizeKey, especieId?: string): BestiaryEntry {
     const r = SUMMON_RANKS[rankIdx]
-    const t = summonSize(size)
-    const pv = Math.round(r.dice * mediaDoDado(c.hitDie))
-    // A imagem padrão sai da espécie e do tamanho (lib/especies).
-    const especie = especieDaTribo(c.id, especieId)
-    return nova({
-      kind: 'summon',
-      sourceId: c.id,
-      size,
-      especie: especie?.id,
-      enxame: triboEhEnxame(c.id) || undefined,
-      imageUrl: imagemDaInvocacao(c.id, especie?.id, size),
-      name: `${nomeDaEspecie(c.name, c.id, especie?.id)} (Rank ${r.rank} · ${r.title})`,
-      description: c.description,
-      hp: { current: pv, max: pv },
-      armorClass: 10 + t.acBonus,
-      resistancePoints: t.resistancePoints,
-      attackModifier: Number(c.attackModifier.replace(/[^\d-]/g, '')) || 3,
-      attacksText: c.naturalWeapons,
-      skills: [c.skills, `Resistências: ${c.saves}`].filter(Boolean).join('\n'),
-      specialFeatures: c.specialFeatures,
-      notes:
-        `Tribo ${c.summonType} · ${r.dice} DV (${c.hitDie}) / ${r.dice} DC (${c.chakraDie}) · custo ${r.cost} de chakra.\n` +
-        `Tamanho ${t.name}: CA ${t.acBonus >= 0 ? '+' : ''}${t.acBonus}, PR ${t.resistancePoints}, ataque +${t.attackBonus}, dano ${t.damageDie}.\n` +
-        'PV sugerido pela média dos dados — ajuste à vontade.',
-    })
+    const ficha = gerarCriatura({ familiaId: c.id, especie: especieId, rank: r.rank, tamanho: size, kind: 'summon' })
+    return nova(ficha ?? { kind: 'summon', sourceId: c.id, name: c.name, description: c.description })
   }
 
   /** Põe a criatura na mesa: vira NPC (ver `npcDaCriatura`), e aí o grupo passa a vê-la. */
@@ -151,9 +122,23 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
 
       {aba === 'minhas' && (
         <>
-          <Button variant="primary" className="self-start" onClick={() => setEditando(nova())}>
-            + Nova criatura
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onClick={() => setEditando(nova())}>
+              + Nova criatura
+            </Button>
+            <Button variant="secondary" onClick={() => setRapida((v) => !v)} data-abrir-criacao-rapida>
+              ⚡ Criação rápida
+            </Button>
+          </div>
+          {rapida && (
+            <CriacaoRapidaDeCriatura
+              onGerar={(f) => {
+                setEditando(nova(f))
+                setRapida(false)
+              }}
+              onFechar={() => setRapida(false)}
+            />
+          )}
           {editando && (
             <FichaCriatura
               entry={editando}
@@ -531,6 +516,10 @@ function FichaDaCriatura({ ficha, onChange }: { ficha: BestiaryEntry; onChange: 
   const jutsus = ficha.jutsus ?? []
   const armas = ficha.weapons ?? []
   const semChakra = jutsus.length > 0 && (ficha.chakra?.max ?? 0) === 0
+  // Bicho com tabela de progressão (tribo do manual ou fauna da casa): dá
+  // para sortear de novo os jutsus do rank, do tipo que a tabela manda.
+  const familia = familiaDoBicho(ficha.sourceId)
+  const rankDoNivel = ficha.level && ficha.level % 2 === 0 ? RANKS_DE_CRIATURA[ficha.level / 2 - 1] : undefined
 
   function addArma() {
     const cat = WEAPONS.find((w) => w.name === armaNome)
@@ -562,6 +551,15 @@ function FichaDaCriatura({ ficha, onChange }: { ficha: BestiaryEntry; onChange: 
             </button>
           </div>
         ))}
+        {familia && rankDoNivel && (
+          <button
+            className="self-start text-[11px] text-orange-300 underline decoration-dotted hover:text-white"
+            data-sortear-jutsus
+            onClick={() => onChange({ ...ficha, jutsus: sortearJutsusDaCriatura(Math.random, familia, rankDoNivel) })}
+          >
+            sortear outros jutsus (pela tabela do Rank {rankDoNivel})
+          </button>
+        )}
         <EscolherJutsu
           jaTem={jutsus.map((j) => j.name)}
           rotuloBotao="dar jutsu"

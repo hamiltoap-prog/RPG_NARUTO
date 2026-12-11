@@ -294,3 +294,56 @@ export function vagaParaPecaGrande(
   }
   return primeira ?? snapToGrid(dono.x, dono.y, squares, columns, aspect)
 }
+
+/**
+ * Vagas para um grupo de peças (um encontro) perto de um ponto — o centro do
+ * grupo de jogadores —, sem cair em cima de ninguém.
+ *
+ * Começa a `distancia` quadrados do centro, para o bando não nascer colado
+ * nos personagens, e vai abrindo anéis até achar lugar. As peças grandes são
+ * encaixadas primeiro (são as que mais custam caber); a ordem da resposta é a
+ * mesma de `tamanhos`.
+ */
+export function vagasPerto(
+  centro: Pt,
+  tamanhos: readonly number[],
+  ocupadas: readonly PecaNoChao[],
+  columns: number,
+  aspect: number,
+  distancia = 3,
+): Pt[] {
+  const cellX = 1 / columns
+  const cellY = aspect / columns
+  const base = snapToGrid(centro.x, centro.y, 1, columns, aspect)
+  const tomadas: PecaNoChao[] = [...ocupadas]
+  const resposta: Pt[] = tamanhos.map(() => ({ x: 0.5, y: 0.5 }))
+  const ordem = tamanhos.map((s, i) => ({ s, i })).sort((a, b) => b.s - a.s)
+  const maxAnel = Math.max(columns, Math.ceil(columns / aspect))
+  for (const { s, i } of ordem) {
+    const halfX = (s * cellX) / 2
+    const halfY = (s * cellY) / 2
+    let achou: Pt | null = null
+    for (let anel = Math.max(0, distancia); anel <= maxAnel + distancia && !achou; anel++) {
+      for (let dy = -anel; dy <= anel && !achou; dy++) {
+        for (let dx = -anel; dx <= anel && !achou; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== anel) continue
+          const p = snapToGrid(base.x + dx * cellX, base.y + dy * cellY, s, columns, aspect)
+          const cabe = p.x - halfX >= -1e-6 && p.x + halfX <= 1 + 1e-6 && p.y - halfY >= -1e-6 && p.y + halfY <= 1 + 1e-6
+          if (!cabe) continue
+          // A distância conta da BORDA da peça, não do meio: um bicho 4×4
+          // posto pelo meio no anel 3 encostaria no grupo.
+          const borda = Math.max(Math.abs(p.x - base.x) / cellX, Math.abs(p.y - base.y) / cellY) - s / 2
+          if (borda < distancia - 0.5 - 1e-6) continue
+          const nova = { ...p, squares: s }
+          if (tomadas.some((o) => pecasSobrepoem(nova, o, columns, aspect))) continue
+          achou = p
+        }
+      }
+    }
+    // Mapa lotado: fica no centro em vez de sumir.
+    const final = achou ?? snapToGrid(base.x, base.y, s, columns, aspect)
+    resposta[i] = final
+    tomadas.push({ ...final, squares: s })
+  }
+  return resposta
+}

@@ -1,3 +1,4 @@
+import { useFaxinaDosEncontros } from '../hooks/useFaxinaDosEncontros'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CombatTracker } from '../components/CombatTracker'
@@ -85,6 +86,8 @@ export function GMDashboard({ table }: { table: GameTable }) {
   useEffect(() => listenCustomClans(table.id, setCustomClans), [table.id])
   useEffect(() => listenCharacters(table.id, setCharacters), [table.id])
   useEffect(() => listenNPCs(table.id, setNpcs), [table.id])
+  // Bicho de encontro a 0 PV sai da mesa (ficha e peça), mesmo sem o mapa aberto.
+  useFaxinaDosEncontros(table.id, true, npcs)
   useEffect(() => listenCompanions(table.id, setCompanions), [table.id])
   useEffect(() => listenMissions(table.id, setMissions), [table.id])
   useEffect(() => listenPendingRequests(table.id, (reqs) => setPendingCount(reqs.length)), [table.id])

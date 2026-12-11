@@ -786,3 +786,30 @@ As 17 tribos do manual têm imagem pronta, guardada no próprio site (`public/be
 - Vale na invocação do jogador e no Bestiário do mestre. No Bestiário, trocar tamanho ou espécie na ficha troca a imagem. Se o mestre colou uma arte própria, ela fica.
 - **Tamanho no mapa:** a peça da invocação cresce com o tamanho. Até Médio, ocupa 1 quadrado; Grande ocupa 2×2, Enorme 3×3 e Gigantesco 4×4. Vale para a invocação do jogador, para a criatura posta pelo Bestiário e para o NPC de invocação posto pela aba NPCs. A peça grande nasce encostada no invocador, sem cobrir ninguém. O mestre pode mudar o tamanho da peça depois, no painel de peças.
 - **Enxame:** os insetos aparecem no mapa com uma nuvem, pontinhos zumbindo em volta e duas cópias pequenas do bicho, para não parecer um inseto só.
+
+## Criação rápida de criatura
+
+No Bestiário, o botão **⚡ Criação rápida** monta a ficha de um bicho pela tabela de progressão da tribo no manual. O mestre escolhe o bicho, a espécie e o rank; se quiser, troca o tamanho e marca se é invocação ou bicho selvagem. A ficha abre para revisão antes de ser guardada.
+
+- **Rank e nível:** D Soldado (nível 2), C Protetor (4), B Guardião (6), A Nobre (8), S Campeão (10). O mestre pode gerar o mesmo bicho em qualquer rank, mais fraco ou mais forte.
+- **O que sai da tabela:** tamanho, atributos, deslocamento, características já liberadas naquele rank e quantos jutsus de cada rank o bicho sabe.
+- **PV e chakra:** pela média dos dados. Um Rank B rola 6 dados, então um urso (d12) tem 6 × 6,5 = 39 PV.
+- **CA:** 6 + bônus do tamanho + modificador de Destreza + bônus de proficiência do nível.
+- **PR:** pela tabela de tamanho.
+- **Dano dos golpes:** dado do tamanho + **modificador** do atributo da arma natural (ex.: Força 18 → 1d12+4). Decisão da casa: o modificador entra, não o valor bruto do atributo.
+- **Jutsus:** sorteados do catálogo, do tipo que a tribo usa (urso, javali e boi → Terra; cobra → Vento ou Fogo; aranha → veneno; e assim por diante). Na ficha, **sortear outros jutsus** troca por outros do mesmo tipo e rank. "Dar jutsu" continua livre.
+- **Invocações do manual:** puxar uma tribo na aba do manual usa a mesma tabela.
+- **Fauna da casa:** seis bichos que não estão no manual ganharam ficha no mesmo molde, para os encontros: Cervo, Escorpião, Camelo, Crocodilo, Caranguejo e Polvo. Também entraram novas espécies nas tribos: Raposa, Águia, Garça, Libélulas, Salamandra e Cabra-montesa. Enquanto não têm imagem, aparecem com as iniciais.
+
+## Sorteio de encontros
+
+Na tela de jogo, o mestre tem a aba **Encontro**.
+
+- **Onde o grupo está:** país (opcional) e tipo de região: Floresta, Montanha, Campos e plantações, Rios/lagos/pântanos, Mar e costa, Deserto, Neve e tundra, Cavernas e ruínas. Escolher o país já sugere a região. A cena guarda o que foi marcado.
+- **Chance:** padrão de 50%. Pode dar "nada apareceu"; o botão **forçar um encontro** sorteia mesmo assim.
+- **Um bicho por vez:** cada encontro é de uma espécie só, tirada da fauna da região. Os bichos típicos do país (★, pela ficha do país no Mapa do Mundo) aparecem três vezes mais. O mestre pode tirar qualquer bicho da lista antes de sortear.
+- **Perigo:** parte do nível médio do grupo. Níveis 1–3 → Rank D, 4–5 → C, 6–7 → B, 8–9 → A, 10 ou mais → S. Os botões − e + sobem ou descem quando o mestre quiser.
+- **Bando:** quanto mais forte o rank, menor o bando. Rank C vem com ¾ do bando, B com metade, A com um terço, e S é sempre um bicho só. A maioria vem no rank pedido. Alguns vêm um abaixo, e num bando de 3 ou mais às vezes há um **alfa** um rank acima.
+- **Antes de pôr no mapa**, o mestre pode subir ou descer o rank de cada bicho, tirar um ou pôr mais um.
+- **Pôr no mapa (oculto):** cada bicho vira uma ficha completa, feita pela criação rápida, com jutsus quando o rank permite. As fichas ficam ocultas na pasta **Encontros** da aba NPCs, e as peças entram ocultas a uns 3 quadrados do grupo, sem cobrir ninguém e no tamanho certo. Os jogadores não veem nada até o mestre revelar a peça.
+- **Fichas temporárias:** o bicho que chega a 0 PV some junto com a peça. **Dispensar encontro** tira os que sobraram.
