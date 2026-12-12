@@ -4,7 +4,7 @@ import { Icone } from './Icone'
 import { SelectDePasta } from './Pastas'
 import { PreviaDaFicha } from './CriacaoRapidaNPC'
 import { ErroDaIA, gerarJSON, listarModelos } from '../lib/ia/gemini'
-import type { MensagemDaConversa, ModeloDoGemini } from '../lib/ia/gemini'
+import type { MensagemDaConversa, ModeloDoGemini, PedidoAoGemini } from '../lib/ia/gemini'
 import { gravarConfigDaIA, lerConfigDaIA } from '../lib/ia/configDaIA'
 import {
   elegibilidade,
@@ -117,7 +117,9 @@ export function CriarComIA({
     try {
       const lista = await listarModelos(k)
       if (lista.length === 0) throw new ErroDaIA('A chave funcionou, mas não veio nenhum modelo de texto para ela.', 'outro')
-      const escolhido = lista.some((m) => m.id === modelo) ? modelo : lista[0].id
+      // O primeiro da lista é o indicado para ESTA chave; se ele recusar na
+      // hora de criar, `perguntar` passa para o próximo sozinho.
+      const escolhido = lista[0].id
       gravarConfigDaIA({ chave: k, modelo: escolhido })
       setChave(k)
       setModelo(escolhido)
@@ -159,6 +161,35 @@ export function CriarComIA({
   }, [ficha?.tipo, bestiario, pastasDeNpc, pasta])
 
   /**
+   * Pergunta à IA; se o modelo escolhido não estiver liberado para a chave,
+   * tenta os outros da lista, na ordem de indicação. `usado.modelo` sai com o
+   * que funcionou.
+   */
+  async function perguntar(p: Omit<PedidoAoGemini, 'chave' | 'modelo'>, usado: { modelo: string }): Promise<unknown> {
+    const tentados = new Set<string>()
+    let lista = modelos
+    for (;;) {
+      tentados.add(usado.modelo)
+      try {
+        return await gerarJSON({ ...p, chave, modelo: usado.modelo })
+      } catch (e) {
+        if (!(e instanceof ErroDaIA && e.codigo === 'modelo')) throw e
+        if (lista.length === 0) {
+          lista = await listarModelos(chave, p.sinal).catch(() => [])
+          setModelos(lista)
+        }
+        const proximo = lista.find((m) => !tentados.has(m.id))
+        if (!proximo)
+          throw new ErroDaIA(
+            `Nenhum modelo do Gemini aceitou a sua chave agora (tentei: ${[...tentados].join(', ')}). Confira a chave no Google AI Studio ou tente mais tarde.`,
+            'modelo',
+          )
+        usado.modelo = proximo.id
+      }
+    }
+  }
+
+  /**
    * modo "novo": começa uma ficha do zero; "ajuste": continua a conversa da
    * ficha na tela; "refazer": pergunta de novo o mesmo pedido.
    */
@@ -194,14 +225,18 @@ export function CriarComIA({
 
     try {
       setEtapa('conceito')
-      const bruto = await gerarJSON({
-        chave,
-        modelo,
+      const usado = { modelo }
+      const bruto = await perguntar({
         sistema: instrucoesDoConceito(clans),
         conversa: novaConversa,
         esquema: esquemaDoConceito(clans),
         sinal: ctrl.signal,
-      })
+      }, usado)
+      if (usado.modelo !== modelo) {
+        setModelo(usado.modelo)
+        gravarConfigDaIA({ modelo: usado.modelo })
+        setFalas((f) => [...f, { de: 'ia', texto: `O modelo ${modelo} não está liberado para a sua chave; passei a usar ${usado.modelo}.` }])
+      }
       const conceito = validarConceito(bruto, clans)
       const comResposta = [...novaConversa, { papel: 'ia' as const, texto: JSON.stringify(bruto) }]
 
@@ -211,15 +246,13 @@ export function CriarComIA({
         setEtapa('escolhas')
         try {
           const el = elegibilidade(conceito)
-          escolhas = await gerarJSON({
-            chave,
-            modelo,
+          escolhas = await perguntar({
             sistema: instrucoesDasEscolhas(conceito, el, pedidoInteiro),
             conversa: [{ papel: 'mestre', texto: 'Escolha os jutsus e o equipamento desta ficha.' }],
             esquema: esquemaDasEscolhas(),
             temperatura: 0.6,
             sinal: ctrl.signal,
-          })
+          }, usado)
         } catch (e) {
           if ((e as Error).name === 'AbortError') throw e
           avisoDaEtapa = `A escolha de jutsus pela IA falhou (${mensagemDoErro(e)}). Jutsus e equipamento saíram pelo sorteio do motor.`
@@ -232,7 +265,7 @@ export function CriarComIA({
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
       setFalas((f) => [...f, { de: 'erro', texto: mensagemDoErro(e) }])
-      if (e instanceof ErroDaIA && e.codigo === 'chave') setConfigAberta(true)
+      if (e instanceof ErroDaIA && (e.codigo === 'chave' || e.codigo === 'modelo')) setConfigAberta(true)
       if (modo !== 'refazer') setTexto(dito)
     } finally {
       if (abortar.current === ctrl) setEtapa('')

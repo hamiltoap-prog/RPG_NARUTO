@@ -34,7 +34,7 @@ export interface PedidoAoGemini {
   sinal?: AbortSignal
 }
 
-export type CodigoDoErro = 'chave' | 'limite' | 'fora-do-ar' | 'bloqueado' | 'cortado' | 'formato' | 'rede' | 'outro'
+export type CodigoDoErro = 'chave' | 'modelo' | 'limite' | 'fora-do-ar' | 'bloqueado' | 'cortado' | 'formato' | 'rede' | 'outro'
 
 export class ErroDaIA extends Error {
   readonly codigo: CodigoDoErro
@@ -55,9 +55,15 @@ function traduzirErro(status: number, corpo: RespostaBruta): ErroDaIA {
   if (status === 400 && /api key|API_KEY/i.test(msg)) return new ErroDaIA('A chave do Gemini não é válida. Confira se colou a chave inteira.', 'chave')
   if (status === 401 || status === 403)
     return new ErroDaIA('O Gemini recusou a chave (sem permissão). Gere uma chave nova no Google AI Studio.', 'chave')
+  // Cota zero = o modelo não entra no plano da chave (ex.: um "Pro" no plano
+  // grátis). Não é esperar um minuto: é trocar de modelo.
+  if (status === 429 && /limit:\s*0\b/i.test(msg))
+    return new ErroDaIA(`Esse modelo do Gemini não entra no plano da sua chave. (${msg})`, 'modelo')
   if (status === 429)
     return new ErroDaIA('O limite gratuito do Gemini foi atingido por agora. Espere um minuto e tente de novo.', 'limite')
-  if (status === 404) return new ErroDaIA('Esse modelo do Gemini não está disponível para a sua chave. Escolha outro na configuração.', 'outro')
+  // Listado, mas não liberado (aposentado, só para contas antigas, região...).
+  if (status === 404 || (status === 400 && /not (found|supported|available)|no longer available/i.test(msg)))
+    return new ErroDaIA(`Esse modelo do Gemini não está disponível para a sua chave.${msg ? ` (${msg})` : ''}`, 'modelo')
   if (status >= 500) return new ErroDaIA('O Gemini está sobrecarregado ou fora do ar. Tente de novo em instantes.', 'fora-do-ar')
   return new ErroDaIA(`O Gemini respondeu com erro (${status})${msg ? `: ${msg}` : ''}.`, 'outro')
 }
@@ -162,6 +168,8 @@ function notaDoModelo(id: string): number {
   let nota = versao * 10
   if (/flash/.test(id) && !/lite/.test(id)) nota += 5
   else if (/flash-lite/.test(id)) nota += 3
+  if (/pro/.test(id)) nota -= 15
+  if (/-\d{3}$/.test(id)) nota -= 1
   if (/preview|exp|latest/.test(id)) nota -= 30
   return nota
 }
