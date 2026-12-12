@@ -1,18 +1,21 @@
 import { CLASSES } from '../data/classes'
 import { PAISES_DO_BINGO, VILAS_DO_BINGO } from './bingo'
 import { allJutsus } from './jutsuCatalog'
-import { canLearn, clanElements, effectiveElements, ELEMENTS, jutsuElement, maxRankForLevel, normalizeRank } from './jutsuAccess'
+import { canLearn, clanElements, effectiveElements, ELEMENTS, jutsuElement, maxRankForLevel, normalizeRank, RANKS } from './jutsuAccess'
 import type { Rank } from './jutsuAccess'
 import { categoryOptions, readStartingEquipment } from './equipment'
 import { ARRANJO_DO_CIVIL, gerarNPC, limiteDeJutsus, sortearJutsus } from './npcRapido'
 import type { EscolhaDeEquipamento, Rng } from './npcRapido'
-import { FAMILIAS, RANKS_DE_CRIATURA, TITULO_DO_RANK, familiaDoBicho, gerarCriatura } from './criaturaRapida'
-import type { RankDeCriatura } from './criaturaRapida'
+import { NOME_DO_FILTRO, RANKS_DE_CRIATURA, TITULO_DO_RANK, caracteristicasDaFicha, familiaDoBicho, gerarCriatura, todasAsFamilias } from './criaturaRapida'
+import type { FamiliaDeBicho, FiltroDeJutsu, ProgressaoDaCriatura, RankDeCriatura } from './criaturaRapida'
 import { especiesDaTribo } from './especies'
+import { idDaTribo, tribosDaMesa } from './tribosDaMesa'
+import type { TriboDaCasa } from './tribosDaMesa'
+import { newId } from './id'
 import { suggestedRank } from '../data/ranks'
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, CREATURE_KIND_LABELS } from '../types'
 import type { PerfilBingo, RelacaoBingo } from './bingo'
-import type { AttributeKey, BestiaryEntry, Character, CharClass, Clan, CreatureKind, JutsuCatalogEntry } from '../types'
+import type { AttributeKey, BestiaryEntry, Character, CharClass, Clan, CreatureKind, JutsuCatalogEntry, SummonCreature } from '../types'
 
 /**
  * Ficha pedida em conversa, montada pelo motor do jogo.
@@ -100,8 +103,33 @@ export interface ConceitoDaIA {
   narrativa: NarrativaDaIA
   paisId: string
   bingo: BingoDaIA
+  /** As invocações com nome próprio (Gamabunta, Pakkun...). */
+  invocacoesNomeadas: InvocacaoNomeadaDaIA[]
+  /** A tribo que ainda não existe (as doninhas do vento), quando algo acima diz "nova". */
+  triboNova: TriboNovaDaIA
   /** Uma ou duas frases para o mestre, explicando as escolhas. */
   resposta: string
+}
+
+export interface InvocacaoNomeadaDaIA {
+  nome: string
+  /** Id da tribo, ou "nova" para a triboNova. */
+  triboId: string
+  especie: string
+  rank: string
+  descricao: string
+}
+
+export interface TriboNovaDaIA {
+  nome: string
+  /** A tribo do manual de onde vêm os números. */
+  baseId: string
+  temperamento: string
+  descricao: string
+  armasNaturais: { nome: string; tipoDeDano: string; atributo: string }[]
+  caracteristicas: { titulo: string; texto: string; rank: string }[]
+  sentidos: string
+  filtros: string[]
 }
 
 export interface EscolhasDaIA {
@@ -125,6 +153,16 @@ const lista = (x: unknown): string[] => (Array.isArray(x) ? x.filter((y): y is s
 const curto = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
 
 const NENHUMA = 'nenhuma'
+/** A tribo que a IA está criando agora (a triboNova do conceito). */
+const NOVA = 'nova'
+
+const TEMPERAMENTOS = ['Bestial', 'Leal', 'Soberano', 'Astuto', 'Incessante'] as const
+const TIPOS_DE_DANO = ['cortante', 'perfurante', 'contundente'] as const
+const FILTROS = Object.keys(NOME_DO_FILTRO) as FiltroDeJutsu[]
+
+const manuais = () => todasAsFamilias().filter((f) => f.origem === 'manual')
+/** As tribos que dão contrato: as do manual, as da fauna da casa e as da mesa. */
+const tribosDeContrato = () => todasAsFamilias()
 
 /** Acha pelo id, depois pelo nome (com ou sem acento). */
 function acharPor<T extends { id: string }>(itens: readonly T[], valor: string, nome: (t: T) => string): T | undefined {
@@ -212,11 +250,17 @@ export function instrucoesDoConceito(clas: readonly Clan[], existentes: readonly
   const classes = CLASSES.map(
     (c) => `- ${c.id}: ${c.name} — atributo principal: ${c.primaryAbility}. ${curto(c.description.replace(/\s+/g, ' '), 200)}`,
   ).join('\n')
-  const familias = FAMILIAS.map((f) => {
-    const esp = especiesDaTribo(f.ficha.id)
-    return `- ${f.ficha.id}: ${f.ficha.name} (${f.origem === 'manual' ? 'tribo de invocação' : 'fauna da casa'}, ${f.ficha.summonType})${esp.length > 1 ? ` — espécies: ${esp.map((e) => `${e.id} (${e.nome})`).join(', ')}` : ''}. ${curto(f.ficha.description.replace(/\s+/g, ' '), 150)}`
-  }).join('\n')
-  const tribos = FAMILIAS.filter((f) => f.origem === 'manual')
+  const origens = { manual: 'tribo de invocação', casa: 'fauna da casa', mesa: 'tribo criada nesta mesa' }
+  const familias = todasAsFamilias()
+    .map((f) => {
+      const esp = especiesDaTribo(f.ficha.id)
+      return `- ${f.ficha.id}: ${f.ficha.name} (${origens[f.origem]}, ${f.ficha.summonType})${esp.length > 1 ? ` — espécies: ${esp.map((e) => `${e.id} (${e.nome})`).join(', ')}` : ''}. ${curto(f.ficha.description.replace(/\s+/g, ' '), 150)}`
+    })
+    .join('\n')
+  const tribos = tribosDeContrato()
+    .map((f) => f.ficha.id)
+    .join(', ')
+  const bases = manuais()
     .map((f) => f.ficha.id)
     .join(', ')
   const ranksDaCriatura = RANKS_DE_CRIATURA.map((r) => `${r} (${TITULO_DO_RANK[r]})`).join(', ')
@@ -251,7 +295,7 @@ COERÊNCIA COM O PEDIDO
 PERSONAGEM QUE JÁ EXISTE NA OBRA
 - Se o pedido for um personagem de Naruto (ex.: Naruto Uzumaki, Kakashi, Sakura, Gaara), use o clã, a classe, a vila, os elementos e o estilo dele na obra.
 - Liste em "jutsusDesejados" os jutsus que ele usa na obra, com o nome em português como costuma aparecer no catálogo (ex.: "Rasengan", "Técnica de Clones das Sombras", "Técnica de Invocação", "Possessão das Sombras"). O app confere no catálogo.
-- Se ele tem contrato de invocação, ponha a tribo em "invocacao" (uma destas: ${tribos}) e inclua "Técnica de Invocação" nos jutsusDesejados. Sem contrato: "${NENHUMA}".
+- Se ele tem contrato de invocação, ponha a tribo em "invocacao" e inclua "Técnica de Invocação" nos jutsusDesejados (veja INVOCAÇÕES). Sem contrato: "${NENHUMA}".
 - Para personagens inventados, jutsusDesejados pode ficar vazio (o app oferece a lista na próxima etapa), mas pode citar jutsus que o pedido mencionar.
 
 CRIATURA
@@ -259,6 +303,20 @@ CRIATURA
     .map(([k, v]) => `${k} (${v})`)
     .join(', ')}.
 - Monstro ou chefe sem família parecida: escolha a família mais próxima (o nome e a descrição você inventa).
+- Bicho de uma espécie que não existe em família nenhuma e que o pedido trata como espécie à parte (uma doninha do vento, uma coruja de chakra): familiaId = "${NOVA}" e preencha triboNova.
+
+INVOCAÇÕES (contratos e invocações com nome)
+- invocacao: a tribo do contrato principal (uma destas: ${tribos}). Se o pedido fala de uma tribo que não está na lista (doninhas, corujas, morcegos...), use "${NOVA}" e preencha triboNova. Sem contrato: "${NENHUMA}".
+- invocacoesNomeadas: as invocações com NOME PRÓPRIO que ele tem na obra ou que o pedido cita. Exemplos da obra: Naruto e Jiraiya → Gamabunta (sapo, S); Naruto → Gamakichi (sapo, C); Kakashi → Pakkun (cachorro-lobo, D); Tsunade → Katsuyu (lesma, S); Orochimaru → Manda (cobra, S); Sasuke → Aoda (cobra, A). Cada uma: nome, triboId (id da lista, ou "${NOVA}" para a triboNova), especie (id da espécie da tribo, ou "${NENHUMA}"), rank (${RANKS_DE_CRIATURA.join(', ')}, pela força dela na obra: um chefe gigante é S, um filhote é D ou C) e descricao (2 a 3 frases: aparência, personalidade, como luta). No máximo 4. O pedido só diz que ele invoca bichos, sem nomes? Lista vazia; o contrato basta.
+- triboNova: só quando invocacao, alguma invocação nomeada ou criatura.familiaId for "${NOVA}". Preencha:
+  nome (curto, no singular: "Doninha", "Doninha do Vento");
+  baseId (uma destas: ${bases}) — a tribo do manual mais parecida no tamanho e no jeito de lutar, porque os números vêm dela (bicho pequeno e ágil: lebre-coelho ou rato; predador: tigre-le-o ou cachorro-lobo; ave: falc-o-aves-predadoras...);
+  temperamento (${TEMPERAMENTOS.join(', ')}); descricao (2 a 3 frases, como as tribos do manual: quem são e a quem servem);
+  armasNaturais (1 a 3: nome curto como "Garras" ou "Lâmina de Vento", tipoDeDano ${TIPOS_DE_DANO.join('/')}, atributo Força ou Destreza);
+  caracteristicas (3 a 5, cada uma com titulo, texto como regra de jogo curta no estilo das tribos, e o rank em que a tribo a ganha, da mais simples em D à mais forte em S);
+  sentidos (sentidos e perícias, um por linha, como "Olfato Aguçado"); filtros (o tipo de jutsu que a tribo usa: ${FILTROS.join(', ')}).
+  Sem tribo nova: nome vazio e listas vazias.
+- Uma tribo que já está na lista (inclusive as criadas nesta mesa) NUNCA é "${NOVA}": use o id dela.
 
 NARRATIVA
 - titulo (apelido ou alcunha, pode ser vazio), idade, aparencia, personalidade, ideais, vinculos, defeitos: frases curtas.
@@ -310,9 +368,9 @@ export function esquemaDoConceito(clas: readonly Clan[]): object {
     elementos: A(E(ELEMENTS)),
     focos: A(E(FOCOS)),
     jutsusDesejados: A(S()),
-    invocacao: E([NENHUMA, ...FAMILIAS.filter((f) => f.origem === 'manual').map((f) => f.ficha.id)]),
+    invocacao: E([NENHUMA, NOVA, ...tribosDeContrato().map((f) => f.ficha.id)]),
     criatura: O({
-      familiaId: E([NENHUMA, ...FAMILIAS.map((f) => f.ficha.id)]),
+      familiaId: E([NENHUMA, NOVA, ...todasAsFamilias().map((f) => f.ficha.id)]),
       especie: S(),
       rank: E(RANKS_DE_CRIATURA),
       kind: E(Object.keys(CREATURE_KIND_LABELS)),
@@ -335,6 +393,25 @@ export function esquemaDoConceito(clas: readonly Clan[]): object {
       notas: S(),
       relacoes: A(O({ alvo: S('chave de quem já existe na mesa'), tipo: S(), tipoDoOutroLado: S() })),
     }),
+    invocacoesNomeadas: A(
+      O({
+        nome: S(),
+        triboId: E([NOVA, ...tribosDeContrato().map((f) => f.ficha.id)]),
+        especie: S(),
+        rank: E(RANKS_DE_CRIATURA),
+        descricao: S(),
+      }),
+    ),
+    triboNova: O({
+      nome: S('vazio quando não há tribo nova'),
+      baseId: E(manuais().map((f) => f.ficha.id)),
+      temperamento: E(TEMPERAMENTOS),
+      descricao: S(),
+      armasNaturais: A(O({ nome: S(), tipoDeDano: E(TIPOS_DE_DANO), atributo: E(['Força', 'Destreza']) })),
+      caracteristicas: A(O({ titulo: S(), texto: S(), rank: E(RANKS_DE_CRIATURA) })),
+      sentidos: S(),
+      filtros: A(E(FILTROS)),
+    }),
     resposta: S(),
   })
 }
@@ -354,7 +431,13 @@ export interface ConceitoValidado {
   focos: string[]
   jutsusDesejados: string[]
   invocacao?: string
-  criatura?: { familiaId: string; especie?: string; rank: RankDeCriatura; kind: CreatureKind }
+  /** Toda tribo com que ele tem contrato: a principal e as das invocações nomeadas. */
+  contratos: string[]
+  /** As invocações com nome que ganham ficha no bestiário. */
+  nomeadas: NomeadaValidada[]
+  /** A tribo nova que a IA descreveu, já com os números da base. */
+  triboNova?: TriboNova
+  criatura?: { familiaId: string; familia: FamiliaDeBicho; especie?: string; rank: RankDeCriatura; kind: CreatureKind }
   narrativa: NarrativaDaIA
   /** O que vai para o perfil do Bingo Book. */
   bingo: {
@@ -370,13 +453,144 @@ export interface ConceitoValidado {
   avisos: string[]
 }
 
+export interface NomeadaValidada {
+  nome: string
+  familia: FamiliaDeBicho
+  rank: RankDeCriatura
+  especie?: string
+  descricao: string
+}
+
+export interface TriboNova {
+  ficha: SummonCreature
+  progressao: ProgressaoDaCriatura
+  baseId: string
+  baseNome: string
+  /** Já havia na mesa uma tribo com esse nome: usa-se a de lá, sem criar outra. */
+  jaExistia: boolean
+}
+
+const obj = (x: unknown) => (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+
+/** "Garras." → "Garras"; sem quebra de linha nem dois-pontos no fim (o leitor de ficha usa esses sinais). */
+const nomeDeLinha = (x: unknown, max: number) =>
+  texto(x, 200)
+    .replace(/\s+/g, ' ')
+    .replace(/[.:;,\s]+$/, '')
+    .slice(0, max)
+    .trim()
+
+const ATAQUE_MULTIPLO = /^ataque m[uú]ltiplo/i
+
+/**
+ * A tribo nova, montada sobre a base do manual.
+ *
+ * Da base vêm os números (linhas de rank, dados, bônus de ataque,
+ * resistências) e o Ataque Múltiplo nos ranks em que a base o ganha — é ele
+ * que segura o dano por rodada no ponto certo. Da IA vêm o nome, o texto, as
+ * armas naturais, as outras características (uma por linha de rank livre,
+ * a partir do rank que ela pediu) e o tipo de jutsu.
+ */
+export function lerTriboNova(bruto: unknown, avisos: string[]): TriboNova | undefined {
+  const t = obj(bruto)
+  const nome = nomeDeLinha(t.nome, 40)
+  if (!nome) {
+    avisos.push('A IA citou uma tribo nova sem descrevê-la; fiquei sem ela.')
+    return undefined
+  }
+  const id = idDaTribo(nome)
+  const daMesa = tribosDaMesa().find((x) => x.id === id)
+  if (daMesa) {
+    avisos.push(`A tribo ${daMesa.ficha.name} já existe nesta mesa; usei a de lá.`)
+    const base = familiaDoBicho(daMesa.baseId)
+    return { ficha: daMesa.ficha, progressao: daMesa.progressao, baseId: daMesa.baseId, baseNome: base?.ficha.name ?? daMesa.baseId, jaExistia: true }
+  }
+  const doManual = manuais()
+  const temperamento = (TEMPERAMENTOS as readonly string[]).find((x) => semAcento(x) === semAcento(texto(t.temperamento)))
+  const baseDita = texto(t.baseId)
+  const achada: FamiliaDeBicho | undefined = baseDita ? acharPor(doManual.map((f) => ({ ...f, id: f.ficha.id })), baseDita, (f) => f.ficha.name) : undefined
+  const base: FamiliaDeBicho = achada ?? doManual.find((f) => f.ficha.summonType === temperamento) ?? doManual[0]
+  if (!achada) avisos.push(`Tribo base "${baseDita || '—'}" não existe no manual; usei os números de ${base.ficha.name}.`)
+
+  const armas = (Array.isArray(t.armasNaturais) ? t.armasNaturais : [])
+    .map((a) => {
+      const x = obj(a)
+      const n = nomeDeLinha(x.nome, 28)
+      if (!n) return ''
+      const tipo = (TIPOS_DE_DANO as readonly string[]).find((d) => d === semAcento(texto(x.tipoDeDano))) ?? 'cortante'
+      const atributo = /destreza/i.test(texto(x.atributo)) ? 'Destreza' : 'Força'
+      return `${n}\nAtaque Corpo a Corpo com Arma Natural: alcance 2 metros, um alvo.\nDano ${tipo} = Dado de Dano + Atributo de ${atributo}.`
+    })
+    .filter(Boolean)
+    .slice(0, 3)
+
+  // As linhas de rank da base, sem as características dela (fora o Ataque Múltiplo).
+  const blocosDaBase = caracteristicasDaFicha(base.ficha.specialFeatures)
+  const linhas = base.progressao.linhas.map((l) => ({ ...l, atributos: { ...l.atributos }, jutsus: { ...l.jutsus }, caracteristica: l.caracteristica && ATAQUE_MULTIPLO.test(l.caracteristica) ? l.caracteristica : undefined }))
+  const mantidos = blocosDaBase.filter((b) => ATAQUE_MULTIPLO.test(b.titulo))
+
+  const pedidas = (Array.isArray(t.caracteristicas) ? t.caracteristicas : [])
+    .map((c) => {
+      const x = obj(c)
+      const r = texto(x.rank).toUpperCase().charAt(0) as RankDeCriatura
+      return { titulo: nomeDeLinha(x.titulo, 40), texto: texto(x.texto, 500).replace(/\s*\n\s*/g, ' ').replace(/:\s*$/, '.'), rank: RANKS_DE_CRIATURA.includes(r) ? r : 'D' }
+    })
+    .filter((c) => c.titulo && c.texto && !ATAQUE_MULTIPLO.test(c.titulo))
+    .filter((c, i, todas) => todas.findIndex((y) => semAcento(y.titulo) === semAcento(c.titulo)) === i)
+    .sort((a, b) => RANKS_DE_CRIATURA.indexOf(a.rank) - RANKS_DE_CRIATURA.indexOf(b.rank))
+  const novas: { titulo: string; texto: string }[] = []
+  for (const c of pedidas) {
+    const desde = RANKS_DE_CRIATURA.indexOf(c.rank)
+    // A primeira linha livre a partir do rank pedido; sem nenhuma, a livre mais perto abaixo.
+    const livres = linhas.map((l, i) => (l.caracteristica ? -1 : i)).filter((i) => i >= 0)
+    const i = livres.find((x) => x >= desde) ?? [...livres].reverse().find((x) => x < desde)
+    if (i === undefined) {
+      avisos.push(`A tribo ${nome} ficou sem rank livre para "${c.titulo}"; ficou de fora.`)
+      continue
+    }
+    linhas[i].caracteristica = c.titulo
+    novas.push({ titulo: c.titulo, texto: c.texto })
+  }
+  const filtrosDitos = lista(t.filtros)
+    .map((f) => FILTROS.find((y) => y === semAcento(f)))
+    .filter((f, i, todos): f is FiltroDeJutsu => Boolean(f) && todos.indexOf(f) === i)
+  const filtros = filtrosDitos.length ? filtrosDitos : base.progressao.filtros
+  const sentidos = texto(t.sentidos, 400)
+    .split(/\s*[\n;]\s*/)
+    .map((x) => x.replace(/[.:\s]+$/, ''))
+    .filter(Boolean)
+    .join('\n')
+
+  const ficha: SummonCreature = {
+    id,
+    name: nome,
+    description: texto(t.descricao, 700) || `Tribo de invocação criada nesta mesa, com os números de ${base.ficha.name}.`,
+    summonType: temperamento ?? base.ficha.summonType,
+    hitDie: base.ficha.hitDie,
+    chakraDie: base.ficha.chakraDie,
+    saves: base.ficha.saves,
+    skills: sentidos || base.ficha.skills,
+    naturalWeapons: armas.length ? armas.join('\n') : base.ficha.naturalWeapons,
+    attackModifier: base.ficha.attackModifier,
+    specialFeatures: [...novas, ...mantidos].map((b) => `${b.titulo}:\n${b.texto}`).join('\n'),
+  }
+  return { ficha, progressao: { filtros, linhas }, baseId: base.ficha.id, baseNome: base.ficha.name, jaExistia: false }
+}
+
 /** Lê o que a IA mandou e troca o que não vale, anotando cada troca. */
 export function validarConceito(bruto: unknown, clas: readonly Clan[], existentes: readonly PersonagemDaMesa[] = []): ConceitoValidado {
   const c = (bruto && typeof bruto === 'object' ? bruto : {}) as Partial<Record<keyof ConceitoDaIA, unknown>>
   const avisos: string[] = []
   const tipoDito = texto(c.tipo) as TipoDeFicha
   const crit = (c.criatura && typeof c.criatura === 'object' ? c.criatura : {}) as Record<string, unknown>
-  const familia = texto(crit.familiaId) && texto(crit.familiaId) !== NENHUMA ? acharPor(FAMILIAS.map((f) => ({ ...f, id: f.ficha.id })), texto(crit.familiaId), (f) => f.ficha.name) : undefined
+  const nomeadasBrutas = (Array.isArray(c.invocacoesNomeadas) ? c.invocacoesNomeadas : []).map(obj)
+  // A tribo nova só é lida quando alguém a usa.
+  const usaNova = [texto(c.invocacao), texto(crit.familiaId), ...nomeadasBrutas.map((x) => texto(x.triboId))].some((x) => semAcento(x) === NOVA)
+  const triboLida = usaNova ? lerTriboNova(c.triboNova, avisos) : undefined
+  const familiaNova: FamiliaDeBicho | undefined = triboLida && { ficha: triboLida.ficha, progressao: triboLida.progressao, origem: 'mesa' }
+  const acharFamilia = (dito: string, entre: readonly FamiliaDeBicho[] = todasAsFamilias()): FamiliaDeBicho | undefined =>
+    !dito || dito === NENHUMA ? undefined : semAcento(dito) === NOVA ? familiaNova : acharPor(entre.map((f) => ({ ...f, id: f.ficha.id })), dito, (f) => f.ficha.name)
+  const familia = acharFamilia(texto(crit.familiaId))
   let tipo: TipoDeFicha = (['ninja', 'civil', 'criatura'] as const).includes(tipoDito) ? tipoDito : familia ? 'criatura' : 'ninja'
   if (tipo === 'criatura' && !familia) {
     avisos.push('A IA pediu criatura sem uma família do bestiário válida; montei como ninja.')
@@ -422,8 +636,35 @@ export function validarConceito(bruto: unknown, clas: readonly Clan[], existente
   const vila = vilaDita && vilaDita !== NENHUMA ? acharPor(VILAS_DO_BINGO, vilaDita, (v) => v.nome) : undefined
 
   const invDita = texto(c.invocacao)
-  const inv = invDita && invDita !== NENHUMA ? acharPor(FAMILIAS.filter((f) => f.origem === 'manual').map((f) => ({ ...f, id: f.ficha.id })), invDita, (f) => f.ficha.name) : undefined
-  if (invDita && invDita !== NENHUMA && !inv) avisos.push(`Tribo de invocação "${invDita}" não existe no manual; fiquei sem contrato.`)
+  const inv = acharFamilia(invDita, tribosDeContrato())
+  if (invDita && invDita !== NENHUMA && !inv && semAcento(invDita) !== NOVA) avisos.push(`Tribo de invocação "${invDita}" não existe; fiquei sem contrato.`)
+
+  const nomeadas: NomeadaValidada[] = []
+  if (tipo === 'ninja') {
+    for (const x of nomeadasBrutas) {
+      const nomeDela = nomeDeLinha(x.nome, 60)
+      if (!nomeDela || nomeadas.some((y) => semAcento(y.nome) === semAcento(nomeDela))) continue
+      const triboDita = texto(x.triboId)
+      const f = acharFamilia(triboDita) ?? inv
+      if (!f) {
+        avisos.push(`Invocação "${nomeDela}" ficou de fora: a tribo "${triboDita || '—'}" não existe.`)
+        continue
+      }
+      if (nomeadas.length >= 4) {
+        avisos.push(`Só crio até 4 invocações com nome por vez; "${nomeDela}" ficou de fora.`)
+        continue
+      }
+      const r = texto(x.rank).toUpperCase().replace(/^RANK[\s-]*/, '').charAt(0) as RankDeCriatura
+      const rankDela = RANKS_DE_CRIATURA.includes(r) ? r : 'C'
+      if (!RANKS_DE_CRIATURA.includes(r)) avisos.push(`Rank de "${nomeDela}" não veio; usei C.`)
+      const esp = texto(x.especie)
+      const especie = esp && esp !== NENHUMA ? acharPor(especiesDaTribo(f.ficha.id), esp, (e) => e.nome)?.id : undefined
+      nomeadas.push({ nome: nomeDela, familia: f, rank: rankDela, especie, descricao: texto(x.descricao, 700) })
+    }
+  }
+  const contratos =
+    tipo === 'ninja' ? [inv?.ficha.id, ...nomeadas.map((n) => n.familia.ficha.id)].filter((x, i, todos): x is string => Boolean(x) && todos.indexOf(x) === i) : []
+  const triboNova = triboLida && (contratos.includes(triboLida.ficha.id) || (tipo === 'criatura' && familia?.ficha.id === triboLida.ficha.id)) ? triboLida : undefined
 
   const n = (c.narrativa && typeof c.narrativa === 'object' ? c.narrativa : {}) as Record<string, unknown>
   const idade = Math.round(Number(n.idade))
@@ -474,7 +715,7 @@ export function validarConceito(bruto: unknown, clas: readonly Clan[], existente
     const especies = especiesDaTribo(familia.ficha.id)
     const espDita = texto(crit.especie)
     const especie = espDita && espDita !== NENHUMA ? acharPor(especies, espDita, (e) => e.nome) : undefined
-    criatura = { familiaId: familia.ficha.id, especie: especie?.id, rank, kind }
+    criatura = { familiaId: familia.ficha.id, familia, especie: especie?.id, rank, kind }
   }
 
   return {
@@ -488,7 +729,10 @@ export function validarConceito(bruto: unknown, clas: readonly Clan[], existente
     elementos,
     focos: lista(c.focos).filter((f) => (FOCOS as readonly string[]).includes(f)),
     jutsusDesejados: tipo === 'civil' ? [] : lista(c.jutsusDesejados).slice(0, 30),
-    invocacao: tipo === 'civil' ? undefined : inv?.ficha.id,
+    invocacao: tipo === 'ninja' ? inv?.ficha.id : undefined,
+    contratos,
+    nomeadas,
+    triboNova,
     criatura,
     narrativa,
     bingo,
@@ -547,7 +791,7 @@ export function elegibilidade(c: ConceitoValidado): Elegibilidade {
     .filter((j) => canLearn(j, ctx).ok)
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
   const pedidos = [...c.jutsusDesejados]
-  if (c.invocacao && !pedidos.some((p) => /invoca/i.test(p))) pedidos.push('Técnica de Invocação')
+  if (c.contratos.length && !pedidos.some((p) => /invoca/i.test(p))) pedidos.push('Técnica de Invocação')
   const vistos = new Set<string>()
   const desejados = pedidos
     .map((pedido) => {
@@ -625,29 +869,41 @@ export interface JutsuBloqueado {
   motivo: string
 }
 
+/** Uma invocação com nome, pronta para o bestiário. */
+export interface InvocacaoDaIA {
+  /** Id já reservado: a ficha do invocador guarda a invocação por ele. */
+  id: string
+  entrada: Omit<BestiaryEntry, 'id' | 'tableId' | 'createdAt'>
+  /** O rank dela cabe no rank máximo de jutsu do invocador? */
+  podeInvocar: boolean
+}
+
+interface ComumDaFicha {
+  avisos: string[]
+  /** Pedidos que a regra barrou; o mestre pode liberar um a um. */
+  bloqueados: JutsuBloqueado[]
+  resposta: string
+  comentario: string
+  /** A tribo nova para gravar na mesa (não vem quando já existia). */
+  tribo?: TriboDaCasa
+  /** Nome da tribo do manual de onde vieram os números da tribo nova. */
+  triboBase?: string
+  invocacoes: InvocacaoDaIA[]
+}
+
 export type FichaDaIA =
-  | {
-      tipo: 'ninja' | 'civil'
-      ficha: Omit<Character, 'id'>
-      avisos: string[]
-      /** Pedidos que a regra barrou; o mestre pode liberar um a um. */
-      bloqueados: JutsuBloqueado[]
-      resposta: string
-      comentario: string
-    }
-  | {
-      tipo: 'criatura'
-      criatura: Omit<BestiaryEntry, 'id' | 'tableId' | 'createdAt'>
-      avisos: string[]
-      bloqueados: JutsuBloqueado[]
-      resposta: string
-      comentario: string
-    }
+  | (ComumDaFicha & { tipo: 'ninja' | 'civil'; ficha: Omit<Character, 'id'> })
+  | (ComumDaFicha & { tipo: 'criatura'; criatura: Omit<BestiaryEntry, 'id' | 'tableId' | 'createdAt'> })
+
+function nomeDaTribo(c: ConceitoValidado, id: string): string {
+  return (c.triboNova?.ficha.id === id ? c.triboNova.ficha.name : familiaDoBicho(id)?.ficha.name) ?? id
+}
 
 function notasDaFicha(c: ConceitoValidado, pedido: string, extra: string[]): string {
   return [
     c.vila ? `Vila: ${c.vila.nome}.` : '',
-    c.invocacao ? `Contrato de invocação: ${familiaDoBicho(c.invocacao)?.ficha.name ?? c.invocacao}.` : '',
+    c.contratos.length ? `Contrato de invocação: ${c.contratos.map((id) => nomeDaTribo(c, id)).join(', ')}.` : '',
+    c.nomeadas.length ? `Invocações: ${c.nomeadas.map((n) => `${n.nome} (${n.familia.ficha.name}, Rank ${n.rank})`).join('; ')}.` : '',
     c.narrativa.historia ? `História: ${c.narrativa.historia}` : '',
     c.narrativa.comoLuta ? `${c.tipo === 'civil' ? 'Diante do perigo' : 'Como luta'}: ${c.narrativa.comoLuta}` : '',
     ...extra,
@@ -672,9 +928,20 @@ export function montarFicha(c: ConceitoValidado, escolhasBrutas: unknown, m: Mon
   const avisos = [...c.avisos]
   const e = (escolhasBrutas && typeof escolhasBrutas === 'object' ? escolhasBrutas : {}) as Partial<Record<keyof EscolhasDaIA, unknown>>
   const comentario = texto(e.comentario, 500)
+  const tn = c.triboNova
+  const tribo: TriboDaCasa | undefined =
+    tn && !tn.jaExistia ? { id: tn.ficha.id, tableId: m.tableId, ficha: tn.ficha, progressao: tn.progressao, baseId: tn.baseId, criadaEm: Date.now() } : undefined
+  const comum = { tribo, triboBase: tn?.baseNome }
 
   if (c.tipo === 'criatura' && c.criatura) {
-    const base = gerarCriatura({ familiaId: c.criatura.familiaId, especie: c.criatura.especie, rank: c.criatura.rank, kind: c.criatura.kind, rng: m.rng })
+    const base = gerarCriatura({
+      familiaId: c.criatura.familiaId,
+      familia: c.criatura.familia,
+      especie: c.criatura.especie,
+      rank: c.criatura.rank,
+      kind: c.criatura.kind,
+      rng: m.rng,
+    })
     if (!base) throw new Error('família de criatura inválida')
     const narrativa = [c.narrativa.aparencia, c.narrativa.personalidade].filter(Boolean).join(' ')
     return {
@@ -689,6 +956,8 @@ export function montarFicha(c: ConceitoValidado, escolhasBrutas: unknown, m: Mon
       bloqueados: [],
       resposta: c.resposta,
       comentario,
+      ...comum,
+      invocacoes: [],
     }
   }
 
@@ -786,5 +1055,40 @@ export function montarFicha(c: ConceitoValidado, escolhasBrutas: unknown, m: Mon
       ]),
     },
   })
-  return { tipo: civil ? 'civil' : 'ninja', ficha, avisos, bloqueados, resposta: c.resposta, comentario }
+  // As invocações com nome: fichas do bestiário pelo mesmo motor da criação rápida.
+  const teto = RANKS.indexOf(el.rankMax)
+  const invocacoes: InvocacaoDaIA[] = civil
+    ? []
+    : c.nomeadas.flatMap((n) => {
+        const base = gerarCriatura({ familiaId: n.familia.ficha.id, familia: n.familia, especie: n.especie, rank: n.rank, kind: 'summon', rng: m.rng })
+        if (!base) return []
+        return [
+          {
+            id: newId(),
+            entrada: {
+              ...base,
+              name: `${n.nome} (Rank ${n.rank} · ${TITULO_DO_RANK[n.rank]})`,
+              description: [n.descricao, base.description].filter(Boolean).join('\n\n'),
+              notes: `Invocação de ${c.nome}.\n${base.notes ?? ''}`.trim(),
+            },
+            podeInvocar: RANKS.indexOf(n.rank) <= teto,
+          },
+        ]
+      })
+  const travadas = invocacoes.filter((i) => !i.podeInvocar)
+  if (travadas.length)
+    avisos.push(
+      `${c.nome} ainda não consegue invocar ${travadas.map((i) => i.entrada.name.replace(/\s*\(Rank [^)]*\)$/, '')).join(', ')}: o rank passa do rank máximo de jutsu dele (Rank ${el.rankMax}). Ficam ligadas à ficha, travadas até ele subir — o mestre pode pôr em jogo mesmo assim.`,
+    )
+
+  return {
+    tipo: civil ? 'civil' : 'ninja',
+    ficha: c.contratos.length && !civil ? { ...ficha, contratos: c.contratos } : ficha,
+    avisos,
+    bloqueados,
+    resposta: c.resposta,
+    comentario,
+    ...comum,
+    invocacoes,
+  }
 }

@@ -42,6 +42,7 @@ import {
 } from '../lib/store'
 import { allClans } from '../lib/clans'
 import { useTableJutsus } from '../hooks/useTableJutsus'
+import { useTribosDaMesa } from '../hooks/useTribosDaMesa'
 import { REQUESTABLE_FIELDS, REQUESTABLE_FIELD_LABELS } from '../types'
 import type { Character, Clan, Companion, GameTable, Mission, NPC, RequestableField, Scene } from '../types'
 import { PlayerView } from './PlayerView'
@@ -80,6 +81,8 @@ export function GMDashboard({ table }: { table: GameTable }) {
   }, [table])
 
   const customJutsus = useTableJutsus(table.id)
+
+  useTribosDaMesa(table.id)
   /** A criatura que o mestre está jogando agora, na aba NPCs. */
   const [emJogoId, setEmJogoId] = useState('')
   const emJogo = npcs.find((n) => n.id === emJogoId)

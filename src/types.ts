@@ -294,6 +294,15 @@ export interface Character {
   /** Só vale para ficha de NPC: se o grupo já a conhece. */
   visible?: boolean
 
+  /** Tribos com que tem contrato de sangue (ids de tribo). */
+  contratos?: string[]
+  /**
+   * Invocações com nome (Gamabunta...) ligadas a este personagem. A ficha
+   * delas mora no bestiário, que só o mestre lê; aqui fica uma cópia leve,
+   * para a ficha do jogador listar e pedir a invocação.
+   */
+  invocacoes?: InvocacaoNomeada[]
+
   ryo: number
 
   /** Fonte de luz ativa até este horário (epoch ms): ilumina a área ao redor
@@ -306,6 +315,17 @@ export interface Character {
   createdAt: number
   updatedAt: number
   isAlive: boolean
+}
+
+/** Uma invocação com nome, como a ficha do invocador a vê. */
+export interface InvocacaoNomeada {
+  /** Id da ficha no bestiário. */
+  id: string
+  nome: string
+  /** D, C, B, A ou S. */
+  rank: string
+  tribeId?: string
+  size?: SummonSizeKey
 }
 
 /** NPC/adversário controlado pelo mestre — ficha simplificada (o manual
@@ -408,6 +428,8 @@ export interface CompanionRequest {
   size?: SummonSizeKey
   /** Invocação: o bicho dentro da tribo (Tigre ou Leão...) — ver lib/especies. */
   especie?: string
+  /** Invocação com nome: a ficha do bestiário que entra em jogo. */
+  bestiaryId?: string
   /** Marionete: o item forjado que está sendo posto em campo. */
   puppetItemId?: string
   puppetName?: string
@@ -1119,6 +1141,10 @@ export interface BestiaryEntry {
   notes: string
   /** Quando nasceu de uma tribo do manual, qual foi. */
   sourceId?: string
+  /** Rank de invocação (D a S), quando nasceu de uma tribo. */
+  summonRank?: string
+  /** Invocação com nome: o personagem que a invoca (id da ficha). */
+  invocadorId?: string
   /** O bicho dentro da tribo (Tigre ou Leão...) — ver lib/especies. */
   especie?: string
   /** Enxame: a peça no mapa ganha o visual de enxame. */

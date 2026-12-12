@@ -1,6 +1,6 @@
 import { allJutsus } from './jutsuCatalog'
-import { SUMMON_BESTIARY } from '../data/summons'
-import { FAUNA_DA_CASA } from '../data/faunaDaCasa'
+import { acharTribo } from './tribosDaMesa'
+import { npcDaCriatura } from './bestiario'
 import { newId } from './id'
 import { attackAttribute, findCatalogEntry, readArea, readJutsu } from './jutsuCast'
 import type { CastMode } from './jutsuCast'
@@ -9,6 +9,7 @@ import { especieDaTribo, imagemDaInvocacao, nomeDaEspecie, triboEhEnxame } from 
 import { SUMMON_RANKS } from '../types'
 import type {
   AttributeKey,
+  BestiaryEntry,
   Attributes,
   Character,
   Companion,
@@ -269,8 +270,8 @@ function armasNaturais(texto: string): string[] {
  * da tabela de Modificadores de Tamanho, e o bônus de ataque soma o da tribo.
  */
 export function buildSummon(input: BuildSummonInput): Companion | null {
-  // A fauna da casa também pode ser invocada (o mestre libera o pedido).
-  const tribo = [...SUMMON_BESTIARY, ...FAUNA_DA_CASA].find((c) => c.id === input.tribeId)
+  // A fauna da casa e as tribos da mesa também podem ser invocadas.
+  const tribo = acharTribo(input.tribeId)
   if (!tribo) return null
   const rank = SUMMON_RANKS[input.rankIndex] ?? SUMMON_RANKS[0]
   const t = summonSize(input.size)
@@ -311,6 +312,47 @@ export function buildSummon(input: BuildSummonInput): Companion | null {
     halfDamage: false,
     duration: `Tribo ${tribo.summonType} · ${rank.dice} DV / ${rank.dice} DC · custo ${rank.cost} de chakra`,
     notes: tribo.specialFeatures,
+    createdAt: Date.now(),
+  }
+}
+
+/**
+ * Invocação com nome (Gamabunta): a ficha temporária sai da ficha dela no
+ * bestiário — PV, CA, golpes, jutsus e atributos dela, e não os genéricos
+ * da tribo. Os golpes vêm pelo mesmo caminho de "pôr na mesa".
+ */
+export function buildSummonFromEntry(input: { owner: Character; ownerUid: string; entry: BestiaryEntry }): Companion {
+  const e = input.entry
+  const npc = npcDaCriatura(e, input.owner.tableId)
+  const zero: Modifiers = { strength: 0, dexterity: 0, constitution: 0, intelligence: 0, wisdom: 0, charisma: 0 }
+  const rank = SUMMON_RANKS.find((r) => r.rank === (e.summonRank ?? e.name.match(/Rank\s+([DCBAS])\b/)?.[1])) ?? SUMMON_RANKS[0]
+  return {
+    id: newId(),
+    tableId: input.owner.tableId,
+    kind: 'summon',
+    ownerCharacterId: input.owner.id,
+    ownerName: input.owner.name,
+    ownerUid: input.ownerUid,
+    name: e.name,
+    imageUrl: e.imageUrl,
+    tribeId: e.sourceId,
+    especie: e.especie,
+    enxame: e.enxame,
+    sourceJutsu: 'Técnica de Invocação',
+    hp: { ...e.hp },
+    chakra: e.chakra ? { ...e.chakra } : { current: 0, max: 0 },
+    armorClass: e.armorClass,
+    resistancePoints: e.resistancePoints,
+    modifiers: e.modifiers ?? zero,
+    proficiencyBonus: npc.proficiencyBonus ?? 3,
+    attacks: npc.attacks,
+    jutsus: e.jutsus,
+    summonSize: e.size ?? 'M',
+    attackModifier: e.attackModifier,
+    attributes: e.attributes,
+    halfDamage: false,
+    duration: `Invocação com nome · Rank ${rank.rank} (${rank.title}) · custo ${rank.cost} de chakra`,
+    notes: [e.specialFeatures, e.notes].filter(Boolean).join('\n\n'),
     createdAt: Date.now(),
   }
 }

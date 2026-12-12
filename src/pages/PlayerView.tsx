@@ -17,6 +17,7 @@ import { CLASSES } from '../data/classes'
 import { CONDITIONS } from '../data/conditions'
 import { efeitoDaCondicao } from '../lib/conditions'
 import { useTableJutsus } from '../hooks/useTableJutsus'
+import { useTribosDaMesa } from '../hooks/useTribosDaMesa'
 import { normalizeImageUrl } from '../lib/imageUrl'
 import { ARMORS, GEAR, WEAPONS } from '../data/equipment'
 import { allJutsus } from '../lib/jutsuCatalog'
@@ -115,6 +116,7 @@ export function PlayerView({
   // O catálogo da mesa (manual + jutsus da casa) precisa estar carregado para
   // a ficha mostrar o texto certo e o cartão de lançar achar o jutsu.
   useTableJutsus(table.id)
+  useTribosDaMesa(table.id)
   useEffect(() => listenShop(table.id, setShopItems), [table.id])
   useEffect(() => listenNPCs(table.id, setNpcs), [table.id])
   useEffect(() => listenCompanions(table.id, setCompanions), [table.id])

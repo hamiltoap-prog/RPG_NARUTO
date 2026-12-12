@@ -5,7 +5,8 @@ import { FAUNA_DA_CASA } from '../data/faunaDaCasa'
 import { newId } from '../lib/id'
 import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
 import { AvisoDoDrive } from './AvisoDoDrive'
-import { createNPC, deleteBestiaryEntry, listenBestiary, moverParaPasta, moverPasta, saveBestiaryEntry } from '../lib/store'
+import { apagarTribo, createNPC, deleteBestiaryEntry, ligarInvocacao, listenBestiary, listenCharacters, moverParaPasta, moverPasta, saveBestiaryEntry } from '../lib/store'
+import { acharTribo, tribosDaMesa } from '../lib/tribosDaMesa'
 import { ArvoreDePastas, SelectDePasta } from './Pastas'
 import { todasAsPastas } from '../lib/pastas'
 import { npcDaCriatura } from '../lib/bestiario'
@@ -23,6 +24,7 @@ import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, CREATURE_KIND_LABELS, SUMMON_RANKS, S
 import type {
   AttributeKey,
   BestiaryEntry,
+  Character,
   CreatureKind,
   GameTable,
   SummonCreature,
@@ -50,6 +52,9 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
   const [rapida, setRapida] = useState(false)
 
   useEffect(() => listenBestiary(table.id, setEntries), [table.id])
+  // Quem pode ser o invocador de uma invocação com nome.
+  const [personagens, setPersonagens] = useState<Character[]>([])
+  useEffect(() => listenCharacters(table.id, setPersonagens), [table.id])
   const pastas = useMemo(() => todasAsPastas(entries.map((e) => e.folder)), [entries])
 
   function nova(base?: Partial<BestiaryEntry>): BestiaryEntry {
@@ -110,7 +115,7 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
               Minhas criaturas ({entries.length})
             </TabChip>
             <TabChip active={aba === 'manual'} className="px-2.5 py-1 text-xs" onClick={() => setAba('manual')}>
-              Invocações e fauna ({SUMMON_BESTIARY.length + FAUNA_DA_CASA.length})
+              Invocações e fauna ({SUMMON_BESTIARY.length + FAUNA_DA_CASA.length + tribosDaMesa().length})
             </TabChip>
           </div>
         </div>
@@ -146,6 +151,8 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
               onCancel={() => setEditando(null)}
               onSave={async (e) => {
                 await saveBestiaryEntry(table.id, e)
+                // Nome ou rank mudou: a cópia na ficha do invocador acompanha.
+                if (e.invocadorId) await ligarInvocacao(table.id, e, e.invocadorId)
                 setEditando(null)
               }}
             />
@@ -182,10 +189,28 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
                     editar
                   </Button>
                   <SelectDePasta valor={e.folder} pastas={pastas} onMudar={(p) => void moverParaPasta(table.id, 'bestiary', e.id, p)} />
+                  {(e.kind === 'summon' || e.invocadorId) && (
+                    <Select
+                      value={e.invocadorId ?? ''}
+                      className="w-40 px-2 py-0.5 text-[11px]"
+                      title="Quem invoca esta criatura (aparece na ficha dele, na aba de invocação)"
+                      onChange={(ev) => void ligarInvocacao(table.id, e, ev.target.value || undefined)}
+                      data-invocador
+                    >
+                      <option value="">sem invocador</option>
+                      {personagens.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          invocada por {c.name}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
                   <button
                     className="text-[11px] text-red-400 hover:text-red-200"
-                    onClick={() => {
-                      if (window.confirm(`Remover ${e.name} do bestiário?`)) void deleteBestiaryEntry(table.id, e.id)
+                    onClick={async () => {
+                      if (!window.confirm(`Remover ${e.name} do bestiário?`)) return
+                      if (e.invocadorId) await ligarInvocacao(table.id, e, undefined)
+                      await deleteBestiaryEntry(table.id, e.id)
                     }}
                   >
                     remover
@@ -204,6 +229,7 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
 
       {aba === 'manual' && (
         <ManualList
+          tableId={table.id}
           onUse={(c, r, t, especie) => {
             // A ficha é editada na aba das criaturas do mestre — sem esta
             // troca, o botão abriria um formulário invisível na outra aba.
@@ -217,8 +243,10 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
 }
 
 function ManualList({
+  tableId,
   onUse,
 }: {
+  tableId: string
   onUse: (c: SummonCreature, rankIdx: number, size: SummonSizeKey, especie?: string) => void
 }) {
   const [busca, setBusca] = useState('')
@@ -237,6 +265,7 @@ function ManualList({
   const grupos = [
     { titulo: 'Tribos de invocação (manual)', lista: filtrar(SUMMON_BESTIARY) },
     { titulo: 'Fauna da casa', lista: filtrar(FAUNA_DA_CASA) },
+    { titulo: 'Tribos da mesa', lista: filtrar(tribosDaMesa().map((t) => t.ficha)) },
   ].filter((g) => g.lista.length > 0)
 
   return (
@@ -296,9 +325,23 @@ function ManualList({
                 {c.specialFeatures && <p><b className="text-orange-200">Características:</b>{'\n'}{c.specialFeatures}</p>}
               </div>
             </details>
-            <Button variant="secondary" className="self-start px-2 py-0.5 text-[11px]" onClick={() => onUse(c, rankIdx, size, especies[c.id])}>
-              criar ficha desta tribo
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" className="self-start px-2 py-0.5 text-[11px]" onClick={() => onUse(c, rankIdx, size, especies[c.id])}>
+                criar ficha desta tribo
+              </Button>
+              {g.titulo === 'Tribos da mesa' && (
+                <button
+                  className="text-[11px] text-red-400 hover:text-red-200"
+                  data-apagar-tribo={c.id}
+                  onClick={() => {
+                    if (window.confirm(`Apagar a tribo ${c.name} desta mesa? As fichas já criadas dela continuam no bestiário.`))
+                      void apagarTribo(tableId, c.id)
+                  }}
+                >
+                  apagar tribo
+                </button>
+              )}
+            </div>
           </Card>
         ))}
       </div>
@@ -321,7 +364,7 @@ function imagemPadrao(d: BestiaryEntry, especie: string | undefined, tamanho: Su
 
 /** "Tigre (Rank D · Soldado)" → "Leão (Rank D · Soldado)"; nome inventado pelo mestre fica. */
 function trocarEspecieNoNome(d: BestiaryEntry, nova: string): string {
-  const tribo = [...SUMMON_BESTIARY, ...FAUNA_DA_CASA].find((c) => c.id === d.sourceId)
+  const tribo = acharTribo(d.sourceId)
   if (!tribo) return d.name
   const antigo = nomeDaEspecie(tribo.name, tribo.id, d.especie)
   if (!d.name.startsWith(antigo)) return d.name

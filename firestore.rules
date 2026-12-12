@@ -169,6 +169,13 @@ service cloud.firestore {
         allow write: if isGM(tableId);
       }
 
+      // Tribos de invocação criadas na mesa: o jogador lê (escolhe a tribo do
+      // contrato na hora de invocar), só o mestre cria — tribo é regra.
+      match /tribos/{triboId} {
+        allow read: if signedIn();
+        allow write: if isGM(tableId);
+      }
+
       // Doação de chakra: o médico pede, só o mestre libera. A transferência
       // em si é feita pelo cliente do mestre, que tem permissão nas duas
       // fichas — por isso o pedido é só um bilhete, e não uma escrita.

@@ -4,6 +4,9 @@ import { lerJSON } from '../ia/gemini'
 import { rngComSemente } from '../npcRapido'
 import { canLearn, effectiveElements, maxRankForLevel } from '../jutsuAccess'
 import { CLASSES } from '../../data/classes'
+import { caracteristicasNoRank, gerarCriatura, linhaDoRank, familiaDoBicho } from '../criaturaRapida'
+import { setTribosDaMesa } from '../tribosDaMesa'
+import { npcDaCriatura } from '../bestiario'
 
 const ok = (c: boolean, m: string) => {
   if (!c) throw new Error('FALHOU: ' + m)
@@ -149,5 +152,115 @@ const g = lados.find((p) => p.id === 'character_gaara')!
 ok(g.vila === 'areia' && g.notas === 'Jinchuuriki' && g.relacoes?.length === 2 && g.relacoes[1].tipo === 'irmão mais velho', 'outro lado mantém o que havia')
 ok(lados.find((p) => p.id === 'npc_baki')?.relacoes?.[0].alvo === 'character_k1', 'perfil novo para quem não tinha')
 ok(validarConceito({ tipo: 'civil', nome: 'Tio' }, CLANS).bingo.patente === 'Civil', 'civil tem patente Civil')
+
+// 5) Invocações com nome e tribo nova
+// 5a) Naruto nível 6 com Gamabunta (S, travado) e Gamakichi (C, liberado)
+const narutoSapos = validarConceito(
+  {
+    tipo: 'ninja', nome: 'Naruto Uzumaki', nivel: 6, vilaId: 'folha', claId: 'uzumaki', classeId: 'ninjutsu_specialist',
+    jutsusDesejados: ['Rasengan'], invocacao: 'sapo',
+    invocacoesNomeadas: [
+      { nome: 'Gamabunta', triboId: 'sapo', especie: 'nenhuma', rank: 'S', descricao: 'Chefe dos sapos, fuma cachimbo.' },
+      { nome: 'Gamakichi', triboId: 'sapo', especie: '', rank: 'C', descricao: 'Filho do Gamabunta.' },
+      { nome: 'Gamabunta', triboId: 'sapo', especie: '', rank: 'S', descricao: 'repetido' },
+      { nome: 'Fantasma', triboId: 'tribo-que-nao-existe', especie: '', rank: 'B', descricao: '' },
+    ],
+    triboNova: { nome: '', baseId: 'urso', temperamento: 'Leal', descricao: '', armasNaturais: [], caracteristicas: [], sentidos: '', filtros: [] },
+  },
+  CLANS,
+)
+ok(narutoSapos.nomeadas.length === 3, 'nomeadas sem repetir (a de tribo inválida cai no contrato): ' + narutoSapos.nomeadas.length)
+ok(narutoSapos.contratos.join() === 'sapo', 'contrato do sapo')
+ok(!narutoSapos.triboNova, 'sem tribo nova quando ninguém usa "nova"')
+const fS = montarFicha(narutoSapos, { jutsus: [] }, { ...base, rng: rngComSemente(7) })
+ok(fS.tipo === 'ninja' && fS.ficha.contratos?.join() === 'sapo', 'contratos na ficha')
+const buntaIA = fS.invocacoes.find((i) => i.entrada.name.startsWith('Gamabunta'))!
+const kichiIA = fS.invocacoes.find((i) => i.entrada.name.startsWith('Gamakichi'))!
+ok(buntaIA.entrada.name === 'Gamabunta (Rank S · Campeão)' && buntaIA.entrada.sourceId === 'sapo' && buntaIA.entrada.summonRank === 'S', 'Gamabunta no bestiário')
+ok(buntaIA.entrada.description.startsWith('Chefe dos sapos') && buntaIA.entrada.notes!.includes('Invocação de Naruto Uzumaki'), 'texto do Gamabunta')
+ok(!buntaIA.podeInvocar && kichiIA.podeInvocar, 'rank S travado no nível 6; rank C liberado')
+ok(fS.avisos.some((a) => a.includes('ainda não consegue invocar Gamabunta')), 'aviso do travado')
+ok(fS.tipo === 'ninja' && fS.ficha.jutsus.some((j) => j.name === 'TÉCNICA DE INVOCAÇÃO'), 'técnica de invocação pelas nomeadas')
+ok(fS.tipo === 'ninja' && fS.ficha.notes.includes('Invocações: Gamabunta (Sapo, Rank S)'), 'invocações nas notas')
+ok(buntaIA.entrada.hp.max > kichiIA.entrada.hp.max, 'rank S mais forte que C')
+
+// 5b) Kunoichi da Areia com doninhas do vento (tribo nova sobre a base da lebre)
+const doninhaBruta = {
+  nome: 'Doninha do Vento.',
+  baseId: 'lebre-coelho',
+  temperamento: 'Astuto',
+  descricao: 'Doninhas ágeis que cortam com o vento. Servem a quem é rápido e esperto.',
+  armasNaturais: [
+    { nome: 'Garras', tipoDeDano: 'cortante', atributo: 'Destreza' },
+    { nome: 'Lâmina de Vento:', tipoDeDano: 'cortante', atributo: 'destreza' },
+  ],
+  caracteristicas: [
+    { titulo: 'Corrente de Ar', texto: 'Seu deslocamento aumenta em 3 metros.', rank: 'D' },
+    { titulo: 'Foice do Vento', texto: 'Uma vez por turno, um acerto com Lâmina de Vento\ncausa 1d6 extra de dano cortante:', rank: 'B' },
+    { titulo: 'Furacão', texto: 'Recarga após descanso longo: cria um furacão de 6 metros.', rank: 'S' },
+    { titulo: 'Ataque Múltiplo', texto: 'não pode sobrescrever o da base', rank: 'C' },
+  ],
+  sentidos: 'Olfato Aguçado\nAcrobacia; Furtividade.',
+  filtros: ['vento', 'nada'],
+}
+const kunoichi = validarConceito(
+  {
+    tipo: 'ninja', nome: 'Kaze', nivel: 5, vilaId: 'areia', claId: 'sem_cla', classeId: 'ninjutsu_specialist',
+    invocacao: 'nova',
+    invocacoesNomeadas: [{ nome: 'Kamatari', triboId: 'nova', especie: 'nenhuma', rank: 'B', descricao: 'Doninha com uma foice.' }],
+    triboNova: doninhaBruta,
+  },
+  CLANS,
+)
+const tn = kunoichi.triboNova!
+ok(Boolean(tn) && tn.ficha.id === 'mesa-doninha-do-vento' && tn.ficha.name === 'Doninha do Vento' && !tn.jaExistia, 'tribo nova com id da mesa')
+const lebre = familiaDoBicho('lebre-coelho')!
+ok(tn.baseId === 'lebre-coelho' && tn.ficha.hitDie === lebre.ficha.hitDie && tn.ficha.attackModifier === lebre.ficha.attackModifier, 'números da base')
+ok(tn.progressao.linhas.every((l, i) => JSON.stringify(l.atributos) === JSON.stringify(lebre.progressao.linhas[i].atributos)), 'atributos por rank da base')
+ok(tn.progressao.filtros.join() === 'vento', 'filtro de jutsu da IA (o inválido sai)')
+ok(tn.ficha.summonType === 'Astuto' && tn.ficha.skills === 'Olfato Aguçado\nAcrobacia\nFurtividade', 'temperamento e sentidos')
+ok(tn.ficha.naturalWeapons.includes('Lâmina de Vento\nAtaque Corpo a Corpo') && tn.ficha.naturalWeapons.includes('Atributo de Destreza'), 'armas naturais no formato do manual')
+const famDoninha = { ficha: tn.ficha, progressao: tn.progressao, origem: 'mesa' as const }
+const noD = caracteristicasNoRank(famDoninha, 'D').map((c) => c.titulo)
+const noS = caracteristicasNoRank(famDoninha, 'S').map((c) => c.titulo)
+ok(noD.includes('Corrente de Ar') && !noD.includes('Foice do Vento') && !noD.includes('Furacão'), 'rank D só com a característica de D: ' + noD.join())
+ok(noS.includes('Foice do Vento') && noS.includes('Furacão'), 'rank S com todas')
+ok(caracteristicasNoRank(famDoninha, 'B').some((c) => c.texto.includes('1d6 extra')), 'texto da característica sem quebra')
+const multiDaBase = caracteristicasNoRank(lebre, 'S').filter((c) => /^Ataque M/.test(c.titulo)).length
+ok(noS.filter((t) => /^Ataque M/.test(t)).length === multiDaBase && !tn.ficha.specialFeatures.includes('não pode sobrescrever'), 'ataque múltiplo da base mantido')
+ok(kunoichi.contratos.join() === 'mesa-doninha-do-vento' && kunoichi.nomeadas[0].familia.ficha.id === 'mesa-doninha-do-vento', 'contrato e nomeada na tribo nova')
+const fK = montarFicha(kunoichi, { jutsus: [] }, { ...base, rng: rngComSemente(9) })
+ok(fK.tribo?.id === 'mesa-doninha-do-vento' && fK.tribo.tableId === 't1' && fK.triboBase === 'Lebre / Coelho', 'tribo para gravar')
+const kama = fK.invocacoes[0]
+ok(kama.entrada.name === 'Kamatari (Rank B · Guardião)' && kama.entrada.sourceId === 'mesa-doninha-do-vento' && kama.podeInvocar === false, 'Kamatari rank B travado no nível 5')
+ok(kama.entrada.attributes!.dexterity === linhaDoRank(lebre, 'B').atributos.dexterity, 'Kamatari com os atributos da base')
+ok(kama.entrada.specialFeatures!.includes('Foice do Vento') && !kama.entrada.specialFeatures!.includes('Furacão'), 'Kamatari só com as características até B')
+const npcK = npcDaCriatura({ ...kama.entrada, id: 'x', tableId: 't1', createdAt: 0 }, 't1')
+ok(Boolean(npcK.attacks?.some((a) => a.name === 'Lâmina de Vento')), 'ataque da tribo nova vira ataque jogável: ' + (npcK.attacks ?? []).map((a) => a.name).join())
+
+// 5c) Tribo nova já gravada na mesa: não cria outra
+setTribosDaMesa([{ ...fK.tribo!, criadaEm: 1 }])
+ok(familiaDoBicho('mesa-doninha-do-vento')?.origem === 'mesa', 'tribo da mesa no registro')
+ok(instrucoesDoConceito(CLANS).includes('mesa-doninha-do-vento: Doninha do Vento (tribo criada nesta mesa'), 'tribo da mesa nas instruções')
+ok(JSON.stringify(esquemaDoConceito(CLANS)).includes('"mesa-doninha-do-vento"'), 'tribo da mesa no esquema')
+const deNovo = validarConceito({ tipo: 'ninja', nome: 'Outra', nivel: 3, claId: 'sem_cla', classeId: 'ninjutsu_specialist', invocacao: 'nova', triboNova: doninhaBruta }, CLANS)
+ok(deNovo.triboNova?.jaExistia === true && deNovo.contratos.join() === 'mesa-doninha-do-vento', 'reaproveita a da mesa')
+ok(!montarFicha(deNovo, {}, base).tribo, 'não grava de novo')
+const direto = validarConceito({ tipo: 'ninja', nome: 'Mais uma', nivel: 3, claId: 'sem_cla', classeId: 'ninjutsu_specialist', invocacao: 'mesa-doninha-do-vento' }, CLANS)
+ok(direto.contratos.join() === 'mesa-doninha-do-vento', 'contrato direto com tribo da mesa')
+
+// 5d) Criatura de tribo nova (sem invocador)
+setTribosDaMesa([])
+const bicho = validarConceito({ tipo: 'criatura', nome: 'Doninha selvagem', criatura: { familiaId: 'nova', especie: '', rank: 'C', kind: 'animal' }, triboNova: doninhaBruta }, CLANS)
+ok(bicho.tipo === 'criatura' && bicho.criatura?.familiaId === 'mesa-doninha-do-vento' && Boolean(bicho.triboNova), 'criatura na tribo nova')
+const fB = montarFicha(bicho, {}, base)
+ok(fB.tipo === 'criatura' && fB.criatura.sourceId === 'mesa-doninha-do-vento' && Boolean(fB.tribo) && fB.invocacoes.length === 0, 'criatura salva com a tribo')
+ok(gerarCriatura({ familiaId: 'mesa-doninha-do-vento', rank: 'C' }) === null, 'tribo não registrada só existe pela família passada')
+
+// 5e) Civil não tem invocação; "nova" sem descrição vira aviso
+const civ = validarConceito({ tipo: 'civil', nome: 'Tio', invocacao: 'sapo', invocacoesNomeadas: [{ nome: 'Gamabunta', triboId: 'sapo', rank: 'S' }] }, CLANS)
+ok(civ.contratos.length === 0 && civ.nomeadas.length === 0, 'civil sem contrato')
+const semDesc = validarConceito({ tipo: 'ninja', nome: 'X', nivel: 2, claId: 'sem_cla', classeId: 'ninjutsu_specialist', invocacao: 'nova', triboNova: { nome: '' } }, CLANS)
+ok(semDesc.contratos.length === 0 && semDesc.avisos.some((a) => a.includes('tribo nova')), 'tribo nova sem nome vira aviso')
 
 console.log('fichaPorIA: tudo certo')

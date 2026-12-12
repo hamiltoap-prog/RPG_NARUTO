@@ -63,6 +63,7 @@ import type {
   SceneLibraryItem,
   StoryShow,
   ImagemNaTela,
+  InvocacaoNomeada,
   ScenePing,
   SheetChangeRequest,
   Weapon,
@@ -72,6 +73,7 @@ import { newId, newTableCode } from './id'
 import { gridColumns, spotsAround, stageAspect, tokenSquares, vagaParaPecaGrande } from './sceneGeometry'
 import type { PecaNoChao } from './sceneGeometry'
 import { quadradosDoTamanho } from './summon'
+import type { TriboDaCasa } from './tribosDaMesa'
 
 function requireDb() {
   if (!db) throw new Error('Firebase não configurado. Confira o arquivo .env (veja .env.example).')
@@ -1207,6 +1209,62 @@ export async function saveCustomJutsu(tableId: string, jutsu: JutsuCatalogEntry,
 
 export async function deleteCustomJutsu(tableId: string, id: string) {
   await deleteDoc(doc(customJutsusCol(tableId), id))
+}
+
+// ---------- Tribos da mesa e invocações com nome ----------
+
+export function tribosCol(tableId: string) {
+  return collection(requireDb(), 'tables', tableId, 'tribos')
+}
+
+export function listenTribos(tableId: string, cb: (tribos: TriboDaCasa[]) => void) {
+  return onSnapshot(tribosCol(tableId), (snap) => cb(snap.docs.map((d) => d.data() as TriboDaCasa)), defaultOnError('tribos da mesa'))
+}
+
+export async function salvarTribo(tableId: string, tribo: TriboDaCasa) {
+  await setDoc(doc(tribosCol(tableId), tribo.id), stripUndefined(tribo))
+}
+
+export async function apagarTribo(tableId: string, id: string) {
+  await deleteDoc(doc(tribosCol(tableId), id))
+}
+
+export async function lerCriaturaDoBestiario(tableId: string, id: string): Promise<BestiaryEntry | undefined> {
+  const s = await getDoc(doc(bestiaryCol(tableId), id))
+  return s.exists() ? ({ ...(s.data() as BestiaryEntry), id }) : undefined
+}
+
+/** A invocação como a ficha do invocador a guarda. */
+export function invocacaoDaFicha(e: Pick<BestiaryEntry, 'id' | 'name' | 'summonRank' | 'sourceId' | 'size'>): InvocacaoNomeada {
+  const rank = e.summonRank ?? e.name.match(/Rank\s+([DCBAS])\b/)?.[1] ?? 'D'
+  return { id: e.id, nome: e.name.replace(/\s*\(Rank [^)]*\)\s*$/, ''), rank, tribeId: e.sourceId, size: e.size }
+}
+
+/**
+ * Liga (ou desliga) uma invocação com nome a um personagem. Três lugares
+ * mudam juntos: a ficha da criatura (invocadorId), a lista de invocações de
+ * quem deixou de ser o invocador e a de quem passou a ser — com o contrato
+ * da tribo, que vem junto com a invocação.
+ */
+export async function ligarInvocacao(tableId: string, entrada: BestiaryEntry, novoInvocadorId: string | undefined) {
+  const antigo = entrada.invocadorId
+  await updateDoc(doc(bestiaryCol(tableId), entrada.id), { invocadorId: novoInvocadorId ?? deleteField() })
+  if (antigo && antigo !== novoInvocadorId) {
+    const s = await getDoc(doc(charactersCol(tableId), antigo))
+    if (s.exists()) {
+      const c = s.data() as Character
+      await updateCharacterDirect(tableId, antigo, { invocacoes: (c.invocacoes ?? []).filter((i) => i.id !== entrada.id) })
+    }
+  }
+  if (novoInvocadorId) {
+    const s = await getDoc(doc(charactersCol(tableId), novoInvocadorId))
+    if (s.exists()) {
+      const c = s.data() as Character
+      const invocacoes = [...(c.invocacoes ?? []).filter((i) => i.id !== entrada.id), invocacaoDaFicha(entrada)]
+      const contratos = entrada.sourceId && !(c.contratos ?? []).includes(entrada.sourceId) ? [...(c.contratos ?? []), entrada.sourceId] : c.contratos
+      await updateCharacterDirect(tableId, novoInvocadorId, { invocacoes, contratos })
+    }
+  }
 }
 
 export function listenCustomJutsus(tableId: string, cb: (js: JutsuCatalogEntry[]) => void) {

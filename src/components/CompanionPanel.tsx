@@ -3,6 +3,8 @@ import { Avatar, Badge, Button, Card, Input, SectionTitle, Select, TabChip } fro
 import { CLASSES } from '../data/classes'
 import { SUMMON_BESTIARY } from '../data/summons'
 import { FAUNA_DA_CASA } from '../data/faunaDaCasa'
+import { tribosDaMesa, acharTribo } from '../lib/tribosDaMesa'
+import { maxRankForLevel, normalizeRank, rankIndex } from '../lib/jutsuAccess'
 import {
   biggestChakraDie,
   cloneArmorClass,
@@ -77,6 +79,8 @@ export function CompanionCard({
   const [rankIdx, setRankIdx] = useState(0)
   const [tamanho, setTamanho] = useState<SummonSizeKey>('M')
   const [especie, setEspecie] = useState('')
+  /** Invocação com nome escolhida ('' = invocação genérica da tribo). */
+  const [nomeadaId, setNomeadaId] = useState('')
   const [marioneteItemId, setMarioneteItemId] = useState('')
   const [aviso, setAviso] = useState('')
   const [todas, setTodas] = useState<Companion[]>([])
@@ -89,6 +93,13 @@ export function CompanionCard({
   const clonesQueSei = character.jutsus.filter((j) => isCloneJutsu(j.name))
   const seiInvocar = character.jutsus.some((j) => isSummonJutsu(j.name))
   const classe = CLASSES.find((c) => c.id === character.classId)
+  // O manual: o rank máximo que se invoca é o rank máximo de jutsu que se conhece.
+  const rankMaxDeJutsu = maxRankForLevel(classe, character.level)
+  const nomeadas = character.invocacoes ?? []
+  const nomeada = nomeadas.find((n) => n.id === nomeadaId)
+  const rankDaNomeada = nomeada ? Math.max(0, SUMMON_RANKS.findIndex((r) => r.rank === nomeada.rank)) : 0
+  const alcanca = (rank: string) => rankIndex(normalizeRank(rank)) <= rankIndex(rankMaxDeJutsu)
+  const contratos = (character.contratos ?? []).map((id) => acharTribo(id)).filter((t): t is NonNullable<typeof t> => Boolean(t))
 
   /** Marionetes que estão na mochila e ainda não foram postas em campo. */
   const marionetesNaMochila = character.equipment
@@ -114,7 +125,7 @@ export function CompanionCard({
     : 0
   const marioneteEscolhida = marionetesNaMochila.find((m) => m.item.id === marioneteItemId)
   const custoMarionete = marioneteEscolhida?.forjada.puppet?.activationCost ?? 0
-  const custo = aba === 'clone' ? custoClone : aba === 'invocacao' ? summonCost(rankIdx) : custoMarionete
+  const custo = aba === 'clone' ? custoClone : aba === 'invocacao' ? summonCost(nomeada ? rankDaNomeada : rankIdx) : custoMarionete
   const semChakra = character.chakra.current < custo
 
   const caDoClone = leitura ? cloneArmorClass(leitura.armor, character) : 0
@@ -137,7 +148,9 @@ export function CompanionCard({
         aba === 'clone'
           ? { kind: 'clone' as const, count: quantos, cloneJutsu: jutsuClone }
           : aba === 'invocacao'
-            ? { kind: 'summon' as const, count: 1, tribeId: triboId, rankIndex: rankIdx, size: tamanho, especie: especie || undefined }
+            ? nomeada
+              ? { kind: 'summon' as const, count: 1, bestiaryId: nomeada.id, tribeId: nomeada.tribeId, rankIndex: rankDaNomeada, size: nomeada.size ?? 'M' }
+              : { kind: 'summon' as const, count: 1, tribeId: triboId, rankIndex: rankIdx, size: tamanho, especie: especie || undefined }
             : {
                 kind: 'puppet' as const,
                 count: 1,
@@ -299,7 +312,42 @@ export function CompanionCard({
         </div>
       )}
 
-      {aba === 'invocacao' && seiInvocar && (
+      {aba === 'invocacao' && seiInvocar && nomeadas.length > 0 && (
+        <div className="flex flex-col gap-1.5" data-invocacoes-nomeadas>
+          <p className="font-display text-[11px] uppercase tracking-[0.12em] text-orange-400/60">Invocações de {character.name}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {nomeadas.map((n) => {
+              const ok = alcanca(n.rank)
+              return (
+                <TabChip
+                  key={n.id}
+                  active={nomeadaId === n.id}
+                  className="px-2.5 py-1 text-xs"
+                  onClick={() => setNomeadaId(nomeadaId === n.id ? '' : n.id)}
+                  data-invocacao-nomeada={n.id}
+                >
+                  {n.nome} · Rank {n.rank}
+                  {ok ? '' : ' 🔒'}
+                </TabChip>
+              )
+            })}
+            <TabChip active={!nomeadaId} className="px-2.5 py-1 text-xs" onClick={() => setNomeadaId('')}>
+              outra da tribo
+            </TabChip>
+          </div>
+          {nomeada && (
+            <p className="text-xs text-orange-300/70" data-aviso-nomeada>
+              Entra a ficha de {nomeada.nome} do bestiário · Rank {nomeada.rank} · {SUMMON_RANKS[rankDaNomeada].cost} de chakra.
+              {!alcanca(nomeada.rank) &&
+                (asGM
+                  ? ` Pela regra, ${character.name} ainda não consegue (o nível libera até Rank ${rankMaxDeJutsu}) — como mestre, você pode pôr em campo mesmo assim.`
+                  : ` Ainda não dá: o seu nível libera invocar até Rank ${rankMaxDeJutsu}.`)}
+            </p>
+          )}
+        </div>
+      )}
+
+      {aba === 'invocacao' && seiInvocar && !nomeada && (
         <div className="flex flex-col gap-2">
           <div className="flex min-w-0 flex-wrap items-end gap-2">
             <label className="flex min-w-0 basis-full flex-col gap-1 text-xs text-orange-400/60 sm:basis-0 sm:flex-1">
@@ -312,6 +360,15 @@ export function CompanionCard({
                 }}
               >
                 <option value="">Escolha...</option>
+                {contratos.length > 0 && (
+                  <optgroup label="Seus contratos">
+                    {contratos.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        ★ {c.name} ({c.summonType})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
                 <optgroup label="Tribos de invocação (manual)">
                   {SUMMON_BESTIARY.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -326,6 +383,15 @@ export function CompanionCard({
                     </option>
                   ))}
                 </optgroup>
+                {tribosDaMesa().length > 0 && (
+                  <optgroup label="Tribos da mesa">
+                    {tribosDaMesa().map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.ficha.name} ({t.ficha.summonType})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </Select>
             </label>
             <label className="flex flex-col gap-1 text-xs text-orange-400/60">
@@ -395,7 +461,9 @@ export function CompanionCard({
             (aba === 'clone'
               ? !jutsuClone || !leitura?.sheetWorthy
               : aba === 'invocacao'
-                ? !triboId
+                ? nomeada
+                  ? !asGM && !alcanca(nomeada.rank)
+                  : !triboId
                 : !marioneteEscolhida || jaEmCampo.has(marioneteEscolhida.forjada.id))
           }
           onClick={pedir}

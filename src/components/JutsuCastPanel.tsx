@@ -10,11 +10,12 @@ import {
   listenMyJutsuCasts,
   listenPendingJutsuCasts,
   removeCompanionTokens,
+  lerCriaturaDoBestiario,
 } from '../lib/store'
 import type { CastChakraSource, CastHit } from '../lib/store'
 import { condicoesDe, mesclarCondicoes } from '../lib/conditions'
 import { CondicoesDoGolpe } from './CondicoesDoGolpe'
-import { buildClones, buildPuppet, buildSummon, readClone } from '../lib/companions'
+import { buildClones, buildPuppet, buildSummon, buildSummonFromEntry, readClone } from '../lib/companions'
 import { CLASSES } from '../data/classes'
 import {
   attackAlternatives,
@@ -458,7 +459,7 @@ export function JutsuCastCard({
 }
 
 /** Monta as fichas que o pedido pediu, a partir da ficha viva de quem lançou. */
-function montarCompanions(cast: JutsuCast, caster: Character): Companion[] {
+async function montarCompanions(cast: JutsuCast, caster: Character): Promise<Companion[]> {
   const pedido = cast.companion
   if (!pedido) return []
   const uid = caster.ownerUid
@@ -485,6 +486,12 @@ function montarCompanions(cast: JutsuCast, caster: Character): Companion[] {
       spec: pedido.puppetSpec,
     })
     return marionete ? [marionete] : []
+  }
+  // Invocação com nome: a ficha dela no bestiário (só o mestre lê — e é o
+  // aparelho do mestre que resolve o pedido).
+  if (pedido.bestiaryId) {
+    const entry = await lerCriaturaDoBestiario(caster.tableId, pedido.bestiaryId)
+    if (entry) return [buildSummonFromEntry({ owner: caster, ownerUid: uid, entry })]
   }
   const invocada = buildSummon({
     owner: caster,
@@ -620,7 +627,7 @@ export async function resolverCast(table: GameTable, cast: JutsuCast, mesa: Mesa
   // atual (se ele estiver no tabuleiro).
   let avisoDasFichas = ''
   if (cast.companion && ficha) {
-    const fichas = montarCompanions(cast, ficha)
+    const fichas = await montarCompanions(cast, ficha)
     if (fichas.length > 0) {
       await createCompanions(table.id, fichas)
       const pecas = await addCompanionTokens(table.id, ficha.id, fichas)

@@ -11,6 +11,7 @@ import {
   familiaDoBicho,
   gerarCriatura,
   linhaDoRank,
+  todasAsFamilias,
 } from '../lib/criaturaRapida'
 import type { RankDeCriatura } from '../lib/criaturaRapida'
 import { summonSize } from '../lib/summon'
@@ -85,6 +86,17 @@ export function CriacaoRapidaDeCriatura({
                 </option>
               ))}
             </optgroup>
+            {todasAsFamilias().some((x) => x.origem === 'mesa') && (
+              <optgroup label="Tribos da mesa">
+                {todasAsFamilias()
+                  .filter((x) => x.origem === 'mesa')
+                  .map((x) => (
+                    <option key={x.ficha.id} value={x.ficha.id}>
+                      {x.ficha.name}
+                    </option>
+                  ))}
+              </optgroup>
+            )}
           </Select>
         </label>
         <label className="flex flex-col gap-1 text-xs text-orange-400/60">

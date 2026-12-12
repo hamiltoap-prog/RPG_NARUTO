@@ -17,12 +17,14 @@ import {
   perfisDoOutroLado,
   validarConceito,
 } from '../lib/fichaPorIA'
-import type { ConceitoValidado, FichaDaIA, PersonagemDaMesa } from '../lib/fichaPorIA'
+import type { ConceitoValidado, FichaDaIA, InvocacaoDaIA, PersonagemDaMesa } from '../lib/fichaPorIA'
 import { VILAS_DO_BINGO, chaveDoAlvo, paisDoBingo, vilaDoBingo } from '../lib/bingo'
 import type { PerfilBingo } from '../lib/bingo'
 import { useAlvosDoBingo } from '../hooks/useAlvosDoBingo'
 import { rngComSemente } from '../lib/npcRapido'
-import { createCharacter, listenBestiary, listenPerfisBingo, salvarPerfilBingo, saveBestiaryEntry } from '../lib/store'
+import { createCharacter, invocacaoDaFicha, listenBestiary, listenPerfisBingo, salvarPerfilBingo, salvarTribo, saveBestiaryEntry } from '../lib/store'
+import type { TriboDaCasa } from '../lib/tribosDaMesa'
+import { NOME_DO_FILTRO, caracteristicasDaFicha } from '../lib/criaturaRapida'
 import { paraGravar, todasAsPastas, mostrarCaminho } from '../lib/pastas'
 import { newId } from '../lib/id'
 import { ATTRIBUTE_KEYS, CREATURE_KIND_LABELS } from '../types'
@@ -96,9 +98,21 @@ export function CriarComIA({
   const [liberados, setLiberados] = useState<string[]>([])
   const [pasta, setPasta] = useState('')
   const [salvando, setSalvando] = useState(false)
-  const [salvo, setSalvo] = useState<{ tipo: 'ficha' | 'criatura'; id: string; nome: string; pasta?: string; bingo: boolean } | null>(null)
+  const [salvo, setSalvo] = useState<{
+    tipo: 'ficha' | 'criatura'
+    id: string
+    nome: string
+    pasta?: string
+    bingo: boolean
+    invocacoes: number
+    tribo?: string
+  } | null>(null)
   /** Configurar o Bingo Book junto (perfil do novo e o outro lado das relações). */
   const [comBingo, setComBingo] = useState(true)
+  /** Gravar a tribo nova na mesa. */
+  const [comTribo, setComTribo] = useState(true)
+  /** Invocações com nome que o mestre desmarcou (pelo nome, que não muda ao remontar a ficha). */
+  const [semInvocacoes, setSemInvocacoes] = useState<string[]>([])
 
   // Quem já existe na mesa: a IA pode ligar o personagem novo a eles.
   const { alvos } = useAlvosDoBingo(table.id)
@@ -283,6 +297,8 @@ export function CriarComIA({
       }
       setConversa(comResposta)
       setLiberados([])
+      setSemInvocacoes([])
+      setComTribo(true)
       setResultado({ conceito, escolhas, semente: Math.floor(Math.random() * 1e9), pedido: pedidoInteiro, avisoDaEtapa })
       setFalas((f) => [...f, { de: 'ia', texto: conceito.resposta || `Montei ${conceito.nome}.` }])
     } catch (e) {
@@ -302,20 +318,47 @@ export function CriarComIA({
       const folder = paraGravar(pasta)
       let chave: string
       let feito: NonNullable<typeof salvo>
+      // 1. A tribo nova primeiro: as fichas abaixo apontam para ela.
+      const tribo = ficha.tribo && comTribo ? ficha.tribo : undefined
+      if (tribo) await salvarTribo(table.id, { ...tribo, criadaEm: Date.now() })
+      const invocacoes = ficha.invocacoes.filter((i) => !semInvocacoes.includes(i.entrada.name))
       if (ficha.tipo === 'criatura') {
         const entrada: BestiaryEntry = { ...ficha.criatura, id: newId(), tableId: table.id, createdAt: Date.now(), folder }
         await saveBestiaryEntry(table.id, entrada)
         chave = chaveDoAlvo('criatura', entrada.id)
-        feito = { tipo: 'criatura', id: entrada.id, nome: entrada.name, pasta: folder, bingo: false }
+        feito = { tipo: 'criatura', id: entrada.id, nome: entrada.name, pasta: folder, bingo: false, invocacoes: 0, tribo: tribo?.ficha.name }
       } else {
-        const criado = await createCharacter(table.id, { ...ficha.ficha, folder })
+        // 2. O personagem, já com os contratos e as invocações (pelos ids reservados).
+        const semATribo = ficha.tribo && !tribo ? ficha.tribo.id : undefined
+        const contratos = (ficha.ficha.contratos ?? []).filter((t) => t !== semATribo)
+        const criado = await createCharacter(table.id, {
+          ...ficha.ficha,
+          folder,
+          contratos: contratos.length ? contratos : undefined,
+          invocacoes: invocacoes.length ? invocacoes.map((i) => invocacaoDaFicha({ id: i.id, ...i.entrada })) : undefined,
+        })
         chave = chaveDoAlvo('character', criado.id)
-        feito = { tipo: 'ficha', id: criado.id, nome: criado.name, pasta: folder, bingo: false }
+        feito = { tipo: 'ficha', id: criado.id, nome: criado.name, pasta: folder, bingo: false, invocacoes: invocacoes.length, tribo: tribo?.ficha.name }
+        // 3. As invocações no bestiário, ligadas a ele, na pasta Invocações › nome dele.
+        const pastaDasInvocacoes = paraGravar(`Invocações/${criado.name.replace(/[/>›\\]/g, '-')}`)
+        for (const i of invocacoes) {
+          await saveBestiaryEntry(table.id, {
+            ...i.entrada,
+            id: i.id,
+            tableId: table.id,
+            createdAt: Date.now(),
+            folder: pastaDasInvocacoes,
+            invocadorId: criado.id,
+          })
+        }
       }
-      // Bingo Book: o perfil do novo e o outro lado de cada relação.
-      if (comBingo && resultado && temBingo(resultado.conceito)) {
-        await salvarPerfilBingo(table.id, perfilDoBingo(resultado.conceito, chave))
+      // Bingo Book: o perfil do novo e o outro lado de cada relação — invocações incluídas.
+      if (comBingo && resultado && (temBingo(resultado.conceito) || invocacoes.length > 0)) {
+        const perfil = perfilDoBingo(resultado.conceito, chave)
+        const dasInvocacoes = invocacoes.map((i) => ({ alvo: chaveDoAlvo('criatura', i.id), tipo: 'invocação' }))
+        await salvarPerfilBingo(table.id, { ...perfil, relacoes: [...(perfil.relacoes ?? []), ...dasInvocacoes] })
         for (const p of perfisDoOutroLado(resultado.conceito, chave, perfis)) await salvarPerfilBingo(table.id, p)
+        for (const r of dasInvocacoes) await salvarPerfilBingo(table.id, { id: r.alvo, relacoes: [{ alvo: chave, tipo: 'invocador' }] })
         feito.bingo = true
       }
       setSalvo(feito)
@@ -450,7 +493,24 @@ export function CriarComIA({
                   <Narrativa conceito={resultado.conceito} />
                 </>
               )}
-              {temBingo(resultado.conceito) && (
+              {(ficha.tribo || resultado.conceito.triboNova) && (
+                <TriboDaFicha
+                  tribo={ficha.tribo}
+                  nome={resultado.conceito.triboNova?.ficha.name ?? ''}
+                  base={ficha.triboBase}
+                  ligado={comTribo}
+                  onLigar={setComTribo}
+                />
+              )}
+              {ficha.invocacoes.length > 0 && (
+                <InvocacoesDaFicha
+                  invocacoes={ficha.invocacoes}
+                  fora={semInvocacoes}
+                  onMarcar={(nome, sim) => setSemInvocacoes((l) => (sim ? l.filter((x) => x !== nome) : [...l, nome]))}
+                  dono={resultado.conceito.nome}
+                />
+              )}
+              {(temBingo(resultado.conceito) || ficha.invocacoes.length > 0) && (
                 <BingoDaFicha conceito={resultado.conceito} ligado={comBingo} onLigar={setComBingo} />
               )}
               {ficha.comentario && <p className="text-xs italic text-orange-300/70">{ficha.comentario}</p>}
@@ -504,6 +564,8 @@ export function CriarComIA({
             <div className="flex flex-wrap items-center gap-2 text-sm text-emerald-300" data-salvo-ia>
               <Icone nome="check" /> {salvo.nome} salvo {salvo.tipo === 'criatura' ? 'no bestiário' : 'nos NPCs'}
               {salvo.pasta ? ` › ${mostrarCaminho(salvo.pasta)}` : ' (sem pasta)'}
+              {salvo.tribo ? `, com a tribo ${salvo.tribo} na mesa` : ''}
+              {salvo.invocacoes ? `, com ${salvo.invocacoes} invocaç${salvo.invocacoes > 1 ? 'ões' : 'ão'} no bestiário (Invocações › ${salvo.nome})` : ''}
               {salvo.bingo ? ', com o Bingo Book configurado' : ''}.
               <Button
                 variant="ghost"
@@ -648,6 +710,104 @@ function Narrativa({ conceito }: { conceito: ConceitoValidado }) {
         <p key={k}>
           <b className="text-orange-200">{k}:</b> {v}
         </p>
+      ))}
+    </div>
+  )
+}
+
+/** A tribo nova que vai para a mesa, com a opção de não gravar. */
+function TriboDaFicha({
+  tribo,
+  nome,
+  base,
+  ligado,
+  onLigar,
+}: {
+  tribo?: TriboDaCasa
+  nome: string
+  base?: string
+  ligado: boolean
+  onLigar: (v: boolean) => void
+}) {
+  if (!tribo)
+    return (
+      <p className="rounded-sm border border-[color:var(--line-strong)] p-2 text-xs text-orange-300/80" data-tribo-ia data-tribo-existente>
+        Tribo <b className="text-orange-200">{nome}</b>: já existe nesta mesa; as fichas usam a de lá.
+      </p>
+    )
+  const f = tribo.ficha
+  const armas = f.naturalWeapons.split('\n').filter((l) => l && !/^(Ataque|Dano)\b/.test(l))
+  const caracteristicas = caracteristicasDaFicha(f.specialFeatures)
+  const rankDe = (titulo: string) => tribo.progressao.linhas.find((l) => l.caracteristica === titulo)?.rank
+  return (
+    <div className="flex flex-col gap-1 rounded-sm border border-violet-700/50 p-3 text-xs text-orange-300/80" data-tribo-ia>
+      <label className="flex items-center gap-2 text-orange-200">
+        <input type="checkbox" checked={ligado} onChange={(e) => onLigar(e.target.checked)} data-com-tribo-ia />
+        <span>
+          Criar a tribo <b>{f.name}</b> nesta mesa {base && <span className="text-orange-400/70">· baseada no(a) {base}</span>}
+        </span>
+      </label>
+      <p>
+        <b className="text-orange-200">Temperamento:</b> {f.summonType} · <b className="text-orange-200">Jutsus:</b>{' '}
+        {tribo.progressao.filtros.map((x) => NOME_DO_FILTRO[x]).join(' ou ')}
+      </p>
+      <p className="whitespace-pre-line">{f.description}</p>
+      <p>
+        <b className="text-orange-200">Armas naturais:</b> {armas.join(', ')}
+      </p>
+      <ul className="list-disc pl-5">
+        {caracteristicas.map((c) => (
+          <li key={c.titulo}>
+            <b className="text-orange-200">{c.titulo}</b>
+            {rankDe(c.titulo) ? ` (Rank ${rankDe(c.titulo)})` : ''}: {c.texto}
+          </li>
+        ))}
+      </ul>
+      <p className="text-[11px] text-orange-400/60">
+        Os números (atributos por rank, PV, chakra, ataque) vêm de {base ?? 'uma tribo do manual'}: uma {f.name} Rank B bate como qualquer invocação Rank B.
+        {!ligado && ' Sem gravar a tribo, as fichas abaixo ficam, mas não dá para invocar outras desta tribo.'}
+      </p>
+    </div>
+  )
+}
+
+/** As invocações com nome, cada uma com a opção de ficar de fora. */
+function InvocacoesDaFicha({
+  invocacoes,
+  fora,
+  onMarcar,
+  dono,
+}: {
+  invocacoes: InvocacaoDaIA[]
+  fora: readonly string[]
+  onMarcar: (nome: string, sim: boolean) => void
+  dono: string
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-sm border border-[color:var(--line-strong)] p-3 text-xs text-orange-300/80" data-invocacoes-ia>
+      <p className="text-orange-200">
+        Invocações de {dono} — vão para o bestiário (Invocações › {dono}), ligadas à ficha dele:
+      </p>
+      {invocacoes.map((i) => (
+        <div key={i.entrada.name} className="flex flex-col gap-1" data-invocacao-ia={i.entrada.name}>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={!fora.includes(i.entrada.name)}
+              onChange={(e) => onMarcar(i.entrada.name, e.target.checked)}
+              data-marcar-invocacao-ia={i.entrada.name}
+            />
+            <span className="text-orange-200">criar {i.entrada.name}</span>
+            {!i.podeInvocar && (
+              <span data-travada-ia>
+                <Badge tone="warn">
+                  <Icone nome="cadeado" /> ainda não consegue invocar
+                </Badge>
+              </span>
+            )}
+          </label>
+          {!fora.includes(i.entrada.name) && <PreviaDaCriatura criatura={i.entrada} />}
+        </div>
       ))}
     </div>
   )

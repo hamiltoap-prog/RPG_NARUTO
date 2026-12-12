@@ -3,6 +3,7 @@ import { FAUNA_DA_CASA, PROGRESSAO_DA_FAUNA } from '../data/faunaDaCasa'
 import { PROGRESSAO_DAS_TRIBOS } from '../data/progressaoDasTribos'
 import { JUTSU_CATALOG } from '../data/jutsus'
 import { getProficiencyBonus } from '../data/xpTable'
+import { tribosDaMesa } from './tribosDaMesa'
 import { especieDaTribo, imagemDaInvocacao, nomeDaEspecie, triboEhEnxame } from './especies'
 import { normalizeRank } from './jutsuAccess'
 import { detalhesDoJutsu } from './npcRapido'
@@ -84,8 +85,8 @@ export interface ProgressaoDaCriatura {
 export interface FamiliaDeBicho {
   ficha: SummonCreature
   progressao: ProgressaoDaCriatura
-  /** 'manual' = tribo de invocação do livro; 'casa' = fauna criada aqui. */
-  origem: 'manual' | 'casa'
+  /** 'manual' = tribo do livro; 'casa' = fauna criada aqui; 'mesa' = tribo criada nesta mesa. */
+  origem: 'manual' | 'casa' | 'mesa'
 }
 
 export const FAMILIAS: FamiliaDeBicho[] = [
@@ -93,8 +94,13 @@ export const FAMILIAS: FamiliaDeBicho[] = [
   ...FAUNA_DA_CASA.map((ficha) => ({ ficha, progressao: PROGRESSAO_DA_FAUNA[ficha.id], origem: 'casa' as const })),
 ]
 
+/** As famílias do código mais as tribos criadas nesta mesa. */
+export function todasAsFamilias(): FamiliaDeBicho[] {
+  return [...FAMILIAS, ...tribosDaMesa().map((t) => ({ ficha: t.ficha, progressao: t.progressao, origem: 'mesa' as const }))]
+}
+
 export function familiaDoBicho(id: string | undefined): FamiliaDeBicho | undefined {
-  return FAMILIAS.find((f) => f.ficha.id === id)
+  return todasAsFamilias().find((f) => f.ficha.id === id)
 }
 
 export function linhaDoRank(f: FamiliaDeBicho, rank: RankDeCriatura): LinhaDeRank {
@@ -231,6 +237,8 @@ export interface PedidoDeCriatura {
   /** 'summon' para o bestiário de invocações; 'animal' para bicho selvagem. */
   kind?: CreatureKind
   rng?: Rng
+  /** Família ainda não registrada (a tribo nova que a IA acabou de criar). */
+  familia?: FamiliaDeBicho
 }
 
 /** CA pelo manual: 6 + tamanho + Destreza + proficiência. */
@@ -239,7 +247,7 @@ export function caDaCriatura(atributos: Attributes, tamanho: SummonSizeKey, nive
 }
 
 export function gerarCriatura(p: PedidoDeCriatura): Omit<BestiaryEntry, 'id' | 'tableId' | 'createdAt'> | null {
-  const f = familiaDoBicho(p.familiaId)
+  const f = p.familia ?? familiaDoBicho(p.familiaId)
   if (!f) return null
   const rng = p.rng ?? Math.random
   const linha = linhaDoRank(f, p.rank)
@@ -265,6 +273,7 @@ export function gerarCriatura(p: PedidoDeCriatura): Omit<BestiaryEntry, 'id' | '
     especie: especie?.id,
     enxame: triboEhEnxame(ficha.id) || undefined,
     size: tamanho,
+    summonRank: p.rank,
     name: `${nomeDaEspecie(ficha.name, ficha.id, especie?.id)} (Rank ${p.rank} · ${TITULO_DO_RANK[p.rank]})`,
     imageUrl: imagemDaInvocacao(ficha.id, especie?.id, tamanho),
     description: ficha.description,
@@ -284,6 +293,10 @@ export function gerarCriatura(p: PedidoDeCriatura): Omit<BestiaryEntry, 'id' | '
       `${ficha.summonType} · Rank ${p.rank} (${TITULO_DO_RANK[p.rank]}), nível ${linha.nivel} · ${dados} DV (${ficha.hitDie}) / ${dados} DC (${ficha.chakraDie}).\n` +
       `Tamanho ${t.name}: PR ${t.resistancePoints}, ataque +${t.attackBonus}, dano ${t.damageDie}.\n` +
       (regraDeJutsu ? `Jutsus pela tabela: ${regraDeJutsu} (${f.progressao.filtros.map((x) => NOME_DO_FILTRO[x]).join(' ou ')}).\n` : 'Rank D: sem jutsus.\n') +
-      (f.origem === 'casa' ? 'Ficha da casa (fora do manual), no molde das tribos de invocação.' : 'Pela tabela da tribo no manual (04b-invocacoes.md).'),
+      (f.origem === 'casa'
+        ? 'Ficha da casa (fora do manual), no molde das tribos de invocação.'
+        : f.origem === 'mesa'
+          ? 'Tribo criada nesta mesa; números de uma tribo do manual.'
+          : 'Pela tabela da tribo no manual (04b-invocacoes.md).'),
   }
 }

@@ -23,6 +23,7 @@ import { arteDaPeca, modoDaPeca, podeUsarPng } from '../lib/tokenArt'
 import { EnxameAtras, EnxameNaFrente } from '../components/Enxame'
 import { quadradosDoTamanho } from '../lib/summon'
 import { useTableJutsus } from '../hooks/useTableJutsus'
+import { useTribosDaMesa } from '../hooks/useTribosDaMesa'
 import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
 import { AvisoDoDrive } from '../components/AvisoDoDrive'
 import { SceneLibraryPanel } from '../components/SceneLibraryPanel'
@@ -222,6 +223,8 @@ export function ScenePage() {
   }, [tableId, recompor])
 
   useTableJutsus(tableId)
+
+  useTribosDaMesa(tableId)
   useEffect(() => listenCharacters(tableId, setCharacters), [tableId])
   // `npcsProntos`: a faxina das peças de encontro só confia na lista depois
   // da primeira leitura — antes dela, "não tem a ficha" não quer dizer nada.
