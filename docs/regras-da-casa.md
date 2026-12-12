@@ -916,3 +916,18 @@ e mostra quantas cartas novas chegaram.
 O perfil (país, vila, notas, relações, correções) mora em `bingoPerfis`, que
 só o mestre lê. A carta mora em `bingoCartas`: só o dono e o mestre leem, e só
 o mestre escreve.
+
+## Criar ficha com IA
+
+Aba **Criar com IA** do mestre: pede-se a ficha em conversa ("Kunoichi da Vila da Pedra, chunin, especialista em armas") e o app a monta. Serve para ninja, civil e criatura do bestiário.
+
+- **IA usada:** Google Gemini (plano gratuito do Google AI Studio). A chave é colada pelo mestre e fica **só no navegador dele** — não vai para a mesa, os jogadores não veem, e em outro aparelho é preciso colar de novo. O modelo indicado aparece primeiro na lista.
+- **A IA não escreve números.** Ela escolhe dentro dos catálogos do jogo (clã, classe, nível, ordem dos atributos, afinidade, jutsus, equipamento inicial, família de criatura). PV, chakra, CA, PR e proficiência saem do mesmo motor da criação rápida, então a ficha é sempre jogável.
+- **Duas perguntas:** primeiro o conceito (quem é, de onde vem, papel, parte narrativa); depois, com a lista dos jutsus que a ficha **pode** aprender (rank do nível, clã, afinidade) e as alternativas do equipamento da classe, a IA escolhe — priorizando os jutsus do clã (marcados CLÃ) e o foco pedido (combate, médico, suporte...).
+- **Coerência com a origem:** país e vila guiam clã, elemento e estilo (Folha/Fogo, Pedra/Terra, Névoa/Água, Areia/Vento, Nuvem/Relâmpago).
+- **Personagem que já existe:** a IA lista os jutsus dele na obra (Rasengan, Clones das Sombras, Técnica de Invocação...) e o app confere no catálogo. Contrato de invocação vai para as notas e puxa a Técnica de Invocação.
+- **O que a regra barra** (rank acima do nível, Hijutsu de outro clã, elemento sem afinidade) aparece numa lista; o mestre marca para incluir mesmo assim, e a ficha anota "liberado pelo mestre".
+- **Trocas automáticas:** clã, classe ou família inexistentes viram o mais próximo válido; afinidade extra limitada a uma além da do clã; jutsus acima do limite da classe saem; faltando jutsus, o motor completa pelo sorteio. Tudo listado em avisos.
+- **Civil:** nível 1, arranjo mais fraco (12, 11, 10, 10, 9, 8), sem jutsus, sem afinidade e sem o equipamento da classe — mas com ficha completa, que dá para jogar.
+- **Criatura:** vai para o bestiário pelo motor da criação rápida de criatura (família, espécie, rank, tipo), com nome e descrição da IA.
+- **Antes de salvar:** prévia com a narrativa, os avisos e os barrados; "Ajustar esta ficha" continua a conversa; "gerar de novo" pergunta outra vez. O mestre escolhe a pasta (NPCs para ninja e civil, bestiário para criatura) ou cria uma nova. Ficha de NPC nasce oculta.

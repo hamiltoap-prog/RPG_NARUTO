@@ -1,0 +1,681 @@
+import { CLASSES } from '../data/classes'
+import { PAISES_DO_BINGO, VILAS_DO_BINGO } from './bingo'
+import { allJutsus } from './jutsuCatalog'
+import { canLearn, clanElements, effectiveElements, ELEMENTS, jutsuElement, maxRankForLevel, normalizeRank } from './jutsuAccess'
+import type { Rank } from './jutsuAccess'
+import { categoryOptions, readStartingEquipment } from './equipment'
+import { ARRANJO_DO_CIVIL, gerarNPC, limiteDeJutsus, sortearJutsus } from './npcRapido'
+import type { EscolhaDeEquipamento, Rng } from './npcRapido'
+import { FAMILIAS, RANKS_DE_CRIATURA, TITULO_DO_RANK, familiaDoBicho, gerarCriatura } from './criaturaRapida'
+import type { RankDeCriatura } from './criaturaRapida'
+import { especiesDaTribo } from './especies'
+import { suggestedRank } from '../data/ranks'
+import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, CREATURE_KIND_LABELS } from '../types'
+import type { AttributeKey, BestiaryEntry, Character, CharClass, Clan, CreatureKind, JutsuCatalogEntry } from '../types'
+
+/**
+ * Ficha pedida em conversa, montada pelo motor do jogo.
+ *
+ * A IA **nunca escreve número de ficha**. Ela faz o que o mestre faria ao
+ * folhear o livro — escolhe clã, classe, nível, a ordem dos atributos, os
+ * elementos, os jutsus e o equipamento — e só entre o que existe nos
+ * catálogos. Quem calcula PV, chakra, CA, PR e proficiência é `gerarNPC` (ou
+ * `gerarCriatura`), o mesmo motor da criação rápida. Por isso a ficha sai
+ * sempre jogável, por mais que a IA erre: o que ela escolher fora da regra é
+ * trocado aqui, e a troca fica escrita para o mestre ver.
+ *
+ * São duas perguntas à IA:
+ *  1. **conceito** — quem é: tipo (ninja, civil ou criatura), nome, nível,
+ *     vila, clã, classe, atributos, elementos, foco (combate, médico...),
+ *     jutsus que a obra dá a ele (personagem canônico) e a parte narrativa;
+ *  2. **escolhas** — com o conceito validado, o app calcula os jutsus que a
+ *     ficha PODE aprender (rank do nível, clã, afinidade) e as alternativas
+ *     do equipamento inicial da classe, e a IA escolhe dentro dessa lista,
+ *     puxando para os jutsus do clã e para o foco pedido.
+ *
+ * Criatura só passa pela primeira: família, rank e espécie bastam para o
+ * motor do bestiário, que já sorteia jutsus do tipo certo da família.
+ */
+
+/* --- O que a IA devolve --------------------------------------------------- */
+
+export type TipoDeFicha = 'ninja' | 'civil' | 'criatura'
+
+export const FOCOS = [
+  'combate',
+  'medico',
+  'suporte',
+  'genjutsu',
+  'taijutsu',
+  'armas',
+  'furtividade',
+  'sensor',
+  'selamento',
+  'invocacao',
+  'estrategia',
+] as const
+
+export interface NarrativaDaIA {
+  titulo: string
+  idade: number
+  aparencia: string
+  personalidade: string
+  ideais: string
+  vinculos: string
+  defeitos: string
+  historia: string
+  comoLuta: string
+}
+
+export interface ConceitoDaIA {
+  tipo: TipoDeFicha
+  nome: string
+  nivel: number
+  vilaId: string
+  claId: string
+  classeId: string
+  ordemDosAtributos: string[]
+  elementos: string[]
+  focos: string[]
+  jutsusDesejados: string[]
+  invocacao: string
+  criatura: { familiaId: string; especie: string; rank: string; kind: string }
+  narrativa: NarrativaDaIA
+  /** Uma ou duas frases para o mestre, explicando as escolhas. */
+  resposta: string
+}
+
+export interface EscolhasDaIA {
+  jutsus: string[]
+  equipamento: { linha: number; opcao: number; nomes: string[] }[]
+  comentario: string
+}
+
+/* --- Pequenas contas ------------------------------------------------------ */
+
+function semAcento(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
+const texto = (x: unknown, max = 600): string => (typeof x === 'string' ? x.trim().slice(0, max) : '')
+const lista = (x: unknown): string[] => (Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string').map((y) => y.trim()) : [])
+const curto = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
+
+const NENHUMA = 'nenhuma'
+
+/** Acha pelo id, depois pelo nome (com ou sem acento). */
+function acharPor<T extends { id: string }>(itens: readonly T[], valor: string, nome: (t: T) => string): T | undefined {
+  const v = semAcento(valor)
+  if (!v) return undefined
+  return (
+    itens.find((t) => semAcento(t.id) === v) ??
+    itens.find((t) => semAcento(nome(t)) === v) ??
+    itens.find((t) => semAcento(nome(t)).includes(v) || v.includes(semAcento(nome(t))))
+  )
+}
+
+const PALAVRAS_FRACAS = new Set(['tecnica', 'jutsu', 'no', 'de', 'da', 'do', 'das', 'dos', 'a', 'o', 'e'])
+
+function palavrasDoNome(s: string): string[] {
+  return semAcento(s)
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .split(/\s+/)
+    .filter((p) => p && !PALAVRAS_FRACAS.has(p))
+}
+
+/**
+ * O jutsu do catálogo que um nome cita: igual primeiro; senão, o de nome mais
+ * curto que contém todas as palavras ditas ("Clones das Sombras" →
+ * "TÉCNICA DE CLONES DAS SOMBRAS", e não a versão "MULTICLONES").
+ */
+export function acharJutsu(nome: string, catalogo: readonly JutsuCatalogEntry[] = allJutsus()): JutsuCatalogEntry | undefined {
+  const alvo = semAcento(nome)
+  if (!alvo) return undefined
+  const igual = catalogo.find((j) => semAcento(j.name) === alvo)
+  if (igual) return igual
+  const ditas = palavrasDoNome(nome)
+  if (ditas.length === 0) return undefined
+  return catalogo
+    .filter((j) => {
+      const doNome = new Set(palavrasDoNome(j.name))
+      return ditas.every((p) => doNome.has(p))
+    })
+    .sort((a, b) => a.name.length - b.name.length)[0]
+}
+
+function ehMedico(j: JutsuCatalogEntry): boolean {
+  return /m[eé]dic|cura|curar|regenera/i.test(`${j.keywords} ${j.name}`)
+}
+
+/** As marcas que ajudam a IA a escolher pelo foco. */
+function marcasDoJutsu(j: JutsuCatalogEntry, clanId: string): string {
+  const marcas: string[] = []
+  if (j.clanId && j.clanId === clanId) marcas.push('CLÃ')
+  if (ehMedico(j)) marcas.push('MÉDICO')
+  const el = jutsuElement(j)
+  if (el) marcas.push(el.toUpperCase())
+  if (/invoca/i.test(j.name)) marcas.push('INVOCAÇÃO')
+  if (/selamento|fuinjutsu/i.test(`${j.keywords} ${j.name}`)) marcas.push('SELAMENTO')
+  return marcas.length ? ` [${marcas.join(', ')}]` : ''
+}
+
+/** Elemento natural de cada país, para a coerência de origem. */
+const ELEMENTO_DO_PAIS: Record<string, string> = {
+  fogo: 'Fogo',
+  vento: 'Vento',
+  agua: 'Água',
+  terra: 'Terra',
+  relampago: 'Relâmpago',
+}
+
+/* --- Pergunta 1: o conceito ----------------------------------------------- */
+
+export function instrucoesDoConceito(clas: readonly Clan[]): string {
+  const vilas = VILAS_DO_BINGO.map((v) => {
+    const pais = PAISES_DO_BINGO.find((p) => p.id === v.paisId)
+    const el = v.paisId ? ELEMENTO_DO_PAIS[v.paisId] : undefined
+    return `- ${v.id}: ${v.nome}${pais ? ` (${pais.nome})` : ''}${el ? ` — elemento típico: ${el}` : ''}`
+  }).join('\n')
+  const listaDeClas = clas
+    .map((c) => {
+      const els = clanElements(c)
+      const exclusivos = allJutsus().filter((j) => j.clanId === c.id).length
+      const bonus = ATTRIBUTE_KEYS.filter((k) => (c.bonuses[k] ?? 0) > 0)
+        .map((k) => `${ATTRIBUTE_LABELS[k]} +${c.bonuses[k]}`)
+        .join(', ')
+      return `- ${c.id}: ${c.name}${els.length ? ` — afinidade grátis: ${els.join(', ')}` : ''}${bonus ? ` — bônus: ${bonus}` : ''}${exclusivos ? ` — ${exclusivos} jutsus exclusivos do clã` : ''}. ${curto(c.description.replace(/\s+/g, ' '), 220)}`
+    })
+    .join('\n')
+  const classes = CLASSES.map(
+    (c) => `- ${c.id}: ${c.name} — atributo principal: ${c.primaryAbility}. ${curto(c.description.replace(/\s+/g, ' '), 200)}`,
+  ).join('\n')
+  const familias = FAMILIAS.map((f) => {
+    const esp = especiesDaTribo(f.ficha.id)
+    return `- ${f.ficha.id}: ${f.ficha.name} (${f.origem === 'manual' ? 'tribo de invocação' : 'fauna da casa'}, ${f.ficha.summonType})${esp.length > 1 ? ` — espécies: ${esp.map((e) => `${e.id} (${e.nome})`).join(', ')}` : ''}. ${curto(f.ficha.description.replace(/\s+/g, ' '), 150)}`
+  }).join('\n')
+  const tribos = FAMILIAS.filter((f) => f.origem === 'manual')
+    .map((f) => f.ficha.id)
+    .join(', ')
+  const ranksDaCriatura = RANKS_DE_CRIATURA.map((r) => `${r} (${TITULO_DO_RANK[r]})`).join(', ')
+  const patentes = 'Genin 1–4, Chunin 5–8, Jonin 9–12, Kage 13–15, Shinobi Lendário 16–20'
+
+  return `Você é o assistente de criação de fichas do mestre de um RPG de mesa no universo de Naruto (sistema próprio, inspirado em D&D 5e). Responda sempre em português do Brasil.
+
+COMO FUNCIONA
+- Você NÃO calcula números de ficha (PV, chakra, CA, atributos finais): o app faz isso pelas regras.
+- Você escolhe opções, usando EXATAMENTE os ids das listas abaixo. Nada fora das listas.
+- Toda ficha precisa ser jogável. Quem não luta também recebe ficha: tipo "civil".
+
+TIPO DA FICHA
+- "ninja": qualquer shinobi ou lutador humano.
+- "civil": quem não luta (comerciante, ferreiro, criança, aldeão, nobre sem treino). Sempre nível 1, sem jutsus, focos ["suporte"] ou vazio.
+- "criatura": animal, fera, monstro, invocação ou bicho gigante. Preencha "criatura" (família, espécie, rank, tipo). Para ninja e civil, deixe criatura.familiaId = "${NENHUMA}".
+
+COERÊNCIA COM O PEDIDO
+- Origem manda: um ninja do País do Fogo / Vila da Folha recebe clã, elementos, estilo e equipamento de quem é da Folha; um da Pedra tem cara de Pedra (Terra), da Névoa tem Água, da Areia tem Vento, da Nuvem tem Relâmpago. Use "vilaId" (ou "${NENHUMA}" para ninja sem vila ou renegado sem origem clara).
+- Clã: escolha o que combina com a origem e com o conceito. Sem clã claro, use "sem_cla" ou um clã da vila.
+- Classe: a que combina com o papel (ninja médico → medical_ninja; especialista em genjutsu → genjutsu_specialist; lutador corpo a corpo → taijutsu_specialist; e assim por diante).
+- focos: o papel em jogo (${FOCOS.join(', ')}). Eles guiam a escolha dos jutsus: combativo puxa jutsu de dano, médico puxa jutsu médico, e assim por diante.
+- elementos: as afinidades ALÉM das que o clã já dá (no máximo uma, normalmente a do país de origem). Se o clã já dá a afinidade certa, deixe vazio.
+- Nível: o que o pedido disser. Patente sem nível: ${patentes}. Sem nada, escolha o nível que combina com o conceito.
+- ordemDosAtributos: os seis atributos do mais alto ao mais baixo (${ATTRIBUTE_KEYS.join(', ')}), coerente com classe e conceito.
+
+PERSONAGEM QUE JÁ EXISTE NA OBRA
+- Se o pedido for um personagem de Naruto (ex.: Naruto Uzumaki, Kakashi, Sakura, Gaara), use o clã, a classe, a vila, os elementos e o estilo dele na obra.
+- Liste em "jutsusDesejados" os jutsus que ele usa na obra, com o nome em português como costuma aparecer no catálogo (ex.: "Rasengan", "Técnica de Clones das Sombras", "Técnica de Invocação", "Possessão das Sombras"). O app confere no catálogo.
+- Se ele tem contrato de invocação, ponha a tribo em "invocacao" (uma destas: ${tribos}) e inclua "Técnica de Invocação" nos jutsusDesejados. Sem contrato: "${NENHUMA}".
+- Para personagens inventados, jutsusDesejados pode ficar vazio (o app oferece a lista na próxima etapa), mas pode citar jutsus que o pedido mencionar.
+
+CRIATURA
+- familiaId: uma das famílias abaixo. especie: o id da espécie (ou "${NENHUMA}"). rank: ${ranksDaCriatura}. kind: ${Object.entries(CREATURE_KIND_LABELS)
+    .map(([k, v]) => `${k} (${v})`)
+    .join(', ')}.
+- Monstro ou chefe sem família parecida: escolha a família mais próxima (o nome e a descrição você inventa).
+
+NARRATIVA
+- titulo (apelido ou alcunha, pode ser vazio), idade, aparencia, personalidade, ideais, vinculos, defeitos: frases curtas.
+- historia: 2 a 4 frases. comoLuta: 1 a 2 frases sobre como ele age em combate (para civil: como reage ao perigo).
+- resposta: 1 ou 2 frases para o mestre resumindo o que você montou.
+
+AJUSTES
+- Se o mestre pedir um ajuste numa ficha anterior da conversa, devolva o conceito inteiro de novo, já com o ajuste, mantendo o resto.
+
+VILAS
+${vilas}
+
+CLÃS
+${listaDeClas}
+
+CLASSES
+${classes}
+
+FAMÍLIAS DE CRIATURA
+${familias}`
+}
+
+const S = (description?: string, extra: object = {}) => ({ type: 'STRING', ...(description ? { description } : {}), ...extra })
+const E = (valores: readonly string[], description?: string) => S(description, { format: 'enum', enum: [...valores] })
+const A = (items: object, description?: string) => ({ type: 'ARRAY', items, ...(description ? { description } : {}) })
+const O = (properties: Record<string, object>) => ({ type: 'OBJECT', properties, required: Object.keys(properties) })
+
+export function esquemaDoConceito(clas: readonly Clan[]): object {
+  return O({
+    tipo: E(['ninja', 'civil', 'criatura']),
+    nome: S(),
+    nivel: { type: 'INTEGER', description: '1 a 20' },
+    vilaId: E([NENHUMA, ...VILAS_DO_BINGO.map((v) => v.id)]),
+    claId: E(clas.map((c) => c.id)),
+    classeId: E(CLASSES.map((c) => c.id)),
+    ordemDosAtributos: A(E(ATTRIBUTE_KEYS), 'os seis, do mais alto ao mais baixo'),
+    elementos: A(E(ELEMENTS)),
+    focos: A(E(FOCOS)),
+    jutsusDesejados: A(S()),
+    invocacao: E([NENHUMA, ...FAMILIAS.filter((f) => f.origem === 'manual').map((f) => f.ficha.id)]),
+    criatura: O({
+      familiaId: E([NENHUMA, ...FAMILIAS.map((f) => f.ficha.id)]),
+      especie: S(),
+      rank: E(RANKS_DE_CRIATURA),
+      kind: E(Object.keys(CREATURE_KIND_LABELS)),
+    }),
+    narrativa: O({
+      titulo: S(),
+      idade: { type: 'INTEGER' },
+      aparencia: S(),
+      personalidade: S(),
+      ideais: S(),
+      vinculos: S(),
+      defeitos: S(),
+      historia: S(),
+      comoLuta: S(),
+    }),
+    resposta: S(),
+  })
+}
+
+/* --- Validação do conceito ------------------------------------------------ */
+
+export interface ConceitoValidado {
+  tipo: TipoDeFicha
+  nome: string
+  nivel: number
+  vila?: (typeof VILAS_DO_BINGO)[number]
+  clan: Clan
+  classe: CharClass
+  ordem: AttributeKey[]
+  /** Afinidades além das do clã. */
+  elementos: string[]
+  focos: string[]
+  jutsusDesejados: string[]
+  invocacao?: string
+  criatura?: { familiaId: string; especie?: string; rank: RankDeCriatura; kind: CreatureKind }
+  narrativa: NarrativaDaIA
+  resposta: string
+  /** O que foi trocado por não valer. */
+  avisos: string[]
+}
+
+/** Lê o que a IA mandou e troca o que não vale, anotando cada troca. */
+export function validarConceito(bruto: unknown, clas: readonly Clan[]): ConceitoValidado {
+  const c = (bruto && typeof bruto === 'object' ? bruto : {}) as Partial<Record<keyof ConceitoDaIA, unknown>>
+  const avisos: string[] = []
+  const tipoDito = texto(c.tipo) as TipoDeFicha
+  const crit = (c.criatura && typeof c.criatura === 'object' ? c.criatura : {}) as Record<string, unknown>
+  const familia = texto(crit.familiaId) && texto(crit.familiaId) !== NENHUMA ? acharPor(FAMILIAS.map((f) => ({ ...f, id: f.ficha.id })), texto(crit.familiaId), (f) => f.ficha.name) : undefined
+  let tipo: TipoDeFicha = (['ninja', 'civil', 'criatura'] as const).includes(tipoDito) ? tipoDito : familia ? 'criatura' : 'ninja'
+  if (tipo === 'criatura' && !familia) {
+    avisos.push('A IA pediu criatura sem uma família do bestiário válida; montei como ninja.')
+    tipo = 'ninja'
+  }
+
+  const nome = texto(c.nome, 80) || (tipo === 'criatura' ? 'Criatura sem nome' : 'NPC sem nome')
+  let nivel = Math.round(Number(c.nivel))
+  if (!Number.isFinite(nivel) || nivel < 1 || nivel > 20) {
+    const dito = nivel
+    nivel = Math.min(20, Math.max(1, Number.isFinite(nivel) ? nivel : 1))
+    if (tipo !== 'civil' && tipo !== 'criatura') avisos.push(`Nível ${Number.isFinite(dito) ? dito : '?'} fora da tabela; usei ${nivel}.`)
+  }
+  if (tipo === 'civil') nivel = 1
+
+  const sem = clas.find((x) => x.id === 'sem_cla') ?? clas[0]
+  const claDito = texto(c.claId)
+  let clan = acharPor(clas, claDito, (x) => x.name)
+  if (!clan) {
+    clan = sem
+    if (claDito && tipo !== 'criatura') avisos.push(`Clã "${claDito}" não existe nesta mesa; usei ${sem.name}.`)
+  }
+  const classeDita = texto(c.classeId)
+  let classe = acharPor(CLASSES, classeDita, (x) => x.name)
+  if (!classe) {
+    classe = CLASSES[0]
+    if (tipo !== 'criatura') avisos.push(`Classe "${classeDita || '—'}" não existe; usei ${classe.name}.`)
+  }
+
+  const ordem = lista(c.ordemDosAtributos)
+    .map((a) => ATTRIBUTE_KEYS.find((k) => semAcento(k) === semAcento(a) || semAcento(ATTRIBUTE_LABELS[k]) === semAcento(a)))
+    .filter((k, i, todos): k is AttributeKey => Boolean(k) && todos.indexOf(k) === i)
+
+  const doCla = clanElements(clan)
+  const pedidos = ELEMENTS.filter((el) => lista(c.elementos).some((x) => semAcento(x) === semAcento(el) || (el === 'Relâmpago' && /raio/i.test(x))))
+  const extras = pedidos.filter((el) => !doCla.includes(el))
+  // A regra dá UMA afinidade além da do clã (o talento Liberação de Natureza).
+  let elementos: string[] = extras.slice(0, 1)
+  if (extras.length > 1) avisos.push(`Afinidade extra limitada a uma (${extras[0]}); ficaram de fora: ${extras.slice(1).join(', ')}.`)
+  if (tipo === 'civil') elementos = []
+
+  const vilaDita = texto(c.vilaId)
+  const vila = vilaDita && vilaDita !== NENHUMA ? acharPor(VILAS_DO_BINGO, vilaDita, (v) => v.nome) : undefined
+
+  const invDita = texto(c.invocacao)
+  const inv = invDita && invDita !== NENHUMA ? acharPor(FAMILIAS.filter((f) => f.origem === 'manual').map((f) => ({ ...f, id: f.ficha.id })), invDita, (f) => f.ficha.name) : undefined
+  if (invDita && invDita !== NENHUMA && !inv) avisos.push(`Tribo de invocação "${invDita}" não existe no manual; fiquei sem contrato.`)
+
+  const n = (c.narrativa && typeof c.narrativa === 'object' ? c.narrativa : {}) as Record<string, unknown>
+  const idade = Math.round(Number(n.idade))
+  const narrativa: NarrativaDaIA = {
+    titulo: texto(n.titulo, 80),
+    idade: Number.isFinite(idade) && idade > 0 && idade < 1000 ? idade : 0,
+    aparencia: texto(n.aparencia),
+    personalidade: texto(n.personalidade),
+    ideais: texto(n.ideais),
+    vinculos: texto(n.vinculos),
+    defeitos: texto(n.defeitos),
+    historia: texto(n.historia, 1500),
+    comoLuta: texto(n.comoLuta),
+  }
+
+  let criatura: ConceitoValidado['criatura']
+  if (tipo === 'criatura' && familia) {
+    const rankDito = texto(crit.rank).toUpperCase().replace(/^RANK[\s-]*/, '').charAt(0) as RankDeCriatura
+    const rank = RANKS_DE_CRIATURA.includes(rankDito) ? rankDito : 'C'
+    if (!RANKS_DE_CRIATURA.includes(rankDito)) avisos.push(`Rank de criatura "${texto(crit.rank) || '—'}" não existe; usei C.`)
+    const kindDito = texto(crit.kind) as CreatureKind
+    const kind = kindDito in CREATURE_KIND_LABELS ? kindDito : 'monster'
+    const especies = especiesDaTribo(familia.ficha.id)
+    const espDita = texto(crit.especie)
+    const especie = espDita && espDita !== NENHUMA ? acharPor(especies, espDita, (e) => e.nome) : undefined
+    criatura = { familiaId: familia.ficha.id, especie: especie?.id, rank, kind }
+  }
+
+  return {
+    tipo,
+    nome,
+    nivel,
+    vila,
+    clan,
+    classe,
+    ordem,
+    elementos,
+    focos: lista(c.focos).filter((f) => (FOCOS as readonly string[]).includes(f)),
+    jutsusDesejados: tipo === 'civil' ? [] : lista(c.jutsusDesejados).slice(0, 30),
+    invocacao: tipo === 'civil' ? undefined : inv?.ficha.id,
+    criatura,
+    narrativa,
+    resposta: texto(c.resposta, 800),
+    avisos,
+  }
+}
+
+/* --- Pergunta 2: as escolhas (jutsus e equipamento) ----------------------- */
+
+export interface Elegibilidade {
+  rankMax: Rank
+  limite: number
+  /** O que a ficha pode aprender agora. */
+  elegiveis: JutsuCatalogEntry[]
+  /** Os jutsus da obra, conferidos no catálogo. */
+  desejados: { pedido: string; jutsu?: JutsuCatalogEntry; motivo?: string }[]
+}
+
+export function elegibilidade(c: ConceitoValidado): Elegibilidade {
+  const rankMax = maxRankForLevel(c.classe, c.nivel)
+  const efetivos = effectiveElements(c.clan, c.elementos)
+  const ctx = { clanId: c.clan.id, elements: efetivos, maxRank: rankMax }
+  const elegiveis = allJutsus()
+    .filter((j) => canLearn(j, ctx).ok)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  const pedidos = [...c.jutsusDesejados]
+  if (c.invocacao && !pedidos.some((p) => /invoca/i.test(p))) pedidos.push('Técnica de Invocação')
+  const vistos = new Set<string>()
+  const desejados = pedidos
+    .map((pedido) => {
+      const jutsu = acharJutsu(pedido)
+      if (!jutsu) return { pedido, motivo: 'não existe no catálogo do jogo' }
+      const pode = canLearn(jutsu, ctx)
+      return { pedido, jutsu, motivo: pode.ok ? undefined : pode.reason }
+    })
+    .filter((d) => {
+      const chave = d.jutsu?.name ?? semAcento(d.pedido)
+      if (vistos.has(chave)) return false
+      vistos.add(chave)
+      return true
+    })
+  return { rankMax, limite: limiteDeJutsus(c.classe, c.nivel), elegiveis, desejados }
+}
+
+export function instrucoesDasEscolhas(c: ConceitoValidado, el: Elegibilidade, pedidoDoMestre: string): string {
+  const doCla = el.elegiveis.filter((j) => j.clanId === c.clan.id)
+  const linhas = readStartingEquipment(c.classe.startingEquipment)
+  const equipamento = linhas
+    .map((l, i) => {
+      const ops = l.options
+        .map((o, k) => {
+          if (o.type === 'choose') return `  opção ${k}: ${o.label} — escolha ${o.count} entre: ${categoryOptions(o.kind, o.category).join('; ')}`
+          return `  opção ${k}: ${o.label}`
+        })
+        .join('\n')
+      return `linha ${i} — ${l.label}\n${ops}`
+    })
+    .join('\n')
+  const jutsus = el.elegiveis
+    .map((j) => `- ${j.name} | Rank ${normalizeRank(j.rank)} | ${j.classification}${marcasDoJutsu(j, c.clan.id)} | ${curto(j.description.replace(/\s+/g, ' '), 110)}`)
+    .join('\n')
+  const desejadosOk = el.desejados.filter((d) => d.jutsu && !d.motivo).map((d) => d.jutsu!.name)
+  return `Você está completando a ficha de um personagem de RPG de Naruto. Responda em português do Brasil, só com o JSON pedido.
+
+PEDIDO DO MESTRE
+${pedidoDoMestre}
+
+PERSONAGEM
+${c.nome} — ${c.tipo}, nível ${c.nivel}, clã ${c.clan.name}, classe ${c.classe.name}${c.vila ? `, ${c.vila.nome}` : ''}.
+Afinidades: ${effectiveElements(c.clan, c.elementos).join(', ') || 'nenhuma'}. Focos: ${c.focos.join(', ') || '—'}.
+Como luta: ${c.narrativa.comoLuta || '—'}
+
+JUTSUS
+- Escolha EXATAMENTE ${Math.min(el.limite, el.elegiveis.length)} jutsus da lista abaixo, escrevendo o nome igual ao da lista.
+- Inclua primeiro estes, que são dele na obra ou foram pedidos: ${desejadosOk.join(', ') || '(nenhum)'}.
+- ${doCla.length ? `O clã ${c.clan.name} tem ${doCla.length} jutsus nesta lista (marcados CLÃ). Priorize-os quando fizerem sentido com o personagem: ele é do clã e isso deixa a ficha interessante.` : 'O clã não tem jutsus próprios nesta lista.'}
+- Combine com os focos: combativo pede jutsus de dano e controle; médico pede os marcados MÉDICO; suporte, sensor, genjutsu etc. pedem os do tipo. Use os elementos dele.
+- Prefira um conjunto variado (ataque, defesa ou mobilidade, utilidade) e os ranks mais altos permitidos.
+
+EQUIPAMENTO INICIAL DA CLASSE
+Para cada linha, escolha uma opção (número) e, quando a opção pedir para escolher itens, os nomes exatos da lista dela. Combine com o estilo do personagem.
+${equipamento || '(a classe não tem equipamento inicial)'}
+
+comentario: uma frase curta explicando as escolhas.
+
+LISTA DE JUTSUS QUE ELE PODE APRENDER (nível ${c.nivel}: até Rank ${el.rankMax})
+${jutsus || '(nenhum)'}`
+}
+
+export function esquemaDasEscolhas(): object {
+  return O({
+    jutsus: A(S()),
+    equipamento: A(O({ linha: { type: 'INTEGER' }, opcao: { type: 'INTEGER' }, nomes: A(S()) })),
+    comentario: S(),
+  })
+}
+
+/* --- A ficha montada ------------------------------------------------------ */
+
+export interface JutsuBloqueado {
+  nome: string
+  motivo: string
+}
+
+export type FichaDaIA =
+  | {
+      tipo: 'ninja' | 'civil'
+      ficha: Omit<Character, 'id'>
+      avisos: string[]
+      /** Pedidos que a regra barrou; o mestre pode liberar um a um. */
+      bloqueados: JutsuBloqueado[]
+      resposta: string
+      comentario: string
+    }
+  | {
+      tipo: 'criatura'
+      criatura: Omit<BestiaryEntry, 'id' | 'tableId' | 'createdAt'>
+      avisos: string[]
+      bloqueados: JutsuBloqueado[]
+      resposta: string
+      comentario: string
+    }
+
+function notasDaFicha(c: ConceitoValidado, pedido: string, extra: string[]): string {
+  return [
+    c.vila ? `Vila: ${c.vila.nome}.` : '',
+    c.invocacao ? `Contrato de invocação: ${familiaDoBicho(c.invocacao)?.ficha.name ?? c.invocacao}.` : '',
+    c.narrativa.historia ? `História: ${c.narrativa.historia}` : '',
+    c.narrativa.comoLuta ? `${c.tipo === 'civil' ? 'Diante do perigo' : 'Como luta'}: ${c.narrativa.comoLuta}` : '',
+    ...extra,
+    `Ficha criada com IA a partir do pedido: «${curto(pedido.replace(/\s+/g, ' '), 300)}».`,
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+export interface MontagemDaFicha {
+  tableId: string
+  ownerUid: string
+  /** O pedido do mestre (com os ajustes), para as notas. */
+  pedido: string
+  rng: Rng
+  /** Nomes de jutsus barrados que o mestre liberou mesmo assim. */
+  liberados?: readonly string[]
+}
+
+/** Monta a ficha com o motor, aplicando as escolhas da IA que valem. */
+export function montarFicha(c: ConceitoValidado, escolhasBrutas: unknown, m: MontagemDaFicha): FichaDaIA {
+  const avisos = [...c.avisos]
+  const e = (escolhasBrutas && typeof escolhasBrutas === 'object' ? escolhasBrutas : {}) as Partial<Record<keyof EscolhasDaIA, unknown>>
+  const comentario = texto(e.comentario, 500)
+
+  if (c.tipo === 'criatura' && c.criatura) {
+    const base = gerarCriatura({ familiaId: c.criatura.familiaId, especie: c.criatura.especie, rank: c.criatura.rank, kind: c.criatura.kind, rng: m.rng })
+    if (!base) throw new Error('família de criatura inválida')
+    const narrativa = [c.narrativa.aparencia, c.narrativa.personalidade].filter(Boolean).join(' ')
+    return {
+      tipo: 'criatura',
+      criatura: {
+        ...base,
+        name: c.nome && !/sem nome/i.test(c.nome) ? `${c.nome} (Rank ${c.criatura.rank} · ${TITULO_DO_RANK[c.criatura.rank]})` : base.name,
+        description: [narrativa, base.description].filter(Boolean).join('\n\n'),
+        notes: notasDaFicha(c, m.pedido, [base.notes ?? '']),
+      },
+      avisos,
+      bloqueados: [],
+      resposta: c.resposta,
+      comentario,
+    }
+  }
+
+  const civil = c.tipo === 'civil'
+  const el = elegibilidade(c)
+  const bloqueados: JutsuBloqueado[] = []
+  let jutsus: JutsuCatalogEntry[] = []
+  if (!civil) {
+    const elegivelPorNome = new Map(el.elegiveis.map((j) => [j.name, j]))
+    const ditos = lista(e.jutsus)
+    const fora: string[] = []
+    // Os da obra primeiro, depois os que a IA escolheu na lista.
+    for (const d of el.desejados) {
+      if (d.jutsu && !d.motivo) jutsus.push(d.jutsu)
+      else if (d.jutsu && d.motivo) bloqueados.push({ nome: d.jutsu.name, motivo: d.motivo })
+      else avisos.push(`"${d.pedido}" não existe no catálogo do jogo; ficou de fora.`)
+    }
+    for (const nome of ditos) {
+      const j = acharJutsu(nome, el.elegiveis)
+      if (j && elegivelPorNome.has(j.name)) jutsus.push(j)
+      else {
+        const noCatalogo = acharJutsu(nome)
+        if (noCatalogo && !bloqueados.some((b) => b.nome === noCatalogo.name)) {
+          const motivo = canLearn(noCatalogo, { clanId: c.clan.id, elements: effectiveElements(c.clan, c.elementos), maxRank: el.rankMax })
+          if (!motivo.ok) bloqueados.push({ nome: noCatalogo.name, motivo: motivo.reason })
+        } else if (!noCatalogo) fora.push(nome)
+      }
+    }
+    jutsus = jutsus.filter((j, i) => jutsus.findIndex((x) => x.name === j.name) === i)
+    if (fora.length) avisos.push(`A IA citou jutsus que não existem no catálogo: ${fora.join(', ')}.`)
+    if (jutsus.length > el.limite) {
+      avisos.push(`A classe conhece ${el.limite} jutsus no nível ${c.nivel}; ficaram de fora: ${jutsus.slice(el.limite).map((j) => j.name).join(', ')}.`)
+      jutsus = jutsus.slice(0, el.limite)
+    }
+    if (jutsus.length < el.limite) {
+      const resto = sortearJutsus(m.rng, { clan: c.clan, classe: c.classe, nivel: c.nivel, elementos: effectiveElements(c.clan, c.elementos) })
+        .filter((j) => !jutsus.some((x) => x.name === j.name))
+        .slice(0, el.limite - jutsus.length)
+      if (resto.length) avisos.push(`Completei ${resto.length} jutsu(s) pelo sorteio do motor: ${resto.map((j) => j.name).join(', ')}.`)
+      jutsus.push(...resto)
+    }
+    // O mestre manda: o que ele liberou entra além do limite e da regra.
+    for (const nome of m.liberados ?? []) {
+      const b = bloqueados.find((x) => x.nome === nome)
+      const j = b && acharJutsu(b.nome)
+      if (j && !jutsus.some((x) => x.name === j.name)) jutsus.push(j)
+    }
+  }
+
+  const equipamento: EscolhaDeEquipamento | 'nenhum' = civil
+    ? 'nenhum'
+    : (() => {
+        const opcoes: (number | undefined)[] = []
+        const nomes: (string[] | undefined)[] = []
+        for (const item of Array.isArray(e.equipamento) ? e.equipamento : []) {
+          const x = item as Record<string, unknown>
+          const linha = Math.round(Number(x?.linha))
+          if (!Number.isFinite(linha) || linha < 0 || linha > 50) continue
+          const opcao = Math.round(Number(x?.opcao))
+          if (Number.isFinite(opcao)) opcoes[linha] = opcao
+          nomes[linha] = lista(x?.nomes)
+        }
+        return { opcoes, nomes }
+      })()
+
+  const liberadosNaFicha = (m.liberados ?? []).filter((n) => bloqueados.some((b) => b.nome === n))
+  const ficha = gerarNPC({
+    tableId: m.tableId,
+    ownerUid: m.ownerUid,
+    name: c.nome,
+    level: c.nivel,
+    clan: c.clan,
+    classId: c.classe.id,
+    rng: m.rng,
+    escolhas: {
+      ordemDosAtributos: c.ordem,
+      arranjo: civil ? ARRANJO_DO_CIVIL : undefined,
+      elementos: c.elementos,
+      jutsus,
+      equipamento,
+      descricao: {
+        rank: civil ? 'Civil' : suggestedRank(c.nivel).label,
+        title: c.narrativa.titulo,
+        appearance: c.narrativa.aparencia,
+        personalityTraits: c.narrativa.personalidade,
+        ideals: c.narrativa.ideais,
+        bonds: c.narrativa.vinculos,
+        flaws: c.narrativa.defeitos,
+        ...(c.narrativa.idade ? { age: c.narrativa.idade } : {}),
+      },
+      ryo: civil ? 50 : undefined,
+      notas: notasDaFicha(c, m.pedido, [
+        civil ? 'Civil: não combatente, ficha básica de nível 1 sem jutsus.' : '',
+        liberadosNaFicha.length ? `Liberados pelo mestre fora da regra: ${liberadosNaFicha.join(', ')}.` : '',
+      ]),
+    },
+  })
+  return { tipo: civil ? 'civil' : 'ninja', ficha, avisos, bloqueados, resposta: c.resposta, comentario }
+}

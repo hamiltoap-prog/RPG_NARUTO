@@ -8,6 +8,7 @@ import { LogFeed } from '../components/LogFeed'
 import { MissionBoard } from '../components/MissionBoard'
 import { NovoNpcSimples, NpcManager, pastasDosNpcs } from '../components/NpcManager'
 import { CriacaoRapidaNPC } from '../components/CriacaoRapidaNPC'
+import { CriarComIA } from '../components/CriarComIA'
 import { PendingRequestsPanel } from '../components/PendingRequestsPanel'
 import { CharacterCreate } from './CharacterCreate'
 import { BestiaryPanel } from '../components/BestiaryPanel'
@@ -48,7 +49,7 @@ import { PainelDeTestes } from '../components/chamadas/PainelDeTestes'
 import { AtalhosDaMesa } from '../components/AtalhosDaMesa'
 import { Icone } from '../components/Icone'
 
-type Tab = 'personagens' | 'combate' | 'npcs' | 'bestiario' | 'bingo' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'testes' | 'pedidos' | 'config'
+type Tab = 'personagens' | 'combate' | 'npcs' | 'ia' | 'bestiario' | 'bingo' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'testes' | 'pedidos' | 'config'
 
 export function GMDashboard({ table }: { table: GameTable }) {
   const [characters, setCharacters] = useState<Character[]>([])
@@ -171,6 +172,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
             ['personagens', `Personagens (${jogadores.length})`],
             ['combate', 'Combate'],
             ['npcs', `NPCs (${npcs.length + fichasDeNPC.length})`],
+            ['ia', 'Criar com IA'],
             ['bestiario', 'Bestiário'],
             ['bingo', 'Bingo Book'],
             ['clas', 'Clãs'],
@@ -381,6 +383,20 @@ export function GMDashboard({ table }: { table: GameTable }) {
       )}
 
       {tab === 'missoes' && <MissionBoard tableId={table.id} missions={missions} asGM />}
+
+      {tab === 'ia' && (
+        <CriarComIA
+          table={table}
+          clans={allClans(customClans)}
+          pastasDeNpc={pastasDosNpcs(npcsDaMesa, fichasDeNPC)}
+          onAbrirFicha={(id) => {
+            setTab('npcs')
+            setNpcAbertoId(id)
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }}
+          onAbrirBestiario={() => setTab('bestiario')}
+        />
+      )}
 
       {tab === 'bestiario' && <BestiaryPanel table={table} />}
 

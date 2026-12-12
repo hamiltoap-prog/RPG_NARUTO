@@ -168,7 +168,7 @@ export function CriacaoRapidaNPC({
   )
 }
 
-function PreviaDaFicha({ ficha, clan }: { ficha: Omit<Character, 'id'>; clan?: Clan }) {
+export function PreviaDaFicha({ ficha, clan }: { ficha: Omit<Character, 'id'>; clan?: Clan }) {
   const classe = CLASSES.find((c) => c.id === ficha.classId)
   return (
     <div className="plaque flex flex-col gap-1.5 rounded-lg p-3 text-xs" data-previa-npc>

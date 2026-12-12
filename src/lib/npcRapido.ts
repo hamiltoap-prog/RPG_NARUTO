@@ -16,7 +16,7 @@ import {
 } from './jutsuAccess'
 import { newId } from './id'
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS } from '../types'
-import type { AttributeKey, Attributes, Character, CharClass, Clan, Jutsu, JutsuCatalogEntry } from '../types'
+import type { AttributeKey, Attributes, Character, CharacterDescription, CharClass, Clan, Jutsu, JutsuCatalogEntry } from '../types'
 
 /**
  * Criação rápida de NPC com ficha completa.
@@ -45,7 +45,9 @@ import type { AttributeKey, Attributes, Character, CharClass, Clan, Jutsu, Jutsu
 
 export type Rng = () => number
 
-const ARRANJO_PADRAO = [15, 14, 13, 12, 10, 8]
+export const ARRANJO_PADRAO = [15, 14, 13, 12, 10, 8]
+/** Quem não é ninja de combate: ainda joga, mas mais fraco que o arranjo padrão. */
+export const ARRANJO_DO_CIVIL = [12, 11, 10, 10, 9, 8]
 const ARRANJO_POR_NOME: Record<string, AttributeKey> = Object.fromEntries(
   ATTRIBUTE_KEYS.map((k) => [semAcento(ATTRIBUTE_LABELS[k]), k]),
 ) as Record<string, AttributeKey>
@@ -172,6 +174,12 @@ export function detalhesDoJutsu(entry: JutsuCatalogEntry): string {
     .join('\n')
 }
 
+/** Quantos jutsus a ficha conhece naquele nível. */
+export function limiteDeJutsus(classe: CharClass, nivel: number): number {
+  // Sem número na tabela da classe, um punhado proporcional ao nível.
+  return jutsusKnownForLevel(classe, nivel) || Math.min(12, 3 + Math.ceil(nivel / 2))
+}
+
 /** Os jutsus do NPC: um terço do clã (quando há), o resto no estilo da classe. */
 export function sortearJutsus(
   rng: Rng,
@@ -179,8 +187,7 @@ export function sortearJutsus(
 ): JutsuCatalogEntry[] {
   const rankMax = maxRankForLevel(ctx.classe, ctx.nivel)
   const elegiveis = eligibleJutsus({ clanId: ctx.clan.id, elements: ctx.elementos, maxRank: rankMax })
-  // Sem número na tabela da classe, um punhado proporcional ao nível.
-  const limite = jutsusKnownForLevel(ctx.classe, ctx.nivel) || Math.min(12, 3 + Math.ceil(ctx.nivel / 2))
+  const limite = limiteDeJutsus(ctx.classe, ctx.nivel)
   const doCla = elegiveis.filter((j) => j.clanId === ctx.clan.id)
   const outros = elegiveis.filter((j) => j.clanId !== ctx.clan.id)
   const escolhidos: JutsuCatalogEntry[] = []
@@ -204,23 +211,58 @@ export function sortearJutsus(
   return escolhidos
 }
 
+/**
+ * O que já foi decidido no equipamento inicial: a alternativa de cada linha
+ * (índice em `readStartingEquipment`) e, nas vagas abertas ("1 arma
+ * simples"), os nomes do catálogo. O que faltar ou não valer é sorteado.
+ */
+export interface EscolhaDeEquipamento {
+  opcoes?: (number | undefined)[]
+  nomes?: (string[] | undefined)[]
+}
+
 /** Uma alternativa por linha do equipamento inicial, com as vagas abertas preenchidas. */
-function sortearEquipamento(rng: Rng, c: CharClass) {
+function sortearEquipamento(rng: Rng, c: CharClass, escolha?: EscolhaDeEquipamento) {
   const picks: StartingPick[] = []
   const avulsos: { name: string; quantity: number }[] = []
-  for (const linha of readStartingEquipment(c.startingEquipment)) {
-    const op = sortear(rng, linha.options)
-    if (!op) continue
+  readStartingEquipment(c.startingEquipment).forEach((linha, i) => {
+    const pedida = escolha?.opcoes?.[i]
+    const op = pedida !== undefined && linha.options[pedida] ? linha.options[pedida] : sortear(rng, linha.options)
+    if (!op) return
     if (op.type === 'items') picks.push(...op.picks)
     else if (op.type === 'choose') {
       const opcoes = categoryOptions(op.kind, op.category)
-      for (let i = 0; i < op.count && opcoes.length > 0; i++) {
-        const nome = sortear(rng, opcoes)
+      const ditos = (escolha?.nomes?.[i] ?? [])
+        .map((n) => opcoes.find((o) => semAcento(o) === semAcento(n)))
+        .filter((n): n is string => Boolean(n))
+      for (let k = 0; k < op.count && opcoes.length > 0; k++) {
+        const nome = ditos[k] ?? sortear(rng, opcoes)
         picks.push({ kind: op.kind, name: nome, quantity: bundleSize(nome) })
       }
     } else avulsos.push({ name: unitName(op.label.replace(/^\d+\s*/, '')), quantity: op.count })
-  }
+  })
   return applyStartingPicks(picks, avulsos)
+}
+
+/**
+ * Escolhas já feitas por quem pediu a ficha (o mestre ou o assistente de IA).
+ * Cada uma é opcional: o que vier vazio segue o sorteio de sempre. As contas
+ * (PV, chakra, CA, PR) continuam sendo do motor — nunca de quem escolheu.
+ */
+export interface EscolhasDoNPC {
+  /** Do atributo mais alto ao mais baixo. Faltando algum, o resto é completado. */
+  ordemDosAtributos?: AttributeKey[]
+  /** Os seis valores do arranjo; padrão 15, 14, 13, 12, 10, 8. */
+  arranjo?: number[]
+  /** Afinidades além das do clã (a "Liberação de Natureza"). */
+  elementos?: string[]
+  /** A lista final de jutsus; vazia = sem jutsus. */
+  jutsus?: JutsuCatalogEntry[]
+  /** 'nenhum' = sem o equipamento inicial da classe (o civil). */
+  equipamento?: EscolhaDeEquipamento | 'nenhum'
+  descricao?: Partial<CharacterDescription>
+  notas?: string
+  ryo?: number
 }
 
 export interface PedidoDeNPC {
@@ -232,6 +274,7 @@ export interface PedidoDeNPC {
   /** Classe escolhida pelo mestre; sem ela, sorteada pela afinidade com o clã. */
   classId?: string
   rng?: Rng
+  escolhas?: EscolhasDoNPC
 }
 
 export function gerarNPC(p: PedidoDeNPC): Omit<Character, 'id'> {
@@ -240,10 +283,15 @@ export function gerarNPC(p: PedidoDeNPC): Omit<Character, 'id'> {
   const classe =
     CLASSES.find((c) => c.id === p.classId) ?? sortearComPeso(rng, CLASSES, (c) => afinidadeClaClasse(p.clan, c)) ?? CLASSES[0]
 
+  const e = p.escolhas ?? {}
+
   // Atributos: arranjo padrão na ordem da classe, depois os aumentos do nível.
-  const ordem = ordemDosAtributos(rng, classe)
+  const sorteada = ordemDosAtributos(rng, classe)
+  const pedida = (e.ordemDosAtributos ?? []).filter((k, i, a) => ATTRIBUTE_KEYS.includes(k) && a.indexOf(k) === i)
+  const ordem = [...pedida, ...sorteada.filter((k) => !pedida.includes(k))]
+  const arranjo = e.arranjo?.length === 6 ? [...e.arranjo].sort((a, b) => b - a) : ARRANJO_PADRAO
   const base = {} as Attributes
-  ordem.forEach((k, i) => (base[k] = ARRANJO_PADRAO[i] ?? 10))
+  ordem.forEach((k, i) => (base[k] = arranjo[i] ?? 10))
   const atributos = totalAttributes(base, p.clan)
   for (let n = aumentosDeAtributo(classe, nivel); n > 0; n--) {
     const alvo = ordem.find((k) => atributos[k] < 20)
@@ -252,12 +300,19 @@ export function gerarNPC(p: PedidoDeNPC): Omit<Character, 'id'> {
   }
 
   // Afinidade: a do clã vem de graça; sem nenhuma, uma sorteada (a "Liberação de Natureza").
-  const elementos = clanElements(p.clan).length > 0 ? [] : [sortear(rng, ELEMENTS)]
+  const pedidos = e.elementos ? ELEMENTS.filter((el) => e.elementos!.some((x) => semAcento(x) === semAcento(el))) : undefined
+  const elementos = pedidos
+    ? pedidos.filter((el) => !clanElements(p.clan).includes(el))
+    : clanElements(p.clan).length > 0
+      ? []
+      : [sortear(rng, ELEMENTS)]
   const efetivos = effectiveElements(p.clan, elementos)
 
   const derivados = calculateDerivedStats(atributos, classe, nivel)
-  const equipamento = sortearEquipamento(rng, classe)
-  const jutsus: Jutsu[] = sortearJutsus(rng, { clan: p.clan, classe, nivel, elementos: efetivos }).map((j) => ({
+  const equipamento =
+    e.equipamento === 'nenhum' ? applyStartingPicks([]) : sortearEquipamento(rng, classe, e.equipamento)
+  const daLista = e.jutsus ?? sortearJutsus(rng, { clan: p.clan, classe, nivel, elementos: efetivos })
+  const jutsus: Jutsu[] = daLista.map((j) => ({
     id: newId(),
     name: j.name,
     details: detalhesDoJutsu(j),
@@ -294,6 +349,7 @@ export function gerarNPC(p: PedidoDeNPC): Omit<Character, 'id'> {
       ideals: '',
       bonds: '',
       flaws: '',
+      ...e.descricao,
     },
     equipment: equipamento.equipment,
     weapons: equipamento.weapons,
@@ -302,8 +358,8 @@ export function gerarNPC(p: PedidoDeNPC): Omit<Character, 'id'> {
     proficiencies: [...p.clan.skillProficiencies],
     condition: 'Normal',
     imageUrl: '',
-    ryo: averageStartingWealth(classe.startingWealth),
-    notes: 'Ficha criada pela criação rápida de NPC.',
+    ryo: e.ryo ?? averageStartingWealth(classe.startingWealth),
+    notes: e.notas ?? 'Ficha criada pela criação rápida de NPC.',
     createdAt: agora,
     updatedAt: agora,
     isAlive: true,
