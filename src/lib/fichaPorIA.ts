@@ -11,6 +11,7 @@ import type { RankDeCriatura } from './criaturaRapida'
 import { especiesDaTribo } from './especies'
 import { suggestedRank } from '../data/ranks'
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, CREATURE_KIND_LABELS } from '../types'
+import type { PerfilBingo, RelacaoBingo } from './bingo'
 import type { AttributeKey, BestiaryEntry, Character, CharClass, Clan, CreatureKind, JutsuCatalogEntry } from '../types'
 
 /**
@@ -67,6 +68,22 @@ export interface NarrativaDaIA {
   comoLuta: string
 }
 
+/** Quem já existe na mesa e pode ser citado no pedido ("filho do Gaara"). */
+export interface PersonagemDaMesa {
+  /** chaveDoAlvo do Bingo Book: "character_x", "npc_y", "criatura_z". */
+  chave: string
+  nome: string
+  grupo: string
+  vila?: string
+}
+
+export interface BingoDaIA {
+  patente: string
+  especialidade: string
+  notas: string
+  relacoes: { alvo: string; tipo: string; tipoDoOutroLado: string }[]
+}
+
 export interface ConceitoDaIA {
   tipo: TipoDeFicha
   nome: string
@@ -81,6 +98,8 @@ export interface ConceitoDaIA {
   invocacao: string
   criatura: { familiaId: string; especie: string; rank: string; kind: string }
   narrativa: NarrativaDaIA
+  paisId: string
+  bingo: BingoDaIA
   /** Uma ou duas frases para o mestre, explicando as escolhas. */
   resposta: string
 }
@@ -174,7 +193,7 @@ const ELEMENTO_DO_PAIS: Record<string, string> = {
 
 /* --- Pergunta 1: o conceito ----------------------------------------------- */
 
-export function instrucoesDoConceito(clas: readonly Clan[]): string {
+export function instrucoesDoConceito(clas: readonly Clan[], existentes: readonly PersonagemDaMesa[] = []): string {
   const vilas = VILAS_DO_BINGO.map((v) => {
     const pais = PAISES_DO_BINGO.find((p) => p.id === v.paisId)
     const el = v.paisId ? ELEMENTO_DO_PAIS[v.paisId] : undefined
@@ -201,6 +220,11 @@ export function instrucoesDoConceito(clas: readonly Clan[]): string {
     .map((f) => f.ficha.id)
     .join(', ')
   const ranksDaCriatura = RANKS_DE_CRIATURA.map((r) => `${r} (${TITULO_DO_RANK[r]})`).join(', ')
+  const paises = PAISES_DO_BINGO.map((p) => `${p.id} (${p.nome})`).join(', ')
+  const daMesa = existentes
+    .slice(0, 300)
+    .map((x) => `- ${x.chave}: ${x.nome} (${x.grupo}${x.vila ? `, ${x.vila}` : ''})`)
+    .join('\n')
   const patentes = 'Genin 1–4, Chunin 5–8, Jonin 9–12, Kage 13–15, Shinobi Lendário 16–20'
 
   return `Você é o assistente de criação de fichas do mestre de um RPG de mesa no universo de Naruto (sistema próprio, inspirado em D&D 5e). Responda sempre em português do Brasil.
@@ -241,6 +265,14 @@ NARRATIVA
 - historia: 2 a 4 frases. comoLuta: 1 a 2 frases sobre como ele age em combate (para civil: como reage ao perigo).
 - resposta: 1 ou 2 frases para o mestre resumindo o que você montou.
 
+BINGO BOOK (o dossiê que os ninjas têm uns dos outros)
+- paisId: o país de origem (${paises}) ou "${NENHUMA}". Com vila, o país da vila.
+- bingo.patente: só se for diferente da patente pelo nível ou mais específica (ANBU, Nukenin, Sannin, Tokubetsu Jonin, Civil...); senão vazio.
+- bingo.especialidade: o que o define em combate em poucas palavras (Sensor, Médico, Marionetista, Usuário de Rasengan...).
+- bingo.notas: 1 a 3 frases do que se sabe dele, como num dossiê ninja: reputação, feitos, perigo, recompensa se for procurado.
+- bingo.relacoes: os vínculos com quem JÁ EXISTE NA MESA (lista abaixo). Use só chaves da lista. tipo = o que o outro é para o novo personagem ("pai", "sensei", "rival", "irmão", "aluno", "companheiro de equipe"...); tipoDoOutroLado = o que o novo personagem é para o outro ("filho", "aluno", "rival"...). Se o pedido cita alguém da lista, crie a relação. Sem ninguém citado, deixe vazio.
+- Se o pedido cita alguém da mesa, use o que faz sentido dele (mesma vila de um irmão, por exemplo).
+
 AJUSTES
 - Se o mestre pedir um ajuste numa ficha anterior da conversa, devolva o conceito inteiro de novo, já com o ajuste, mantendo o resto.
 
@@ -254,7 +286,10 @@ CLASSES
 ${classes}
 
 FAMÍLIAS DE CRIATURA
-${familias}`
+${familias}
+
+PERSONAGENS QUE JÁ EXISTEM NA MESA (chave: nome)
+${daMesa || '(nenhum ainda)'}`
 }
 
 const S = (description?: string, extra: object = {}) => ({ type: 'STRING', ...(description ? { description } : {}), ...extra })
@@ -263,6 +298,7 @@ const A = (items: object, description?: string) => ({ type: 'ARRAY', items, ...(
 const O = (properties: Record<string, object>) => ({ type: 'OBJECT', properties, required: Object.keys(properties) })
 
 export function esquemaDoConceito(clas: readonly Clan[]): object {
+  const paises = [NENHUMA, ...PAISES_DO_BINGO.map((p) => p.id)]
   return O({
     tipo: E(['ninja', 'civil', 'criatura']),
     nome: S(),
@@ -292,6 +328,13 @@ export function esquemaDoConceito(clas: readonly Clan[]): object {
       historia: S(),
       comoLuta: S(),
     }),
+    paisId: E(paises),
+    bingo: O({
+      patente: S(),
+      especialidade: S(),
+      notas: S(),
+      relacoes: A(O({ alvo: S('chave de quem já existe na mesa'), tipo: S(), tipoDoOutroLado: S() })),
+    }),
     resposta: S(),
   })
 }
@@ -313,13 +356,22 @@ export interface ConceitoValidado {
   invocacao?: string
   criatura?: { familiaId: string; especie?: string; rank: RankDeCriatura; kind: CreatureKind }
   narrativa: NarrativaDaIA
+  /** O que vai para o perfil do Bingo Book. */
+  bingo: {
+    pais?: string
+    vila?: string
+    patente?: string
+    especialidade?: string
+    notas?: string
+    relacoes: { alvo: string; nome: string; tipo: string; tipoDoOutroLado: string }[]
+  }
   resposta: string
   /** O que foi trocado por não valer. */
   avisos: string[]
 }
 
 /** Lê o que a IA mandou e troca o que não vale, anotando cada troca. */
-export function validarConceito(bruto: unknown, clas: readonly Clan[]): ConceitoValidado {
+export function validarConceito(bruto: unknown, clas: readonly Clan[], existentes: readonly PersonagemDaMesa[] = []): ConceitoValidado {
   const c = (bruto && typeof bruto === 'object' ? bruto : {}) as Partial<Record<keyof ConceitoDaIA, unknown>>
   const avisos: string[] = []
   const tipoDito = texto(c.tipo) as TipoDeFicha
@@ -387,6 +439,31 @@ export function validarConceito(bruto: unknown, clas: readonly Clan[]): Conceito
     comoLuta: texto(n.comoLuta),
   }
 
+  const bg = (c.bingo && typeof c.bingo === 'object' ? c.bingo : {}) as Record<string, unknown>
+  const paisDito = texto(c.paisId)
+  const pais = vila?.paisId ?? (paisDito && paisDito !== NENHUMA ? acharPor(PAISES_DO_BINGO, paisDito, (p) => p.nome)?.id : undefined)
+  const relacoes: ConceitoValidado['bingo']['relacoes'] = []
+  for (const r of Array.isArray(bg.relacoes) ? bg.relacoes : []) {
+    const x = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>
+    const dito = texto(x.alvo, 120)
+    const quem = existentes.find((e) => e.chave === dito) ?? acharPor(existentes.map((e) => ({ ...e, id: e.chave })), dito, (e) => e.nome)
+    if (!quem) {
+      if (dito) avisos.push(`Relação com "${dito}" ignorada: não achei ninguém com esse nome na mesa.`)
+      continue
+    }
+    if (relacoes.some((y) => y.alvo === quem.chave)) continue
+    const tipo = texto(x.tipo, 40) || 'conhecido'
+    relacoes.push({ alvo: quem.chave, nome: quem.nome, tipo, tipoDoOutroLado: texto(x.tipoDoOutroLado, 40) || tipo })
+  }
+  const bingo: ConceitoValidado['bingo'] = {
+    pais,
+    vila: vila?.id,
+    patente: tipo === 'civil' ? 'Civil' : texto(bg.patente, 40) || undefined,
+    especialidade: texto(bg.especialidade, 60) || undefined,
+    notas: texto(bg.notas, 600) || undefined,
+    relacoes: relacoes.slice(0, 12),
+  }
+
   let criatura: ConceitoValidado['criatura']
   if (tipo === 'criatura' && familia) {
     const rankDito = texto(crit.rank).toUpperCase().replace(/^RANK[\s-]*/, '').charAt(0) as RankDeCriatura
@@ -414,9 +491,41 @@ export function validarConceito(bruto: unknown, clas: readonly Clan[]): Conceito
     invocacao: tipo === 'civil' ? undefined : inv?.ficha.id,
     criatura,
     narrativa,
+    bingo,
     resposta: texto(c.resposta, 800),
     avisos,
   }
+}
+
+/* --- Bingo Book ----------------------------------------------------------- */
+
+/** O perfil do Bingo Book do personagem novo, já com a chave dele. */
+export function perfilDoBingo(c: ConceitoValidado, chave: string): PerfilBingo {
+  return {
+    id: chave,
+    pais: c.bingo.pais,
+    vila: c.bingo.vila,
+    patente: c.bingo.patente,
+    especialidade: c.bingo.especialidade,
+    notas: c.bingo.notas,
+    relacoes: c.bingo.relacoes.map((r) => ({ alvo: r.alvo, tipo: r.tipo })),
+  }
+}
+
+/**
+ * O outro lado de cada relação: o perfil de quem já existia ganha o
+ * personagem novo, sem perder o que o mestre já tinha escrito lá.
+ */
+export function perfisDoOutroLado(
+  c: ConceitoValidado,
+  chaveNova: string,
+  perfisAtuais: readonly PerfilBingo[],
+): PerfilBingo[] {
+  return c.bingo.relacoes.map((r) => {
+    const atual = perfisAtuais.find((p) => p.id === r.alvo) ?? { id: r.alvo }
+    const deles: RelacaoBingo[] = (atual.relacoes ?? []).filter((x) => x.alvo !== chaveNova)
+    return { ...atual, relacoes: [...deles, { alvo: chaveNova, tipo: r.tipoDoOutroLado }] }
+  })
 }
 
 /* --- Pergunta 2: as escolhas (jutsus e equipamento) ----------------------- */

@@ -1,5 +1,5 @@
 import { CLANS } from '../../data/clans'
-import { acharJutsu, elegibilidade, esquemaDoConceito, instrucoesDasEscolhas, instrucoesDoConceito, montarFicha, validarConceito } from '../fichaPorIA'
+import { acharJutsu, elegibilidade, perfilDoBingo, perfisDoOutroLado, esquemaDoConceito, instrucoesDasEscolhas, instrucoesDoConceito, montarFicha, validarConceito } from '../fichaPorIA'
 import { lerJSON } from '../ia/gemini'
 import { rngComSemente } from '../npcRapido'
 import { canLearn, effectiveElements, maxRankForLevel } from '../jutsuAccess'
@@ -115,5 +115,39 @@ ok(nada.tipo === 'ninja' && nada.ficha.name === 'NPC sem nome', 'nulo vira ficha
 
 // 6) Criatura sem família vira ninja
 ok(validarConceito({ tipo: 'criatura', criatura: { familiaId: 'dragão' } }, CLANS).tipo === 'ninja', 'criatura sem família → ninja')
+
+// 7) Bingo Book: país pela vila, relações só com quem existe, os dois lados
+const mesa = [
+  { chave: 'character_gaara', nome: 'Gaara', grupo: 'Fichas de NPC', vila: 'Vila Oculta da Areia' },
+  { chave: 'npc_baki', nome: 'Baki', grupo: 'NPCs' },
+]
+ok(instrucoesDoConceito(CLANS, mesa).includes('character_gaara: Gaara (Fichas de NPC, Vila Oculta da Areia)'), 'instruções listam quem já existe')
+const kank = validarConceito(
+  {
+    tipo: 'ninja', nome: 'Kankuro', nivel: 5, vilaId: 'areia', paisId: 'fogo', claId: 'sem_cla', classeId: 'weapon_specialist',
+    bingo: {
+      patente: 'Chunin', especialidade: 'Marionetista', notas: 'Irmão do Kazekage.',
+      relacoes: [
+        { alvo: 'character_gaara', tipo: 'irmão', tipoDoOutroLado: 'irmão mais velho' },
+        { alvo: 'Baki', tipo: 'sensei', tipoDoOutroLado: '' },
+        { alvo: 'character_gaara', tipo: 'repetido', tipoDoOutroLado: 'x' },
+        { alvo: 'Orochimaru', tipo: 'inimigo', tipoDoOutroLado: 'alvo' },
+      ],
+    },
+  },
+  CLANS,
+  mesa,
+)
+ok(kank.bingo.pais === 'vento' && kank.bingo.vila === 'areia', 'país vem da vila (não do paisId dito)')
+ok(kank.bingo.relacoes.length === 2, 'relações válidas e sem repetir: ' + kank.bingo.relacoes.length)
+ok(kank.bingo.relacoes[1].alvo === 'npc_baki' && kank.bingo.relacoes[1].tipoDoOutroLado === 'sensei', 'acha pelo nome; outro lado padrão')
+ok(kank.avisos.some((a) => a.includes('Orochimaru')), 'aviso da relação com quem não existe')
+const perfilK = perfilDoBingo(kank, 'character_k1')
+ok(perfilK.id === 'character_k1' && perfilK.especialidade === 'Marionetista' && perfilK.relacoes?.[0].tipo === 'irmão', 'perfil do novo')
+const lados = perfisDoOutroLado(kank, 'character_k1', [{ id: 'character_gaara', vila: 'areia', notas: 'Jinchuuriki', relacoes: [{ alvo: 'character_temari', tipo: 'irmã' }] }])
+const g = lados.find((p) => p.id === 'character_gaara')!
+ok(g.vila === 'areia' && g.notas === 'Jinchuuriki' && g.relacoes?.length === 2 && g.relacoes[1].tipo === 'irmão mais velho', 'outro lado mantém o que havia')
+ok(lados.find((p) => p.id === 'npc_baki')?.relacoes?.[0].alvo === 'character_k1', 'perfil novo para quem não tinha')
+ok(validarConceito({ tipo: 'civil', nome: 'Tio' }, CLANS).bingo.patente === 'Civil', 'civil tem patente Civil')
 
 console.log('fichaPorIA: tudo certo')

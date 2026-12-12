@@ -13,11 +13,16 @@ import {
   instrucoesDasEscolhas,
   instrucoesDoConceito,
   montarFicha,
+  perfilDoBingo,
+  perfisDoOutroLado,
   validarConceito,
 } from '../lib/fichaPorIA'
-import type { ConceitoValidado, FichaDaIA } from '../lib/fichaPorIA'
+import type { ConceitoValidado, FichaDaIA, PersonagemDaMesa } from '../lib/fichaPorIA'
+import { VILAS_DO_BINGO, chaveDoAlvo, paisDoBingo, vilaDoBingo } from '../lib/bingo'
+import type { PerfilBingo } from '../lib/bingo'
+import { useAlvosDoBingo } from '../hooks/useAlvosDoBingo'
 import { rngComSemente } from '../lib/npcRapido'
-import { createCharacter, listenBestiary, saveBestiaryEntry } from '../lib/store'
+import { createCharacter, listenBestiary, listenPerfisBingo, salvarPerfilBingo, saveBestiaryEntry } from '../lib/store'
 import { paraGravar, todasAsPastas, mostrarCaminho } from '../lib/pastas'
 import { newId } from '../lib/id'
 import { ATTRIBUTE_KEYS, CREATURE_KIND_LABELS } from '../types'
@@ -91,7 +96,24 @@ export function CriarComIA({
   const [liberados, setLiberados] = useState<string[]>([])
   const [pasta, setPasta] = useState('')
   const [salvando, setSalvando] = useState(false)
-  const [salvo, setSalvo] = useState<{ tipo: 'ficha' | 'criatura'; id: string; nome: string; pasta?: string } | null>(null)
+  const [salvo, setSalvo] = useState<{ tipo: 'ficha' | 'criatura'; id: string; nome: string; pasta?: string; bingo: boolean } | null>(null)
+  /** Configurar o Bingo Book junto (perfil do novo e o outro lado das relações). */
+  const [comBingo, setComBingo] = useState(true)
+
+  // Quem já existe na mesa: a IA pode ligar o personagem novo a eles.
+  const { alvos } = useAlvosDoBingo(table.id)
+  const [perfis, setPerfis] = useState<PerfilBingo[]>([])
+  useEffect(() => listenPerfisBingo(table.id, setPerfis), [table.id])
+  const existentes: PersonagemDaMesa[] = useMemo(
+    () =>
+      alvos.map((a) => ({
+        chave: a.chave,
+        nome: a.nome,
+        grupo: a.grupo,
+        vila: vilaDoBingo(perfis.find((p) => p.id === a.chave)?.vila)?.nome,
+      })),
+    [alvos, perfis],
+  )
 
   const [bestiario, setBestiario] = useState<BestiaryEntry[]>([])
   useEffect(() => listenBestiary(table.id, setBestiario), [table.id])
@@ -219,6 +241,7 @@ export function CriarComIA({
       setResultado(null)
       setLiberados([])
       setPasta('')
+      setComBingo(true)
     } else if (modo === 'ajuste') setFalas((f) => [...f, { de: 'mestre', texto: dito }])
     else setFalas((f) => [...f, { de: 'mestre', texto: '(gerar de novo)' }])
     if (modo !== 'refazer') setTexto('')
@@ -227,7 +250,7 @@ export function CriarComIA({
       setEtapa('conceito')
       const usado = { modelo }
       const bruto = await perguntar({
-        sistema: instrucoesDoConceito(clans),
+        sistema: instrucoesDoConceito(clans, existentes),
         conversa: novaConversa,
         esquema: esquemaDoConceito(clans),
         sinal: ctrl.signal,
@@ -237,7 +260,7 @@ export function CriarComIA({
         gravarConfigDaIA({ modelo: usado.modelo })
         setFalas((f) => [...f, { de: 'ia', texto: `O modelo ${modelo} não está liberado para a sua chave; passei a usar ${usado.modelo}.` }])
       }
-      const conceito = validarConceito(bruto, clans)
+      const conceito = validarConceito(bruto, clans, existentes)
       const comResposta = [...novaConversa, { papel: 'ia' as const, texto: JSON.stringify(bruto) }]
 
       let escolhas: unknown = {}
@@ -277,14 +300,25 @@ export function CriarComIA({
     setSalvando(true)
     try {
       const folder = paraGravar(pasta)
+      let chave: string
+      let feito: NonNullable<typeof salvo>
       if (ficha.tipo === 'criatura') {
         const entrada: BestiaryEntry = { ...ficha.criatura, id: newId(), tableId: table.id, createdAt: Date.now(), folder }
         await saveBestiaryEntry(table.id, entrada)
-        setSalvo({ tipo: 'criatura', id: entrada.id, nome: entrada.name, pasta: folder })
+        chave = chaveDoAlvo('criatura', entrada.id)
+        feito = { tipo: 'criatura', id: entrada.id, nome: entrada.name, pasta: folder, bingo: false }
       } else {
         const criado = await createCharacter(table.id, { ...ficha.ficha, folder })
-        setSalvo({ tipo: 'ficha', id: criado.id, nome: criado.name, pasta: folder })
+        chave = chaveDoAlvo('character', criado.id)
+        feito = { tipo: 'ficha', id: criado.id, nome: criado.name, pasta: folder, bingo: false }
       }
+      // Bingo Book: o perfil do novo e o outro lado de cada relação.
+      if (comBingo && resultado && temBingo(resultado.conceito)) {
+        await salvarPerfilBingo(table.id, perfilDoBingo(resultado.conceito, chave))
+        for (const p of perfisDoOutroLado(resultado.conceito, chave, perfis)) await salvarPerfilBingo(table.id, p)
+        feito.bingo = true
+      }
+      setSalvo(feito)
       setResultado(null)
       setConversa([])
       setLiberados([])
@@ -416,6 +450,9 @@ export function CriarComIA({
                   <Narrativa conceito={resultado.conceito} />
                 </>
               )}
+              {temBingo(resultado.conceito) && (
+                <BingoDaFicha conceito={resultado.conceito} ligado={comBingo} onLigar={setComBingo} />
+              )}
               {ficha.comentario && <p className="text-xs italic text-orange-300/70">{ficha.comentario}</p>}
 
               {ficha.bloqueados.length > 0 && (
@@ -466,7 +503,8 @@ export function CriarComIA({
           {salvo && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-emerald-300" data-salvo-ia>
               <Icone nome="check" /> {salvo.nome} salvo {salvo.tipo === 'criatura' ? 'no bestiário' : 'nos NPCs'}
-              {salvo.pasta ? ` › ${mostrarCaminho(salvo.pasta)}` : ' (sem pasta)'}.
+              {salvo.pasta ? ` › ${mostrarCaminho(salvo.pasta)}` : ' (sem pasta)'}
+              {salvo.bingo ? ', com o Bingo Book configurado' : ''}.
               <Button
                 variant="ghost"
                 onClick={() => (salvo.tipo === 'ficha' ? onAbrirFicha(salvo.id) : onAbrirBestiario())}
@@ -536,6 +574,53 @@ export function CriarComIA({
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function temBingo(c: ConceitoValidado): boolean {
+  const b = c.bingo
+  return Boolean(b.pais || b.vila || b.patente || b.especialidade || b.notas || b.relacoes.length)
+}
+
+/** O que vai para o Bingo Book, com a opção de não configurar. */
+function BingoDaFicha({ conceito, ligado, onLigar }: { conceito: ConceitoValidado; ligado: boolean; onLigar: (v: boolean) => void }) {
+  const b = conceito.bingo
+  const linhas: [string, string][] = (
+    [
+      ['País', paisDoBingo(b.pais)?.nome ?? ''],
+      ['Vila', VILAS_DO_BINGO.find((v) => v.id === b.vila)?.nome ?? ''],
+      ['Patente', b.patente ?? ''],
+      ['Especialidade', b.especialidade ?? ''],
+      ['Notas', b.notas ?? ''],
+    ] as [string, string][]
+  ).filter(([, v]) => v)
+  return (
+    <div className="flex flex-col gap-1 rounded-sm border border-[color:var(--line-strong)] p-3 text-xs text-orange-300/80" data-bingo-ia>
+      <label className="flex items-center gap-2 text-orange-200">
+        <input type="checkbox" checked={ligado} onChange={(e) => onLigar(e.target.checked)} data-com-bingo-ia />
+        <b>Configurar o Bingo Book junto</b>
+      </label>
+      <div className={ligado ? '' : 'opacity-40'}>
+        {linhas.map(([k, v]) => (
+          <p key={k}>
+            <b className="text-orange-200">{k}:</b> {v}
+          </p>
+        ))}
+        {b.relacoes.length > 0 && (
+          <div className="mt-1" data-relacoes-ia>
+            <b className="text-orange-200">Relações</b> (gravadas nas duas cartas):
+            <ul className="list-disc pl-5">
+              {b.relacoes.map((r) => (
+                <li key={r.alvo}>
+                  {r.nome}: {r.tipo}
+                  <span className="text-orange-400/60"> · na carta de {r.nome}, {conceito.nome} aparece como {r.tipoDoOutroLado}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
