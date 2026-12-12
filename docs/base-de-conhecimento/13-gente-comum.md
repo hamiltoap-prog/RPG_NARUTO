@@ -20,7 +20,7 @@ Assim como o Bestiário é dos bichos, o painel do mestre tem a aba **Gente comu
 - **Nos encontros:** o sorteio escolhe um grupo que combina com a região (bando de salteadores na estrada, piratas no mar, patrulha da guarda na cidade, monges no País do Fogo, samurais no País do Ferro). O líder vem no nível do perigo e os outros um pouco abaixo; ninguém sai do nível que o tipo permite. Antes de pôr no mapa, o mestre sobe ou desce o nível de cada um, tira ou põe mais um. Gente hostil entra no mapa como adversário; amigável e neutra, como NPC.
 - **Fichas temporárias:** como os bichos, a gente do encontro some a 0 PV e some ao **dispensar o encontro**.
 - **Quem mora ali fica:** marcando **Perto de uma vila**, quem mora no lugar (comerciante, ferreiro, estalajadeiro, guarda, monge...) e não chegou hostil fica na mesa quando o encontro acaba, na pasta Gente comum do país. No encontro em andamento, o botão de cada pessoa troca entre "fica na mesa quando acabar" e "vai embora quando acabar". Ladrão, bandido e criminoso nunca ficam.
-- **Imagens:** moram no próprio site, em `public/gente/`, num círculo com o fundo do país. Os países principais têm imagens próprias de cada tipo, com o jeito de lá (5 por tipo no comércio, um homem e uma mulher nos ofícios e serviços); os outros usam as **neutras** ("Regiões diversas"). Cada imagem tem o sexo marcado, e o gerador combina a imagem com o nome sorteado. Fundo próprio só para Fogo, Vento, Terra, Água e Relâmpago; os demais usam o fundo neutro. Tipo sem imagem mostra as iniciais até a arte chegar. A convenção de nomes está no arquivo 13.
+- **Imagens:** moram no próprio site, em `public/gente/`, num círculo com o fundo do país. Os países principais têm imagens próprias de cada tipo, com o jeito de lá (5 por tipo no comércio, 3 nos guardas e autoridades, um homem e uma mulher nos ofícios e serviços); os outros usam as **neutras** ("Regiões diversas"). Cada imagem tem o sexo marcado, e o gerador combina a imagem com o nome sorteado. Fundo próprio só para Fogo, Vento, Terra, Água e Relâmpago; os demais usam o fundo neutro. Tipo sem imagem mostra as iniciais até a arte chegar. A convenção de nomes está no arquivo 13.
 
 # Os 52 tipos
 
@@ -141,7 +141,7 @@ Quem trabalha com as mãos ou atende o público.
 | Artesão | 1–2 | Civil (não luta) | Amigável | sim | — |
 | Curandeiro do povoado | 1–3 | Civil (não luta) | Amigável | sim | — |
 | Artista de rua | 1–2 | Civil (não luta) | Amigável | sim | — |
-| Anfitriã de casa de chá | 1–3 | Civil (não luta) | Amigável | sim | — |
+| Anfitrião ou anfitriã de casa de chá | 1–3 | Civil (não luta) | Amigável | sim | — |
 | Mensageiro | 1–2 | Civil (não luta) | Amigável | não | — |
 | Barqueiro | 1–3 | Civil (não luta) | Amigável | sim | Marinheiro (costa e ilhas) |
 | Mestre de dojo | 5–10 | Treinado (luta, sem jutsu) | Amigável | sim | — |
@@ -231,7 +231,7 @@ Músico, malabarista, titereiro ou contador de histórias que vive de moedas na 
 - **Plateia:** espalha uma notícia pela cidade inteira em um dia.
 - **Como age:** Faz barulho, chama atenção da multidão e escapa no meio dela.
 
-### Anfitriã de casa de chá
+### Anfitrião ou anfitriã de casa de chá
 Dança, toca, serve e escuta. Os clientes ricos contam a ela o que não contam a ninguém.
 - **Nível:** 1–3 · **Experiência:** Civil (não luta) · **Chega:** Amigável · mora perto da vila (fica na mesa depois do encontro)
 - **Classe base:** Especialista em Genjutsu · **Atributos fortes:** Carisma, Sabedoria
@@ -356,7 +356,7 @@ Corte, monges, sacerdotisas, peregrinos e gente da rua.
 |---|---|---|---|---|---|
 | Nobre da corte | 1–2 | Civil (não luta) | Neutro | não | — |
 | Monge guerreiro | 3–9 | Treino ninja (usa jutsu) | Amigável | sim | — |
-| Sacerdotisa de santuário | 1–3 | Civil (não luta) | Amigável | sim | — |
+| Sacerdotisa ou sacerdote de santuário | 1–3 | Civil (não luta) | Amigável | sim | — |
 | Peregrino | 1–2 | Civil (não luta) | Amigável | não | — |
 | Órfão de rua | 1 | Civil (não luta) | Amigável | sim | — |
 
@@ -380,7 +380,7 @@ Vive num templo de montanha, reza, medita e treina chakra no próprio corpo.
 - **Disciplina do templo:** vantagem contra Genjutsu e contra ficar amedrontado.
 - **Como age:** Oferece paz uma vez; depois luta com as mãos, sem tirar sangue se puder.
 
-### Sacerdotisa de santuário
+### Sacerdotisa ou sacerdote de santuário
 Cuida do santuário, vende amuletos e faz os ritos da cidade. Algumas sabem selar.
 - **Nível:** 1–3 · **Experiência:** Civil (não luta) · **Chega:** Amigável · mora perto da vila (fica na mesa depois do encontro)
 - **Classe base:** Especialista em Genjutsu · **Atributos fortes:** Sabedoria, Carisma
@@ -733,10 +733,10 @@ As imagens ficam no próprio site, na pasta `public/gente/`, em `.webp` 512×512
 - **Neutras:** `<tipo>-<n>.webp` — ex.: `vendedor-ambulante-1.webp`. Usadas por todo país que não tem as próprias, e por quem não tem país.
 - **Sexo de cada imagem:** marcado em `src/data/imagensDaGente.ts`; o gerador combina a imagem com o nome sorteado.
 - **Fundos:** Fogo, Vento, Terra, Água e Relâmpago têm fundo próprio; os outros países usam o fundo neutro.
-- **Como chegam:** boards por país, com fundo transparente: comércio com 8 funções × 5 bustos; ofícios e serviços com 12 funções × 2 bustos (homem e mulher). Recortados por `scripts/gente/recortar.py` (ver `scripts/gente/README.md`).
+- **Como chegam:** boards por país, com fundo transparente: comércio com 8 funções × 5 bustos; ofícios e serviços com 12 funções × 2 bustos (homem e mulher); guardas e autoridades com 6 funções × 3 bustos. Recortados por `scripts/gente/recortar.py` (ver `scripts/gente/README.md`).
 - Tipo sem imagem mostra as iniciais na peça até a arte chegar.
 
-Já têm imagem: Vendedor ambulante, Mercador de caravana, Lojista de armas ninja, Boticário, Dono de estalagem, Dono de casa de chá, Penhorista, Mercador rico, Ferreiro, Camponês, Pescador, Caçador, Minerador, Artesão, Curandeiro do povoado, Artista de rua, Anfitriã de casa de chá, Mensageiro, Barqueiro, Mestre de dojo. Países com imagens próprias: País do Fogo, País do Vento, País da Terra, País da Água, País do Relâmpago, País da Grama, País da Chuva, País do Som.
+Já têm imagem: Vendedor ambulante, Mercador de caravana, Lojista de armas ninja, Boticário, Dono de estalagem, Dono de casa de chá, Penhorista, Mercador rico, Ferreiro, Camponês, Pescador, Caçador, Minerador, Artesão, Curandeiro do povoado, Artista de rua, Anfitrião ou anfitriã de casa de chá, Mensageiro, Barqueiro, Mestre de dojo, Guarda da cidade, Capitão da guarda, Guarda-costas, Samurai, Guarda do senhor feudal, Coletor de impostos. Países com imagens próprias: País do Fogo, País do Vento, País da Terra, País da Água, País do Relâmpago, País da Grama, País da Chuva, País do Som.
 
 Identificadores dos tipos (o `<tipo>` do nome do arquivo):
 

@@ -1,11 +1,12 @@
 """Recorta um board de gente comum e monta cada personagem no fundo do país.
 
 Uso (na raiz do projeto):
-  python3 -I scripts/gente/recortar.py <board.webp|png> <pais|neutro> [pasta_de_saida] [--modelo=oficios] [--diag]
+  python3 -I scripts/gente/recortar.py <board.webp|png> <pais|neutro> [pasta_de_saida] [--modelo=oficios|autoridade] [--diag]
 
 - O board tem fundo transparente, o nome da função em cima dos bustos e segue
   um dos MODELOS: "comercio" (padrão: 8 linhas de 5, uma linha por tipo) ou
-  "oficios" (6 linhas de 4: dois tipos por linha, homem e depois mulher).
+  "oficios" (6 linhas de 4: dois tipos por linha, homem e depois mulher) ou
+  "autoridade" (6 linhas de 3, uma linha por tipo).
 - <pais> é o id do país (fogo, vento, terra, agua, relampago, grama, chuva,
   som...). "neutro" é o board "Regiões diversas", que vale para os países sem
   board próprio.
@@ -46,6 +47,14 @@ MODELOS = {
             'curandeiro', 'artista-de-rua', 'anfitria', 'mensageiro', 'barqueiro', 'mestre-de-dojo',
         ],
         'linhas': 6, 'por_linha': 4, 'por_tipo': 2,
+    },
+    # 6 linhas × 3 bustos; uma linha por tipo
+    'autoridade': {
+        'tipos': [
+            'guarda-da-cidade', 'capitao-da-guarda', 'guarda-costas', 'samurai',
+            'guarda-do-daimyo', 'coletor-de-impostos',
+        ],
+        'linhas': 6, 'por_linha': 3, 'por_tipo': 3,
     },
 }
 LADO = 743

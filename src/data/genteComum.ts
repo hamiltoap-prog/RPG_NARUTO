@@ -62,6 +62,8 @@ export interface TipoDeGente {
   nome: string
   /** O nome muda com a terra: o salteador do deserto é "Saqueador das dunas". */
   nomePorTraje?: Partial<Record<Traje, string>>
+  /** O nome muda com o sexo da pessoa ("Anfitrião"/"Anfitriã"); `nome` fica para o catálogo. */
+  nomePorSexo?: Partial<Record<'m' | 'f', string>>
   categoria: CategoriaDeGente
   experiencia: Experiencia
   resumo: string
@@ -404,7 +406,8 @@ export const TIPOS_DE_GENTE: TipoDeGente[] = [
   },
   {
     id: 'anfitria',
-    nome: 'Anfitriã de casa de chá',
+    nome: 'Anfitrião ou anfitriã de casa de chá',
+    nomePorSexo: { m: 'Anfitrião de casa de chá', f: 'Anfitriã de casa de chá' },
     categoria: 'oficios',
     experiencia: 'civil',
     resumo: 'Dança, toca, serve e escuta. Os clientes ricos contam a ela o que não contam a ninguém.',
@@ -629,7 +632,8 @@ export const TIPOS_DE_GENTE: TipoDeGente[] = [
   },
   {
     id: 'sacerdotisa',
-    nome: 'Sacerdotisa de santuário',
+    nome: 'Sacerdotisa ou sacerdote de santuário',
+    nomePorSexo: { m: 'Sacerdote de santuário', f: 'Sacerdotisa de santuário' },
     categoria: 'povo',
     experiencia: 'civil',
     resumo: 'Cuida do santuário, vende amuletos e faz os ritos da cidade. Algumas sabem selar.',

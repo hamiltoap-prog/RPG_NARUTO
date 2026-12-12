@@ -638,7 +638,7 @@ escrever(
         '- **Neutras:** `<tipo>-<n>.webp` — ex.: `vendedor-ambulante-1.webp`. Usadas por todo país que não tem as próprias, e por quem não tem país.',
         '- **Sexo de cada imagem:** marcado em `src/data/imagensDaGente.ts`; o gerador combina a imagem com o nome sorteado.',
         '- **Fundos:** Fogo, Vento, Terra, Água e Relâmpago têm fundo próprio; os outros países usam o fundo neutro.',
-        '- **Como chegam:** boards por país, com fundo transparente: comércio com 8 funções × 5 bustos; ofícios e serviços com 12 funções × 2 bustos (homem e mulher). Recortados por `scripts/gente/recortar.py` (ver `scripts/gente/README.md`).',
+        '- **Como chegam:** boards por país, com fundo transparente: comércio com 8 funções × 5 bustos; ofícios e serviços com 12 funções × 2 bustos (homem e mulher); guardas e autoridades com 6 funções × 3 bustos. Recortados por `scripts/gente/recortar.py` (ver `scripts/gente/README.md`).',
         '- Tipo sem imagem mostra as iniciais na peça até a arte chegar.',
         '',
         `Já têm imagem: ${[...new Set(Object.keys(IMAGENS_DA_GENTE).map((k) => k.split('@')[0]))].map(nomeDoTipoId).join(', ')}. Países com imagens próprias: ${[...new Set(Object.keys(IMAGENS_DA_GENTE).filter((k) => k.includes('@')).map((k) => k.split('@')[1]))].map(nomeDoPais).join(', ')}.`,

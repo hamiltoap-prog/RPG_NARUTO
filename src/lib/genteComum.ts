@@ -80,9 +80,17 @@ export function pastaDaGente(pais: string | undefined): string {
   return nome ? `${PASTA_DA_GENTE}/${nome}` : PASTA_DA_GENTE
 }
 
-/** O nome do tipo na terra dele: o salteador do deserto é "Saqueador das dunas". */
-export function nomeDoTipo(tipo: Pick<TipoDeGente, 'nome' | 'nomePorTraje'>, traje: Traje | undefined): string {
-  return (traje && tipo.nomePorTraje?.[traje]) || tipo.nome
+/**
+ * O nome do tipo para aquela pessoa: no sexo dela ("Anfitrião"/"Anfitriã") e
+ * na terra dela (o salteador do deserto é "Saqueador das dunas"). Sem sexo
+ * (no catálogo), o nome geral.
+ */
+export function nomeDoTipo(
+  tipo: Pick<TipoDeGente, 'nome' | 'nomePorTraje' | 'nomePorSexo'>,
+  traje: Traje | undefined,
+  sexo?: Sexo,
+): string {
+  return (sexo && tipo.nomePorSexo?.[sexo]) || (traje && tipo.nomePorTraje?.[traje]) || tipo.nome
 }
 
 /** O tipo existe naquele país? (O pirata só no mar, o minerador só nas terras de pedra.) */
@@ -243,7 +251,7 @@ export function gerarPessoa(p: PedidoDePessoa): FichaDePessoa | null {
   const sexo: Sexo = p.sexo ?? (rng() < 0.5 ? 'm' : 'f')
   const rico = tipo.id === 'nobre' || tipo.id === 'mercador-rico'
   const nomeProprio = p.nome?.trim() || sortearNome(rng, traje, sexo, rico)
-  const nomeTipo = nomeDoTipo(tipo, traje)
+  const nomeTipo = nomeDoTipo(tipo, traje, sexo)
   const clas = p.clas && p.clas.length > 0 ? p.clas : CLANS
   const clan = claDaPessoa(rng, tipo, cultura, clas)
   const classeId = sortear(rng, tipo.classes)

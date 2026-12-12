@@ -6,7 +6,9 @@ transparente**. Há dois modelos:
 
 - **comércio** (padrão): 8 linhas, uma por função, com 5 bustos cada;
 - **ofícios** (`--modelo=oficios`): 6 linhas com duas funções cada; cada
-  função tem 2 bustos, homem e depois mulher (arquivos `-1` e `-2`).
+  função tem 2 bustos, homem e depois mulher (arquivos `-1` e `-2`);
+- **autoridade** (`--modelo=autoridade`): 6 linhas, uma por função, com 3
+  bustos cada.
 
 O script recorta cada busto e monta no fundo do país, igual às fichas feitas à
 mão para o País do Vento: busto em escala fixa, base escondida atrás do anel,
@@ -36,7 +38,9 @@ board linha por linha, da esquerda para a direita:
 - comércio: vendedor ambulante, mercador de caravana, lojista de armas ninja,
   boticário, dono de estalagem, dono de casa de chá, penhorista, mercador rico;
 - ofícios: ferreiro, camponês, pescador, caçador, minerador, artesão,
-  curandeiro, artista de rua, anfitriã, mensageiro, barqueiro, mestre de dojo.
+  curandeiro, artista de rua, anfitriã, mensageiro, barqueiro, mestre de dojo;
+- autoridade: guarda da cidade, capitão da guarda, guarda-costas, samurai,
+  guarda do daimyō, coletor de impostos.
 
 Board de outros tipos (ladrões, guardas...) precisa de um modelo novo em
 `MODELOS`, com a ordem dele.

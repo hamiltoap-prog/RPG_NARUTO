@@ -109,7 +109,8 @@ for (const t of TIPOS_DE_GENTE) {
       ok((f.attacks ?? []).length >= 1, `${onde}: sem golpe`)
       for (const a of f.attacks ?? []) ok(DADO.test(a.damage), `${onde}: dano "${a.damage}" que o rolador não lê`)
       ok(f.attackModifier === f.attacks![0].bonus, `${onde}: bônus de ataque`)
-      ok(f.name.endsWith(`(${nomeDoTipo(t, p ? CULTURAS[p].traje : undefined)})`), `${onde}: nome "${f.name}"`)
+      const tr = p ? CULTURAS[p].traje : undefined
+      ok([nomeDoTipo(t, tr, 'm'), nomeDoTipo(t, tr, 'f')].some((n) => f.name.endsWith(`(${n})`)), `${onde}: nome "${f.name}"`)
       ok(f.folder === pastaDaGente(p), `${onde}: pasta`)
       if (p) ok(f.specialFeatures.includes(CULTURAS[p].traco), `${onde}: sem traço regional`)
       const altos = Object.values(f.attributes!).filter((v) => v > 12).length
@@ -139,6 +140,12 @@ const fogo = gerarPessoa({ tipoId: 'vendedor-ambulante', pais: 'fogo', rng: rngC
 ok(/arroz|chá/.test(fogo.notes), 'comerciante do Fogo não vende o que o país produz')
 const nev = gerarPessoa({ tipoId: 'vendedor-ambulante', pais: 'nevoa', rng: rngComSemente(3) })!
 ok(/peixe|sal/.test(nev.notes), 'comerciante da Névoa não vende o que o país produz')
+// O nome do tipo acompanha o sexo: anfitrião ou anfitriã, e a imagem também.
+for (const [sexo, nome] of [['m', 'Anfitrião de casa de chá'], ['f', 'Anfitriã de casa de chá']] as const) {
+  const x = gerarPessoa({ tipoId: 'anfitria', pais: 'fogo', sexo, rng: rngComSemente(5) })!
+  ok(x.name.endsWith(`(${nome})`), `anfitriã/anfitrião (${sexo}): ${x.name}`)
+  ok(x.imageUrl === `/gente/anfitria-fogo-${sexo === 'm' ? 1 : 2}.webp`, `imagem da anfitriã (${sexo}): ${x.imageUrl}`)
+}
 ok(!tipoCabeNoPais(tipoDeGente('pirata')!, 'fogo') && tipoCabeNoPais(tipoDeGente('pirata')!, 'agua'), 'pirata fora do mar')
 // Nível fora da faixa é puxado para dentro.
 ok(gerarPessoa({ tipoId: 'campones', nivel: 9 })!.level === 1, 'camponês nível 9')
