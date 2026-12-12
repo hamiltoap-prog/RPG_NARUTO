@@ -24,10 +24,13 @@ import {
   gerarPessoa,
   gruposPossiveis,
   imagemDaPessoa,
+  imagensDaPessoa,
+  imagensDoTipo,
   montarGrupo,
   nivelDoPatamar,
   nomeDoGrupo,
   nomeDoTipo,
+  PASTA_DAS_IMAGENS,
   pastaDaGente,
   resumoDoGrupo,
   sortearEncontroDeGente,
@@ -187,12 +190,32 @@ ok(sortearEncontroDeGente({ regiao: 'cidade', nivelDoGrupo: 3, chance: 0, rng: r
 ok(ficaPertoDaVila('vendedor-ambulante', 'amigavel') && ficaPertoDaVila('ferreiro', 'neutro'), 'comerciante não fica')
 ok(!ficaPertoDaVila('salteador', 'hostil') && !ficaPertoDaVila('mercador-de-caravana', 'neutro'), 'viajante ou bandido ficou')
 
-// 7. Imagens: chaves de tipos e trajes que existem; sem imagem, nada de link quebrado.
-for (const k of Object.keys(IMAGENS_DA_GENTE)) {
-  const [tipo, traje] = k.split('@')
+// 7. Imagens: chaves de tipos e países que existem, e cada arquivo existe
+// em public/gente. País sem board usa as neutras; sem imagem, nada de link.
+const modulo = 'node:fs'
+const fs = await import(modulo)
+const naPasta = new Set<string>(fs.readdirSync(new URL('../../../public/gente/', import.meta.url)))
+let arquivos = 0
+for (const [k, sexos] of Object.entries(IMAGENS_DA_GENTE)) {
+  const [tipo, pais] = k.split('@')
   ok(Boolean(tipoDeGente(tipo)), `imagem de tipo desconhecido: ${k}`)
-  if (traje) ok(['temperado', 'deserto', 'montanha', 'mar', 'frio'].includes(traje), `traje desconhecido: ${k}`)
+  if (pais) ok(Boolean(CULTURAS[pais]), `país desconhecido: ${k}`)
+  ok(sexos.length > 0 && sexos.every((x) => x === 'm' || x === 'f' || x === 'x'), `sexos inválidos: ${k}`)
+  for (const img of imagensDaPessoa(tipo, pais)) {
+    arquivos++
+    ok(naPasta.has(img.url.replace(PASTA_DAS_IMAGENS, '')), `arquivo faltando: ${img.url}`)
+  }
 }
-if (!IMAGENS_DA_GENTE['salteador']) ok(imagemDaPessoa('salteador', 'deserto', 'm') === undefined, 'link de imagem que não existe')
+ok(arquivos === naPasta.size, `public/gente tem ${naPasta.size} arquivos, a lista conhece ${arquivos}`)
+if (IMAGENS_DA_GENTE['vendedor-ambulante@fogo']) {
+  ok(imagensDaPessoa('vendedor-ambulante', 'fogo').every((x) => x.doPais), 'país com board usa as dele')
+  ok(imagensDaPessoa('vendedor-ambulante', 'mel').every((x) => !x.doPais), 'país sem board usa as neutras')
+  for (let i = 0; i < 30; i++) {
+    const url = imagemDaPessoa('vendedor-ambulante', 'fogo', 'f', rngComSemente(i))!
+    const n = Number(url.match(/-(\d+)\.webp$/)![1])
+    ok(IMAGENS_DA_GENTE['vendedor-ambulante@fogo'][n - 1] === 'f', `mulher ganhou imagem de homem: ${url}`)
+  }
+}
+ok(imagemDaPessoa('ninja-aposentado', 'fogo', 'm') === undefined || imagensDoTipo('ninja-aposentado') > 0, 'link de imagem que não existe')
 
 console.log(`gente comum: tudo certo (${TIPOS_DE_GENTE.length} tipos, ${GRUPOS_DE_GENTE.length} grupos, ${fichas} fichas)`)

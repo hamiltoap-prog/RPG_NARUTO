@@ -1567,16 +1567,4 @@ export const GRUPOS_DE_GENTE: GrupoDeGente[] = [
 
 /* ------------------------------------------------------------------- imagens */
 
-/**
- * As imagens da gente comum moram em public/gente/. Cada tipo pode ter
- * várias, numeradas a partir de 1; a lista diz o sexo de cada uma ('m', 'f'
- * ou 'x' para qualquer um), para o gerador combinar a imagem com o nome.
- *
- *   'salteador': ['m', 'm', 'f']         → salteador-1.webp, -2, -3
- *   'salteador@deserto': ['m', 'f']      → salteador-deserto-1.webp, -2
- *
- * A variação de traje (deserto, mar, frio, montanha) é usada quando existe;
- * sem ela, vale a imagem geral do tipo. Tipo sem imagem fica com as
- * iniciais na peça até a arte chegar.
- */
-export const IMAGENS_DA_GENTE: Record<string, ('m' | 'f' | 'x')[]> = {}
+export { IMAGENS_DA_GENTE } from './imagensDaGente'

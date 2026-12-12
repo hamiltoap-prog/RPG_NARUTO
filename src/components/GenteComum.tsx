@@ -8,7 +8,7 @@ import {
   NOME_DO_PATAMAR,
   culturaDoPais,
   gerarPessoa,
-  imagensDoTipo,
+  imagensDaPessoa,
   nivelDoPatamar,
   nomeDoTipo,
   tipoCabeNoPais,
@@ -287,7 +287,7 @@ export function CatalogoDaGente({ onCriar }: { onCriar: (tipoId: string, pais: s
           <div className="grid gap-2 sm:grid-cols-2">
             {c.tipos.map((x) => {
               const cabe = tipoCabeNoPais(x, pais || undefined)
-              const imagens = imagensDoTipo(x.id)
+              const fotos = imagensDaPessoa(x.id, pais || undefined)
               return (
                 <Card key={x.id} className={`flex flex-col gap-1.5 p-3 ${cabe ? '' : 'opacity-50'}`} data-tipo-catalogo={x.id}>
                   <div className="flex items-start justify-between gap-2">
@@ -303,6 +303,20 @@ export function CatalogoDaGente({ onCriar }: { onCriar: (tipoId: string, pais: s
                     {x.morador && <Badge>mora no lugar</Badge>}
                   </p>
                   <p className="text-xs text-orange-300/70">{x.resumo}</p>
+                  {fotos.length > 0 && (
+                    <div className="flex flex-wrap gap-1" data-fotos-tipo={x.id}>
+                      {fotos.map((f) => (
+                        <img
+                          key={f.url}
+                          src={f.url}
+                          alt=""
+                          loading="lazy"
+                          className="h-11 w-11 rounded-full"
+                          title={f.sexo === 'f' ? 'mulher' : f.sexo === 'm' ? 'homem' : 'qualquer um'}
+                        />
+                      ))}
+                    </div>
+                  )}
                   <details className="text-xs text-orange-300/60">
                     <summary className="cursor-pointer text-orange-400/60">como é</summary>
                     <div className="mt-1 flex flex-col gap-1">
@@ -335,7 +349,7 @@ export function CatalogoDaGente({ onCriar }: { onCriar: (tipoId: string, pais: s
                       criar ficha
                     </Button>
                     <span className="text-[11px] text-orange-400/50">
-                      {!cabe ? 'não existe neste país' : imagens > 0 ? `${imagens} imagem(ns)` : 'sem imagem ainda'}
+                      {!cabe ? 'não existe neste país' : fotos.length === 0 ? 'sem imagem ainda' : pais && !fotos[0].doPais ? 'imagens neutras (este país não tem as dele)' : ''}
                     </span>
                   </div>
                 </Card>

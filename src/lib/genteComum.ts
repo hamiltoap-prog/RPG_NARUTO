@@ -105,24 +105,28 @@ export function nivelDoPatamar(tipo: Pick<TipoDeGente, 'niveis'>, patamar: Patam
 /* ------------------------------------------------------------------- imagens */
 
 /**
- * A imagem da pessoa: a variação do traje, se houver, senão a geral do tipo,
- * preferindo uma do mesmo sexo do nome sorteado.
+ * As imagens de um tipo num país: as do próprio país, se ele tem board;
+ * senão, as neutras (que valem para todo país sem imagens próprias).
  */
-export function imagemDaPessoa(tipoId: string, traje: Traje | undefined, sexo: Sexo | undefined, rng: Rng = Math.random): string | undefined {
-  const tentativas = [traje ? { chave: `${tipoId}@${traje}`, arquivo: `${tipoId}-${traje}` } : null, { chave: tipoId, arquivo: tipoId }]
+export function imagensDaPessoa(tipoId: string, pais?: string): { url: string; sexo: 'm' | 'f' | 'x'; doPais: boolean }[] {
+  const tentativas = [pais ? { chave: `${tipoId}@${pais}`, arquivo: `${tipoId}-${pais}`, doPais: true } : null, { chave: tipoId, arquivo: tipoId, doPais: false }]
   for (const t of tentativas) {
     if (!t) continue
     const lista = IMAGENS_DA_GENTE[t.chave] ?? []
-    if (lista.length === 0) continue
-    const numeros = lista.map((s, i) => ({ s, n: i + 1 }))
-    const doSexo = numeros.filter((x) => x.s === 'x' || !sexo || x.s === sexo)
-    const n = sortear(rng, doSexo.length > 0 ? doSexo : numeros).n
-    return `${PASTA_DAS_IMAGENS}${t.arquivo}-${n}.webp`
+    if (lista.length > 0) return lista.map((sexo, i) => ({ url: `${PASTA_DAS_IMAGENS}${t.arquivo}-${i + 1}.webp`, sexo, doPais: t.doPais }))
   }
-  return undefined
+  return []
 }
 
-/** Quantas imagens o tipo já tem (geral + variações de traje). */
+/** Sorteia a imagem da pessoa, do sexo dela quando dá. Sem imagem, `undefined`. */
+export function imagemDaPessoa(tipoId: string, pais: string | undefined, sexo: Sexo | undefined, rng: Rng = Math.random): string | undefined {
+  const todas = imagensDaPessoa(tipoId, pais)
+  if (todas.length === 0) return undefined
+  const doSexo = todas.filter((x) => x.sexo === 'x' || !sexo || x.sexo === sexo)
+  return sortear(rng, doSexo.length > 0 ? doSexo : todas).url
+}
+
+/** Quantas imagens o tipo já tem (neutras + de todos os países). */
 export function imagensDoTipo(tipoId: string): number {
   return Object.entries(IMAGENS_DA_GENTE)
     .filter(([k]) => k === tipoId || k.startsWith(`${tipoId}@`))
@@ -343,7 +347,7 @@ export function gerarPessoa(p: PedidoDePessoa): FichaDePessoa | null {
   return {
     kind: 'npc',
     name: `${nomeProprio} (${nomeTipo})`,
-    imageUrl: imagemDaPessoa(tipo.id, traje, sexo, rng),
+    imageUrl: imagemDaPessoa(tipo.id, p.pais, sexo, rng),
     description: descricao,
     armorClass: ca,
     hp: { ...ficha.hp },

@@ -20,7 +20,7 @@ Assim como o Bestiário é dos bichos, o painel do mestre tem a aba **Gente comu
 - **Nos encontros:** o sorteio escolhe um grupo que combina com a região (bando de salteadores na estrada, piratas no mar, patrulha da guarda na cidade, monges no País do Fogo, samurais no País do Ferro). O líder vem no nível do perigo e os outros um pouco abaixo; ninguém sai do nível que o tipo permite. Antes de pôr no mapa, o mestre sobe ou desce o nível de cada um, tira ou põe mais um. Gente hostil entra no mapa como adversário; amigável e neutra, como NPC.
 - **Fichas temporárias:** como os bichos, a gente do encontro some a 0 PV e some ao **dispensar o encontro**.
 - **Quem mora ali fica:** marcando **Perto de uma vila**, quem mora no lugar (comerciante, ferreiro, estalajadeiro, guarda, monge...) e não chegou hostil fica na mesa quando o encontro acaba, na pasta Gente comum do país. No encontro em andamento, o botão de cada pessoa troca entre "fica na mesa quando acabar" e "vai embora quando acabar". Ladrão, bandido e criminoso nunca ficam.
-- **Imagens:** moram no próprio site, em `public/gente/`, várias por tipo e com o sexo de cada uma, para combinar com o nome. Pode haver variação por terra (deserto, costa, frio, montanha). Tipo sem imagem mostra as iniciais até a arte chegar. A convenção de nomes está no arquivo 13.
+- **Imagens:** moram no próprio site, em `public/gente/`, num círculo com o fundo do país. Os países principais têm 5 imagens de cada tipo, com o jeito de lá; os outros usam as **neutras** ("Regiões diversas"). Cada imagem tem o sexo marcado, e o gerador combina a imagem com o nome sorteado. Fundo próprio só para Fogo, Vento, Terra, Água e Relâmpago; os demais usam o fundo neutro. Tipo sem imagem mostra as iniciais até a arte chegar. A convenção de nomes está no arquivo 13.
 
 # Os 52 tipos
 
@@ -668,7 +668,7 @@ Lutou guerras, perdeu amigos e hoje cuida de uma loja, de uma horta ou de netos.
 
 # O jeito de cada país
 
-A terra decide a roupa, os nomes e a variação de imagem; as mercadorias são o que o comerciante vende; o traço vai para toda pessoa do país; os elementos valem para quem tem treino ninja.
+A terra decide a roupa e os nomes; as imagens são do próprio país quando ele tem um board (veja Imagens); as mercadorias são o que o comerciante vende; o traço vai para toda pessoa do país; os elementos valem para quem tem treino ninja.
 
 | País | Terra | Aparência | Mercadorias | Traço regional | Elementos ninja |
 |---|---|---|---|---|---|
@@ -727,12 +727,16 @@ Chance de o encontro ser de gente quando o mestre deixa "Os dois": Floresta 35%,
 
 # Imagens
 
-As imagens ficam no próprio site, na pasta `public/gente/`, em `.webp`, numeradas a partir de 1 dentro de cada tipo:
+As imagens ficam no próprio site, na pasta `public/gente/`, em `.webp` 512×512: o busto da pessoa num círculo com o fundo do país. São numeradas a partir de 1 dentro de cada tipo, na ordem do board:
 
-- **Geral do tipo:** `<tipo>-<n>.webp` — ex.: `salteador-1.webp`, `salteador-2.webp`.
-- **Variação de terra (opcional):** `<tipo>-<terra>-<n>.webp`, com terra = `deserto` (deserto), `montanha` (montanha), `mar` (costa e ilhas), `frio` (frio e neve). Ex.: `salteador-deserto-1.webp`. Quando existe, vale para os países daquela terra; senão, usa a geral.
-- **Sexo de cada imagem:** homem, mulher ou qualquer um. O gerador combina a imagem com o nome sorteado.
+- **Do país:** `<tipo>-<país>-<n>.webp` — ex.: `vendedor-ambulante-fogo-1.webp`. Usadas pelas pessoas daquele país.
+- **Neutras:** `<tipo>-<n>.webp` — ex.: `vendedor-ambulante-1.webp`. Usadas por todo país que não tem as próprias, e por quem não tem país.
+- **Sexo de cada imagem:** marcado em `src/data/imagensDaGente.ts`; o gerador combina a imagem com o nome sorteado.
+- **Fundos:** Fogo, Vento, Terra, Água e Relâmpago têm fundo próprio; os outros países usam o fundo neutro.
+- **Como chegam:** um board por país (8 funções × 5 bustos, fundo transparente), recortado por `scripts/gente/recortar.py` (ver `scripts/gente/README.md`).
 - Tipo sem imagem mostra as iniciais na peça até a arte chegar.
+
+Já têm imagem: Vendedor ambulante, Mercador de caravana, Lojista de armas ninja, Boticário, Dono de estalagem, Dono de casa de chá, Penhorista, Mercador rico. Países com imagens próprias: País do Fogo, País do Vento, País da Terra, País da Água, País do Relâmpago, País da Grama, País da Chuva, País do Som.
 
 Identificadores dos tipos (o `<tipo>` do nome do arquivo):
 
