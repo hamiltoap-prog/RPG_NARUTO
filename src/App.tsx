@@ -10,6 +10,7 @@ import { Home } from './pages/Home'
 import { ScenePage } from './pages/ScenePage'
 import { TableRoute } from './pages/TableRoute'
 import { VozProvider } from './components/voz/VozProvider'
+import { PortaoDoMestre } from './components/PortaoDoMestre'
 
 export default function App() {
   return (
@@ -20,14 +21,16 @@ export default function App() {
       <div className="min-h-screen">
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/t/:code" element={<TableRoute />} />
-          <Route path="/t/:code/mapa" element={<ScenePage />} />
+          <Route path="/t/:code" element={<PortaoDoMestre><TableRoute /></PortaoDoMestre>} />
+          <Route path="/t/:code/mapa" element={<PortaoDoMestre><ScenePage /></PortaoDoMestre>} />
           <Route
             path="/t/:code/mundo"
             element={
-              <Suspense fallback={<p className="p-8 text-center text-orange-300/60">Abrindo o mapa do mundo...</p>}>
-                <MundoPage />
-              </Suspense>
+              <PortaoDoMestre>
+                <Suspense fallback={<p className="p-8 text-center text-orange-300/60">Abrindo o mapa do mundo...</p>}>
+                  <MundoPage />
+                </Suspense>
+              </PortaoDoMestre>
             }
           />
           <Route

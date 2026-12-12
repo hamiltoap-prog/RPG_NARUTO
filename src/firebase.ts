@@ -13,6 +13,7 @@ import {
 } from 'firebase/auth'
 import { initializeApp } from 'firebase/app'
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
+import { connectFunctionsEmulator, getFunctions } from 'firebase/functions'
 
 const useEmulator = import.meta.env.VITE_USE_FIREBASE_EMULATOR === 'true'
 
@@ -36,10 +37,13 @@ export const firebaseConfigured = useEmulator || Boolean(firebaseConfig.apiKey &
 export const app = firebaseConfigured ? initializeApp(firebaseConfig) : undefined
 export const db = app ? getFirestore(app) : undefined
 export const auth = app ? getAuth(app) : undefined
+/** Cloud Functions: hoje só a que grava o selo de mestre (ver lib/seloDeMestre). */
+export const functions = app ? getFunctions(app, 'us-central1') : undefined
 
-if (useEmulator && db && auth) {
+if (useEmulator && db && auth && functions) {
   connectFirestoreEmulator(db, '127.0.0.1', 8080)
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectFunctionsEmulator(functions, '127.0.0.1', 5001)
 }
 
 /** Garante que sempre exista uma sessão: quem não entrou como mestre joga

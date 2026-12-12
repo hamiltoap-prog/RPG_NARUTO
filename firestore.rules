@@ -5,7 +5,8 @@ rules_version = '2';
 //   mesa pode LER a mesa inteira — fichas, log e fila de pedidos do próprio
 //   personagem — para acompanhar o jogo em tempo real.
 // - O Mestre (gmUid) pode escrever em qualquer campo de qualquer ficha,
-//   sempre, sem passar por aprovação.
+//   sempre, sem passar por aprovação. As regras o reconhecem pelo selo de
+//   mestre no login (ver isGM), que o servidor calcula a partir do gmUid.
 // - Um jogador só pode escrever direto na PRÓPRIA ficha nos campos "notes"
 //   e nos campos que o Mestre marcou em autoApproveFields. Qualquer outro
 //   campo só muda através de um documento em /requests, que só o Mestre
@@ -19,10 +20,16 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // "É o mestre desta mesa?" — pelo SELO gravado no login (custom claims),
+    // e não lendo a mesa: `mestre` é a lista das mesas da pessoa e `admin`
+    // marca o super administrador. Só o servidor grava o selo, calculado do
+    // banco (functions/src/selos.ts); o app pede a atualização ao abrir a
+    // mesa como mestre. Ler a mesa em cada regra deixava o conjunto pesado
+    // demais para o compilador do Firestore.
     function isGM(tableId) {
       return signedIn() &&
-        (get(/databases/$(database)/documents/tables/$(tableId)).data.gmUid == request.auth.uid ||
-          isSuperAdmin());
+        (tableId in request.auth.token.get('mestre', []) ||
+          request.auth.token.get('admin', false) == true);
     }
 
     function tableData(tableId) {

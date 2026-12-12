@@ -4,6 +4,7 @@ import { Badge, Button, Card, Input, SectionTitle } from '../components/ui'
 import { authErrorMessage, firebaseConfigured, signInGM, signOutToAnonymous } from '../firebase'
 import { useAuthUser } from '../hooks/useAuth'
 import { deleteTableCompletely, isSuperAdmin, listenAllTables } from '../lib/store'
+import { garantirSelo } from '../lib/seloDeMestre'
 import type { GameTable } from '../types'
 
 type Access = 'checking' | 'anonymous' | 'denied' | 'granted'
@@ -35,6 +36,9 @@ export function AdminPage() {
         return
       }
       const admin = await isSuperAdmin(user.uid)
+      // Apagar mesa mexe em todas as coleções dela, e as regras conferem o
+      // selo "admin" no login (ver lib/seloDeMestre): pede ao servidor antes.
+      if (admin) await garantirSelo({ admin: true }).catch((e) => !cancelled && setError(`Selo de administrador: ${(e as Error).message}`))
       if (!cancelled) setAccess(admin ? 'granted' : 'denied')
     }
     check()

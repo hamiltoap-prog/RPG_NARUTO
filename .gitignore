@@ -26,3 +26,6 @@ public/teste-mapa.png
 # quando o script roda com o projeto como diretório de trabalho. São
 # artefatos de verificação, não conteúdo do projeto.
 /*.png
+
+# Código compilado das Cloud Functions (sai de functions/src no build)
+functions/lib/
