@@ -29,3 +29,4 @@ public/teste-mapa.png
 
 # Código compilado das Cloud Functions (sai de functions/src no build)
 functions/lib/
+__pycache__/
