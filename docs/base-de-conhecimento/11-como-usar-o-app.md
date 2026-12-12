@@ -1,0 +1,529 @@
+# Como usar o app (Mesa Ninja)
+
+> Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Onde fica cada coisa e como funciona, para o mestre e para os jogadores.
+> Gerado em 12/12/2026 a partir de: docs/regras-da-casa.md.
+> Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
+
+## Visão geral
+
+- **Painel do mestre** (abas): Personagens, Combate, NPCs, Bestiário, Bingo Book, Clãs, Jutsus da casa, Loja, Som, Fome e sede, Missões, Rolagens, Busca e saber, Pedidos pendentes, Configurações.
+- **Tela de jogo:** o mapa tático com as peças, névoa, luz, marcações, chamadas de teste, imagem na tela e modo história.
+- **Mundo:** o mapa do mundo shinobi, com informações de cada país.
+- **Manual:** as regras dentro do app.
+- **Jogadores:** veem a própria ficha, pedem mudanças (o mestre aprova), rolam testes e jutsus, e usam o Bingo Book.
+- **Fichas:** toda mudança de ficha feita pelo jogador passa pela aprovação do mestre; nível, XP e patente só o mestre muda.
+
+## As duas imagens de cada ficha
+
+Toda ficha que vira peça carrega duas imagens:
+
+- o **retrato**, redondo, que o dono escolhe e serve para reconhecer a pessoa
+  nas listas do app;
+- a **peça**, um PNG sem fundo, que é o que fica bom em cima de um mapa.
+
+**Quem põe o PNG e quem decide qual está valendo é só o mestre**, em qualquer
+ficha da mesa — personagem, NPC, criatura ou marionete. Por isso `tokenUrl` e
+`tokenMode` não entram nos campos que um jogador pode pedir para mudar.
+
+O controle aparece em **dois lugares**, de propósito: no quadro da aba *Peças*
+da tela de jogo, para resolver a mesa inteira de uma vez, e **na própria
+ficha**, ao lado de "trocar imagem", que é onde quem está olhando um NPC de
+ficha completa procura a imagem dele. Um controle só, no lugar "certo", vira
+um controle que ninguém acha. Marionete tem o dela na forja.
+
+A escolha é lida **na hora de desenhar**, a partir da ficha, e não gravada na
+peça: trocar o PNG de um NPC muda todas as peças dele, em todas as cenas, de
+uma vez. Um PNG ligado é desenhado inteiro, sem moldura nem recorte redondo —
+recortar um PNG recortado jogaria fora justamente o que o torna bom no mapa.
+
+Colar um link vazio desliga o PNG junto, e o botão só liga com link colado:
+modo ligado sem imagem só produziria uma peça invisível.
+
+### Link do Google Drive
+
+O caminho natural de quem joga é subir a arte no Drive, clicar em
+*Compartilhar* e colar o link. **Esse link não é a imagem** — é a página do
+visualizador, em HTML; num `<img>` dá quadro quebrado, e a pessoa fica
+achando que errou o endereço.
+
+O app traduz sozinho: tira o ID do arquivo de qualquer formato de link do
+Drive e monta `lh3.googleusercontent.com/d/<id>`, que é o endereço que serve a
+imagem crua e que a mesa testou. Link que já é imagem direta (Imgur, Discord,
+um `.png` qualquer) passa intacto.
+
+```
+https://drive.google.com/file/d/1TtnE0xmmyIZC8Ua9Iw1L-pNJy_8WnhUQ/view?usp=drive_link
+                          ↓
+https://lh3.googleusercontent.com/d/1TtnE0xmmyIZC8Ua9Iw1L-pNJy_8WnhUQ
+```
+
+A tradução acontece **duas vezes**, de propósito:
+
+- **ao digitar**, em todo campo de imagem (retrato, peça, mapa, criatura,
+  marionete, peça solta) — o campo passa a mostrar o endereço convertido, para
+  não restar dúvida do que foi gravado;
+- **ao desenhar**, no retrato e na peça — assim vale também para o que já
+  estava gravado antes desta regra existir e para o que entrar por fora do
+  app.
+
+O que o app **não** resolve: o arquivo precisa estar compartilhado como
+*"qualquer pessoa com o link"*. Restrito, ele devolve imagem quebrada por mais
+certo que o endereço esteja — e é por isso que a tela avisa disso na hora da
+conversão, em vez de deixar a mesa procurando defeito no link.
+
+**Clone** nasce com as duas imagens do dono — é a cara do original, e a peça
+dele não destoa da de quem o criou. **Marionete** tem cara própria, escolhida
+na forja pelo mestre; sem imagem, a peça cai nas iniciais do nome em vez de
+emprestar o rosto do titereiro.
+
+---
+
+## Enquadrar o mapa
+
+O `transform` da imagem é `translate(...) rotate(...) scale(...)`, e nessa
+ordem o `translate` é o de **fora**: a porcentagem vale sobre o tamanho de
+layout da imagem, o de antes do zoom. Com zoom 3 a imagem tem 3× a largura do
+palco, sobra uma largura inteira de cada lado, e mover "50%" move meia largura
+de palco — não chega nem perto da borda.
+
+Por isso o curso de **X** e **Y** acompanha o zoom em vez de ser fixo:
+
+| zoom | alcance de X e Y |
+|---|---|
+| 1 (ou menos) | ±0,50 (piso, para o controle seguir útil) |
+| 3 | ±1,15 |
+| 6 (o máximo) | ±2,65 |
+
+A conta é `(zoom × caixa − 1) / 2`, onde `caixa` é `|cos giro| + |sin giro|` —
+o quanto o retângulo cresce no eixo ao girar, de 1 (reto) a √2 (45°). Sobra
+uma folga de 0,15 para passar um pouco da borda quando a cena interessante
+está no canto.
+
+**Diminuir o zoom prende o deslocamento de volta.** Sem isso, um
+enquadramento feito com zoom alto ficaria gravado, e ao voltar para zoom 1 o
+mapa sumiria do palco com o controle já no fim do curso, sem jeito de trazer
+de volta. O botão **centralizar** zera os dois eixos sem mexer no zoom nem no
+giro.
+
+---
+
+## Biblioteca de cenas
+
+Guardar um encontro guarda a cena inteira, não só a imagem: enquadramento,
+grade, luz, névoa e as peças em jogo. Clone e invocação ficam de fora do
+retrato — carregar a cena depois não ressuscita ninguém.
+
+**Gravar por cima.** A cena em jogo lembra de qual item da biblioteca veio
+(`Scene.fromLibraryId`), então mexer no enquadramento de um mapa guardado não
+obriga a acumular cópias dele: com uma cena aberta, aparecem *Atualizar
+"nome"* e *Guardar como nova*, lado a lado. Guardar uma cena nova também passa
+a apontar para ela, para o ajuste seguinte já poder gravar por cima.
+
+O vínculo cai quando a imagem de fundo muda — trocar o mapa é começar outra
+cena, e sem isso *Atualizar* gravaria um mapa por cima de outro.
+
+**Pastas e subpastas.** Pasta aqui **não é documento**: é um *caminho*
+repetido nos itens — `folder: "Cena 01/Konoha"` põe o item dentro de Konoha,
+dentro de Cena 01 (`lib/pastas.ts`). Na tela aparece como "Cena 01 › Konoha".
+
+- para criar uma subpasta, mova um item para "+ nova pasta" e escreva
+  `Cena 01 > Konoha` (também vale `/` ou `›`);
+- some sozinha quando o último item sai dela;
+- renomear ou mover uma pasta ("mover pasta" → para dentro de outra) é trocar
+  o começo do caminho em todos os itens dela, subpastas incluídas, numa
+  escrita só; uma pasta não pode ir para dentro dela mesma;
+- itens antigos, com um nome só, são um caminho de um nível — nada a migrar.
+
+A mesma árvore vale para a biblioteca de cenas (cenas, peças e histórias
+juntas), para os NPCs e para o bestiário.
+
+---
+
+## Girar a peça
+
+O giro é **da peça, não da ficha**: a mesma criatura pode estar deitada numa
+cena e de pé em outra, e um PNG de dragão precisa apontar para onde ele voa.
+O botão fica na aba *Peças* da tela de jogo e anda de 90 em 90 graus.
+
+---
+
+## Mesa de som
+
+A mesa de som foi refeita inteira, no modelo do Shadowlords. Quatro ideias:
+
+**1. Biblioteca separada do que está tocando.** As faixas são cadastro
+(`tables/{id}/sound`), cada uma com um papel fixo:
+
+- *Ambientação* — som de fundo em laço; uma por vez;
+- *Clima* — o tom da cena, tocando **junto** com a ambientação;
+- *Combate* — assume sozinha quando o combate começa;
+- *Chefe* — toca no lugar da de combate quando há um chefe na ordem de
+  combate; sem faixa de chefe, vale a de combate.
+
+O que toca é uma referência por id guardada no som da cena
+(`tables/{id}/scene/audio`), junto com o volume de cada categoria. Esse
+documento é **separado** da cena de propósito: a cena é regravada inteira a
+cada arraste de peça, e um salvamento atrasado do mapa não pode desfazer a
+troca de música que o mestre acabou de fazer.
+
+**2. O que toca é decidido, não lembrado.** `resolveAudioPlan` é uma função
+pura: olha a mesa e diz o que deveria estar no ar. Combate tem prioridade
+maior, e só isso — ele nunca guarda a ambientação para "devolver" depois.
+Quando a luta acaba, a função volta a enxergar a escolha do mestre, que nunca
+foi apagada. Combate sem faixa de combate cadastrada não assume nada: a
+ambientação continua, em vez de a mesa ficar muda.
+
+**3. Três canais, cada um com duas saídas.** Um `<audio>` para arquivo direto
+e um player do YouTube escondido para vídeo. Toda entrada, saída e troca passa
+por um fade de ~1,2 s. O YouTube não tem laço para vídeo avulso: o canal
+relança o vídeo quando ele termina.
+
+**4. As armadilhas do navegador.**
+
+- *Autoplay.* Cada pessoa clica em **Ligar o som** uma vez na própria aba. O
+  clique toca um WAV de silêncio em cada canal — o navegador passa a aceitar
+  os `play()` seguintes, que chegam do banco sem gesto nenhum. Não dá para o
+  mestre ligar o som na tela de outra pessoa: é regra do navegador.
+- *A corrida do YouTube.* A faixa só é marcada como tocando **depois** de a
+  chamada de play sair de fato, e o canal torna a tentar assim que o player
+  fica pronto. Se a biblioteca tem vídeo, o player é criado de antemão.
+- *Link que não serve o arquivo.* YouTube, Dropbox, OneDrive e GitHub são
+  convertidos na hora de cadastrar. O **Google Drive não entrega áudio** para
+  outros sites (para imagem funciona, para som não): o app tenta vários
+  endereços do Drive em sequência e, se nenhum servir, diz que é limitação do
+  Drive — e não que o link está errado.
+
+Nada falha em silêncio: a placa de som mostra o que está no ar, e um canal com
+problema fica vermelho, com o motivo e um *tentar de novo*. Um canal quebrado
+não derruba os outros.
+
+**Quem controla o quê.** O som toca só na **tela de jogo** — nas fichas, não.
+Só o mestre escolhe faixas e volumes, e os volumes valem para a mesa toda.
+Ele faz isso em três lugares: na aba *Som* do painel, na aba *Som* da tela de
+jogo e na **caixa de som do canto da tela de jogo** — a placa que mostra o que
+está tocando. Para o mestre, essa caixa é a mesa de som inteira: uma lista por
+categoria (escolher já põe no ar), o volume de cada uma e *+ adicionar faixa*
+(ambientação e clima cadastrados por ali já entram tocando). A placa aparece
+para o mestre mesmo antes de ele ligar o som na própria aba, para ele poder
+montar a trilha sem precisar ouvir. Cada pessoa
+pode baixar o volume ou silenciar **só para si**; essa preferência fica no
+navegador dela e sobrevive a recarregar a página.
+
+**Cena guardada leva o som.** Guardar uma cena na biblioteca guarda o som que
+tocava; abrir a cena depois traz ele de volta — inclusive o silêncio, se ela
+foi guardada sem ambientação. Cenas guardadas antes disto não mexem no som.
+
+**Faixas antigas.** As faixas cadastradas no sistema anterior (só YouTube,
+com categoria ambiente/clima/combate) são lidas e convertidas na hora, sem
+migração no banco. O "tocando agora" antigo não é aproveitado: o mestre
+escolhe de novo o que toca.
+
+---
+
+## Campos de número no celular
+
+Quase todo campo de número fazia `Number(valor) || 1` e devolvia o resultado
+para o próprio campo: ao apagar o "1" para digitar "15", o campo virava 1 de
+novo na hora. O `Input` com `type="number"` agora guarda o que está sendo
+digitado enquanto tem o foco e só entrega para fora o que já é número; vazio
+fica na tela até a pessoa sair do campo (aí o mínimo de cada campo vale). Ao
+tocar, o número todo fica selecionado — digitar substitui.
+
+## Celular: ficha em abas e lupa na tela de jogo
+
+- **Ficha em abas.** No celular (abaixo de 1024px) a ficha ganha uma barra presa embaixo, ao alcance do polegar, com seis abas:
+  - **Combate:** PV, Chakra, condição, descanso, ações e atacar/lançar jutsu.
+  - **Ninja:** atributos, afinidades e experiência.
+  - **Itens:** inventário, loja e doação de chakra.
+  - **Jutsus** e **Perfil** (descrição e anotações).
+  - **Mesa:** grupo, adversários, missões e registro.
+
+  O topo (retrato, nome e os atalhos Jogo · Mundo · Manual · Tema) aparece em todas. Trocar de aba não perde o que estava digitado, e a aba fica lembrada enquanto a página estiver aberta. No computador a ficha continua toda aberta, sem abas.
+- **Toque.** Os botões −, +, guardar e tirar do inventário têm o tamanho de um dedo no celular. PV e Chakra usam a largura toda.
+- **Lupa da tela de jogo.** O mapa tem a proporção da cena, igual para todos, e no celular em pé isso deixava só uma faixa fina. A lupa é só de quem olha e não muda a cena de ninguém:
+  - pinça com dois dedos aproxima e arrasta;
+  - com a ferramenta **Mover**, arrastar fora das peças anda pelo mapa;
+  - no computador, a rodinha do mouse dá zoom;
+  - os botões ＋ e − aproximam e afastam, e ⤢ alterna entre o mapa inteiro e preencher a tela.
+
+  Peças, marcações e régua continuam caindo no lugar certo com zoom.
+- **Ícones.** Os emojis saíram da interface e deram lugar a ícones desenhados para o app (`src/components/Icone.tsx`): silhueta cheia com pontas e brilho de metal, no estilo de HUD de jogo. O ícone herda a cor do texto, então fica laranja quando o botão está ativo. A tela de jogo mostra só os ícones no celular e o nome junto do `sm` para cima.
+
+---
+
+## NPCs: aba própria, pastas e criação rápida
+
+**A aba Personagens é só dos jogadores.** NPC de ficha completa mora na aba
+NPCs, junto com os de ficha simples, e a ficha completa abre ali mesmo, no
+topo da aba. Na tela de jogo, eles aparecem com os NPCs na hora de criar
+peça.
+
+**Biblioteca de NPCs** com pastas e subpastas, as duas fontes na mesma árvore
+(o guarda de ficha simples e o jonin de ficha completa da mesma cena ficam
+juntos), busca por nome e "mover para" em cada um. O bestiário tem a mesma
+árvore, e uma criatura posta na mesa leva a pasta junto.
+
+**Criação rápida (ficha completa).** O mestre escolhe nome, nível, clã (ou
+sorteia), opcionalmente a classe, quantos e a pasta. O resto é sorteado com
+critério (`lib/npcRapido.ts`):
+
+- **classe**: pesa os bônus do clã nos atributos principais da classe e se o
+  manual sugere aquele clã para ela;
+- **atributos**: o arranjo padrão (15, 14, 13, 12, 10, 8) na ordem que o
+  "Atributo Principal" da classe pede, mais o bônus do clã e os Aumentos de
+  Atributo que o nível já deu (+2 no principal, teto 20);
+- **afinidade**: a do clã; sem nenhuma, uma sorteada;
+- **jutsus**: só os que a ficha pode aprender (rank do nível, clã, afinidade),
+  até o limite da classe; um terço do clã, o resto puxando para o estilo da
+  classe (genjutsu para o especialista em genjutsu, bukijutsu para o de armas,
+  cura para o médico) e para os ranks mais altos permitidos;
+- **equipamento**: uma alternativa sorteada em cada linha do equipamento
+  inicial da classe, com "1 arma simples" preenchida pelo catálogo;
+- PV, chakra, CA, PR, posto e ryo pelas mesmas contas do assistente.
+
+O mestre vê a prévia antes de criar e pode sortear de novo. Vários de uma vez
+saem com sorteio próprio e um número no nome. A ficha nasce oculta.
+
+---
+
+## Modo história
+
+Uma apresentação de slides montada num editor no jeito de um editor de slides,
+e apresentada por cima da **tela de jogo** de todos.
+
+**O slide** é um palco 16:9 com elementos em camadas — imagens, textos e formas
+(retângulo, círculo, faixa escura em degradê) — sobre um fundo (cor e/ou
+imagem, com "zoom lento" opcional). Posições e tamanhos são frações do palco e
+o tamanho do texto é % da altura dele (unidades `cq*` do CSS): o slide sai
+igual no monitor do mestre e no celular do jogador.
+
+**O editor** (biblioteca da tela de jogo → "+ nova história" ou "editar"):
+
+- miniaturas à esquerda (subir, descer, duplicar, apagar, "+ slide");
+- no palco: arrastar move, as alças redimensionam (imagem mantém a proporção;
+  Shift solta), o ímã encosta no centro e nas bordas (Alt solta), setas
+  ajustam, Delete apaga, Ctrl+D duplica, Ctrl+Z/Ctrl+Y desfazem e refazem;
+- à direita, as propriedades do selecionado — texto (fonte, tamanho, cor,
+  alinhamentos, negrito, itálico, contorno, fundo), imagem (encaixe,
+  proporção original, cantos, sombra para PNG, espelhar), forma (cor, degradê,
+  cantos, borda), posição, giro, opacidade e camada (trazer para a frente,
+  enviar para trás, subir/descer um nível) — ou, sem nada selecionado, as do
+  slide: fundo, transição e notas;
+- a lista de camadas, de cima para baixo;
+- **"testar daqui"** toca a apresentação só na tela do mestre.
+
+**Animação:**
+
+- cada slide tem a sua **transição** de entrada (dissolver, escurecer,
+  deslizar, empurrar para cima, zoom, cortina, corte seco) e duração;
+- cada elemento tem uma **entrada** (aparecer, subir, descer, vir de um lado,
+  zoom, desfocar), com atraso e duração;
+- e pode aparecer **no clique**: "no 1º clique do mestre", "no 2º"… O
+  "próximo" revela os cliques do slide antes de passar para o seguinte; o
+  "anterior" desfaz um clique, e voltar de slide cai no anterior já completo.
+
+**Na sessão:** "▶ apresentar" cobre a tela de jogo de todos. Só o mestre
+passa (botões, setas do teclado ou clique no slide), pula para qualquer slide
+e fecha — fechar fecha para todos; "minimizar" esconde só na tela dele. Quem
+entra no meio cai no slide e no clique em que a mesa está.
+
+**Notas do mestre** por slide: aparecem só na barra dele durante a
+apresentação. O que está no ar mora em `scene/story` com os slides
+**copiados sem as notas** — elas nunca chegam ao navegador dos jogadores; o
+mestre as lê da própria biblioteca.
+
+Histórias do formato antigo (imagem + título + texto) abrem convertidas em
+camadas (fundo, faixa escura, título e texto), tanto na apresentação quanto
+no editor. Nada a migrar no banco.
+
+---
+
+## Call de voz da mesa
+
+Call **só de áudio**, de navegador para navegador, aberta pela tela de jogo
+("🎙 Entrar na call da mesa", no canto de baixo à esquerda).
+
+- **Como conecta:** cada participante mantém uma conexão direta (WebRTC) com
+  cada um dos outros. O Firestore serve só para a presença (`voz/{uid}`) e
+  para os aparelhos trocarem os dados de conexão (`vozSinais`, apagados depois
+  de usados). O áudio nunca passa pelo banco. Limite confortável: 8 na sala.
+- **Sem servidor de retransmissão (TURN) por enquanto:** numa rede muito
+  fechada (alguns 4G, Wi-Fi de empresa) a conexão direta pode falhar; o painel
+  mostra "sem conexão" e o app tenta de novo sozinho.
+- **Nome na sala:** o do personagem; o mestre entra como "Mestre".
+- **Quem está falando** acende na lista e a **peça dele no mapa ganha um anel
+  verde que pulsa**. Cada navegador mede o nível da voz que recebe (pelo
+  próprio WebRTC); nada é gravado no banco a cada palavra.
+- **Mutar, sair e volume de cada pessoa** (o volume vale só para você).
+- **Tratamento do microfone** (redução de ruído, cancelamento de eco, volume
+  automático): ligado por padrão; cada um pode desligar o seu, e a escolha
+  fica guardada no navegador. Com microfone bom e fone, desligar deixa a voz
+  crua (o grito sai grito). Sem fone, deixe o cancelamento de eco ligado.
+- **Som da mesa junto:** entrar na call liga o som da mesa no mesmo clique.
+  Quem não entra na call continua usando o "Ligar o som".
+- **A call não cai ao abrir a ficha:** ela vive acima das telas da mesa; na
+  ficha aparece um indicador com mutar e sair.
+- **Recarregar a página** tira a pessoa da sala na hora (a página nova apaga
+  a presença que sobrou); para voltar, é só entrar de novo.
+
+- **Nome na sala acompanha a ficha ao vivo:** num aparelho novo a ficha só
+  passa a ser da pessoa depois que ela digita o nome na mesa; o nome na call
+  se acerta sozinho quando isso acontece (e quando a ficha é renomeada). Sem
+  ficha, vale o nome digitado na entrada da mesa.
+- **Escolher o microfone** (⚙ → Meu microfone): "Padrão do sistema" ou
+  qualquer microfone do aparelho. A troca não derruba a call e fica guardada
+  no navegador; se o microfone escolhido sumir, volta para o padrão.
+
+### Controles do mestre (fase 2)
+
+- **Mutar qualquer um** ("mutar" ao lado do nome). A pessoa vê "Silenciado
+  pelo mestre" e não consegue se desmutar; só o mestre libera. A lista fica
+  em `vozMestre/estado`, do mestre — sair e entrar de novo não escapa. Além
+  de o microfone da pessoa calar, o navegador de cada um para de tocar a voz
+  dela: mexer no próprio navegador não fura o mute.
+- **Conversa a sós** ("a sós" ao lado do nome): a voz do mestre e a do
+  jogador deixam de ser **enviadas** aos outros — não é volume zerado, é
+  áudio que não sai do aparelho. Os dois continuam ouvindo a mesa. Uma por
+  vez: abrir outra fecha a anterior; "voltar a falar com a mesa" encerra; se o
+  jogador sair da sala, ela acaba sozinha.
+- **Secreta de verdade:** fica em `vozPrivado/{uid}`, que só o mestre e o
+  próprio jogador conseguem ler (regra do banco). Os outros não veem aviso,
+  ícone nem brilho de fala — a voz dos dois simplesmente não chega a eles.
+- **Pedido do jogador** (⚙ → "Pedir conversa a sós com o mestre"): o mestre
+  vê "🙋 Fulano pede conversa a sós" com aceitar/recusar (e um contador na
+  placa encolhida e na ficha). Também secreto: `vozPedidos/{uid}`.
+
+### Efeitos de voz do mestre (fase 3)
+
+Botão 🎭 no painel da call (só o mestre tem). O efeito é aplicado **antes**
+de a voz sair do aparelho do mestre: todos ouvem a voz já modificada.
+
+- **Liga/desliga geral**, para usar no meio da narração sem perder os ajustes
+  (ficam guardados no navegador do mestre, inclusive depois de recarregar).
+- **Efeitos prontos:** Caverna, Templo, Eco distante, Voz sombria, Bijuu,
+  Criatura pequena e Marionete.
+- **Ajuste fino:** eco (distância, repetições, volume), reverb (tamanho,
+  volume), voz sombria (tom em semitons para baixo e peso: graves
+  reforçados e agudos abafados), criatura pequena (tom para cima e voz fina)
+  e marionete (modulação metálica com "zumbido" em Hz e estalos de madeira
+  que só soam enquanto a pessoa fala). O tom é um só: criatura pequena e voz
+  sombria não ligam juntas.
+- **Me ouvir com o efeito:** só com fone (sem fone, microfonia).
+- Sem efeito ligado, a voz sai crua, direto do microfone: o "pedal" só entra
+  no caminho quando há o que fazer. A voz sombria acrescenta ~0,1 s de atraso
+  à voz do mestre (é o custo da troca de tom).
+- Como é feito (`cadeiaDeEfeitos.ts`): Web Audio do navegador. Eco = linha de
+  atraso com repetição filtrada; reverb = convolução com um "som de sala"
+  gerado na hora; tom = duas linhas de atraso moduladas que se cruzam (o
+  método "Jungle", que também sobe o tom); marionete = modulação em anel
+  (voz × seno) + estalos cujo volume segue o envelope da fala. Medido com
+  áudio gerado: 440 Hz saem 327 Hz com −5, 220 Hz com −12, 880 Hz com +12 e
+  660 Hz com +7; na marionete a energia vai para 395/485 Hz (zumbido de 45 Hz)
+  e os estalos só aparecem com voz.
+
+### Ambiente da cena (para todos)
+
+No painel 🎭, em cima: **nenhum, Caverna, Templo, Salão, Túnel, Vale**, com
+intensidade. O ambiente vale para a voz de **todos** na call — se a cena é
+num templo, todo mundo soa como num templo. Só o mestre escolhe (fica em
+`vozMestre/estado`, que todos leem e só o mestre escreve); os jogadores veem
+"🏔 Ambiente: Caverna" no painel deles.
+
+- Cada aparelho aplica o ambiente na própria voz antes de enviar (o mesmo
+  pedal do mestre), então todos ouvem todos com o mesmo ambiente.
+- Os efeitos próprios do mestre ficam por cima: a voz sombria continua
+  sombria no templo, e eco/reverb próprios, quando ligados, mandam sobre os do
+  ambiente.
+
+### Chat da mesa (fase 4)
+
+Secundário de propósito: um botão 💬 na barra de cima da tela de jogo, com o
+número de mensagens novas, que abre uma gaveta pequena. Fechado, não ocupa
+nada.
+
+- Mensagens com o nome do personagem (o mestre como "Mestre") e a hora;
+  Enter envia; até 500 caracteres (o banco recusa mais que isso).
+- Quem escreveu apaga a própria; o mestre apaga qualquer uma.
+- "Novas" é por navegador: o que já foi lido não volta como novo ao
+  recarregar.
+- Fica em `tables/{mesa}/chat`; todos leem, cada um escreve as próprias.
+
+---
+
+## Peças do mestre: organizadas, com busca e ocultas
+
+O painel **Peças** da tela de jogo foi reorganizado:
+
+- **Abas por categoria:** Jogadores (com "localizar", luz e atalho para a
+  ficha), NPCs (fichas completas e simples, nas mesmas pastas da aba NPCs),
+  Bestiário (com filtro por tipo: monstro, animal, invocação, chefe, NPC; nas
+  pastas do bestiário), Peças soltas (criar uma peça avulsa e as prontas da
+  biblioteca) e Na cena (tudo o que já está no mapa ou na bandeja, para
+  mexer: tamanho, girar, recolher, ocultar/revelar, remover).
+- **Busca por nome** em cima, valendo para todas as abas (sem precisar de
+  acento).
+- Cada item mostra **onde está**: no mapa, no mapa · oculta, na bandeja, fora.
+- **Colocar clicando no mapa:** escolhe "pôr no mapa", aparece o aviso, e o
+  clique diz onde a peça entra (encaixada na grade). Esc cancela. "Bandeja"
+  deixa pronta, fora do mapa.
+- **Bestiário direto no mapa:** "pôr no mapa" cria o NPC da criatura e a
+  peça de uma vez (ficha inteira, golpes e pasta; tamanho da invocação vira
+  quadrados).
+- **"Localizar"** faz a peça piscar em laranja — só na tela do mestre.
+
+**Peça oculta** ("colocar como: oculta", ou "ocultar" numa peça já no mapa):
+só o mestre vê (meio transparente, com a etiqueta "oculta"). Ela fica fora de
+tudo para os jogadores até ser revelada: não aparece, não é alvo, não entra
+em lista nenhuma. Ela mora em `scene/ocultas`, um documento que **só o mestre
+lê** (regra do banco) — não chega ao navegador do jogador, então nem mexendo
+no navegador dá para descobrir. Na tela do mestre a cena é uma lista só; quem
+separa é a gravação (`saveScene`), então arrastar, girar, guardar na
+biblioteca e enquadrar o mapa funcionam igual com peças ocultas.
+
+## Mapa do mundo
+
+Botão **🌏 Mundo** na ficha do jogador, no painel do mestre e na tela de jogo (endereço `/t/CÓDIGO/mundo`).
+
+- O mapa geral do mundo shinobi vem com o app (`public/mapas/mundo-shinobi.webp`). Os contornos dos 17 países (`src/data/mundo.ts`) foram tirados da própria imagem: cada país foi separado pelas bordas desenhadas no mapa e simplificado num polígono. O País dos Pássaros tem duas áreas, como no desenho: uma a oeste e uma ilha a leste. **Trocou a imagem? Os contornos precisam ser refeitos junto.** O check `mundo.check.ts` confere se cada vila escrita na imagem cai no país certo.
+- Clicar num país (no mapa ou na lista) aproxima a câmera nele e escurece o resto. Clicar num país vizinho troca direto. O caminho fica no endereço (`?pais=fogo&vila=…`), então o voltar do navegador funciona.
+- **Vilas (só o mestre põe):** dentro do país, **+ Vila neste país** e um clique no mapa, que só vale dentro do país. A vila tem nome, link do mapa (opcional, como o fundo das cenas: Drive, Imgur…), descrição e a opção "visível para os jogadores". Clicar na vila abre o mapa dela.
+- Vila escondida só o mestre vê. As regras do banco não deixam o jogador ler as escondidas. O mestre pode mostrar, esconder, editar e apagar a qualquer momento.
+- 📍 = vila sem mapa; 🗺️ = vila com mapa.
+- **Informações do país:** ao abrir um país aparece um cartão com informações gerais, sem amarrar a época da história: quem governa, vila de destaque, título do líder, clima, paisagem, fauna e destaques (`src/data/mundoInfo.ts`). O país sem informação mostra "Informações não disponíveis". A fauna é a típica do clima, não uma lista oficial. O mestre muda o texto da mesa em **✎ Editar informações**. A versão do mestre vale só para aquela mesa, e **Restaurar padrão** volta ao texto do app.
+- **Margens dos países (só o mestre):** **✎ Editar margens** dentro do país.
+  - Arrastar uma bolinha move o ponto. A bolinha pequena no meio de cada lado cria um ponto novo. Duplo clique apaga um ponto, mas a área fica com pelo menos 3 pontos.
+  - O ponto gruda nos pontos dos países vizinhos, que ficam tracejados, para não sobrar fresta nem sobreposição. Segure **Alt** para soltar livre.
+  - A rodinha do mouse e os botões ＋/－ dão zoom, arrastar o fundo move o mapa e ⤢ volta ao enquadramento. **Ctrl+Z** ou ↶ desfaz.
+  - **Salvar** grava as margens da mesa. **Cancelar** descarta, e **Restaurar padrão** volta ao contorno que vem com o app.
+- As informações e margens editadas ficam no documento `mundo/paises` da mesa. Todos da mesa leem, só o mestre grava.
+
+## Notas do personagem
+
+Cada ficha tem quantas notas o jogador quiser, cada uma com título e texto formatado
+(negrito, itálico, sublinhado, riscado, títulos, listas, lista de tarefas, citação e linha divisória).
+
+- **Privadas:** só o dono da ficha e o mestre leem e escrevem (regra no Firestore, subcoleção `notes`).
+- **Salvam sozinhas** um segundo depois de parar de digitar; `Ctrl+S` salva na hora.
+- **Fixar** leva a nota para o topo. A partir de 4 notas aparece a busca (ignora acentos).
+- Nota sem título e sem texto some ao fechar.
+- A antiga caixa "Anotações" virou a primeira nota, com o mesmo nome, na primeira vez que a ficha abre.
+- Apagar a ficha ou a mesa apaga as notas junto.
+- No celular, a aba **Notas** mostra as notas primeiro e a descrição logo abaixo.
+
+## Imagem na tela
+
+Para mostrar alguma coisa na hora — um mapa rabiscado, um rosto, uma
+referência —, o mestre **arrasta** uma imagem para qualquer lugar da tela de
+jogo ou **cola** (Ctrl+V) um print ou um link de imagem. O chip **Imagem** da
+barra do mestre abre o painel com a área de soltar, o campo de link e uma
+legenda opcional (com uma imagem no ar, Enter na legenda troca a dela).
+
+- A imagem aparece **na hora para todos** na tela de jogo, por cima de tudo.
+- O jogador pode **esconder** só da própria tela; fica um aviso para ver de
+  novo. Uma imagem nova sempre reaparece para todos.
+- O mestre pode **minimizar** só para ele ou **fechar para todos**.
+- **Nada fica salvo:** o arquivo vai reduzido (até ~750 KB) direto para a
+  mesa e é apagado quando o mestre fecha. Não vai para a biblioteca.
+- Colar texto dentro de um campo continua sendo texto: só um arquivo de imagem
+  colado ali vira imagem na tela.
+- Link de imagem precisa ser público (Drive: "qualquer pessoa com o link").
