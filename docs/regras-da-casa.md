@@ -872,6 +872,8 @@ alvo subir de nível ou mudar, a carta só muda quando o mestre manda
   Nuvem (Relâmpago), Som, Chuva, Grama, Cachoeira, Fontes Termais (Termais),
   Estrela (Urso), Redemoinho, Lua e Neve (as três últimas sem país ligado).
   Escolher a vila no painel já preenche o país, se estiver vazio.
+- Os enfeites de nuvem (placa do cabeçalho, faixas ao lado do gráfico e
+  nuvens dos cantos) são PNGs da mesa em `public/bingo`.
 - Os números do pentágono não aparecem escritos (só o desenho); passar o mouse
   no nome do eixo mostra a nota.
 - **Notas:** são as notas do Bingo Book, escritas pelo mestre. As notas da

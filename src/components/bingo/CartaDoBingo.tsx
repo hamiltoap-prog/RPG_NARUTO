@@ -19,8 +19,6 @@ const L = 1060
 const A = 1484
 const PAPEL = '#f7efdb'
 const VERMELHO = '#c3524b'
-const NUVEM = '#dcd4bd'
-const NUVEM_CLARA = '#e9e0c9'
 const TINTA = '#1d2b24'
 const FONTE = '"Nunito","Inter",system-ui,sans-serif'
 const FONTE_KANJI = '"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif'
@@ -77,56 +75,28 @@ function espiral(cx: number, cy: number, r: number, inicio: number, voltas = 1.1
   return `M${pts.join(' L')}`
 }
 
-/** Nuvem pequena e vazada, dentro da placa do cabeçalho (desenhada virada para a esquerda). */
-function NuvemDaPlaca({ x, espelhar, cor }: { x: number; espelhar?: boolean; cor: string }) {
+/**
+ * Enfeite em PNG (public/bingo, desenhos do dono da mesa), posicionado em
+ * unidades do desenho; `espelhar` vira na horizontal.
+ */
+function Enfeite({ nome, x, y, largura, altura, espelhar }: { nome: string; x: number; y: number; largura: number; altura: number; espelhar?: boolean }) {
   return (
-    <g transform={espelhar ? `translate(${2 * x} 0) scale(-1 1)` : undefined} fill="none" stroke={cor} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-      <path d={`M${x - 40} 110 H${x + 34} a9 9 0 0 0 -2 -17 a14 14 0 0 0 -24 -9 a17 17 0 0 0 -32 4 a11 11 0 0 0 -16 22`} />
-      <path d={espiral(x - 4, 96, 9, Math.PI * 0.9, 1.05)} />
-      <path d={`M${x - 52} 104 H${x - 44} M${x + 40} 104 H${x + 50}`} />
-    </g>
+    <image
+      href={`/bingo/${nome}.png`}
+      x={x}
+      y={y}
+      width={largura}
+      height={altura}
+      preserveAspectRatio="xMidYMid meet"
+      transform={espelhar ? `translate(${2 * x + largura} 0) scale(-1 1)` : undefined}
+    />
   )
 }
 
-/** Nuvem grande, cheia, do canto de baixo (desenhada no canto esquerdo). */
-function NuvemDoCanto() {
-  const cima = [
-    [58, 1296, 34],
-    [94, 1318, 22],
-    [50, 1334, 26],
-    [80, 1342, 20],
-  ]
-  const baixo = [
-    [92, 1388, 38],
-    [140, 1378, 25],
-    [166, 1398, 17],
-    [56, 1404, 30],
-  ]
-  const cauda = 'M120 1408 Q170 1416 196 1400 Q226 1392 244 1408 Q214 1416 186 1424 Q150 1432 110 1428 Z'
-  return (
-    <g>
-      {cima.map(([x, y, r], i) => (
-        <circle key={`c${i}`} cx={x} cy={y} r={r} fill={NUVEM} />
-      ))}
-      {/* contorno claro que separa a nuvem de baixo da de cima */}
-      <g stroke={PAPEL} strokeWidth="9">
-        {baixo.map(([x, y, r], i) => (
-          <circle key={`b${i}`} cx={x} cy={y} r={r} fill={NUVEM} />
-        ))}
-        <path d={cauda} fill={NUVEM} />
-      </g>
-      {baixo.map(([x, y, r], i) => (
-        <circle key={`f${i}`} cx={x} cy={y} r={r} fill={NUVEM} />
-      ))}
-      <path d={cauda} fill={NUVEM} />
-      <rect x="20" y="1392" width="110" height="36" fill={NUVEM} />
-      <g fill="none" stroke={PAPEL} strokeWidth="6" strokeLinecap="round">
-        <path d={espiral(64, 1302, 17, Math.PI * 0.15, 0.95, -1)} />
-        <path d={espiral(98, 1392, 20, Math.PI * 0.15, 0.95, -1)} />
-      </g>
-    </g>
-  )
-}
+/** Proporções dos PNGs dos enfeites (largura / altura). */
+const NUVEM_DA_PLACA = 442 / 244
+const FAIXAS = 713 / 226
+const NUVEM_DO_CANTO = 644 / 438
 
 /** Contorno do painel claro: cantos de cima chanfrados, o "mergulho" da placa e a aba de baixo. */
 const PAINEL =
@@ -154,20 +124,11 @@ function Moldura({ t, id }: { t: Tons; id: string }) {
       <path d={PAINEL} fill={PAPEL} stroke={t.linha} strokeWidth="2" strokeLinejoin="round" />
 
       <g clipPath={`url(#painel-${id})`}>
-        {/* nuvens do fundo */}
-        <g fill={NUVEM_CLARA}>
-          <rect x="10" y="964" width="232" height="15" rx="7.5" />
-          <rect x="128" y="990" width="78" height="12" rx="6" />
-          <rect x="10" y="1024" width="90" height="12" rx="6" />
-          <rect x="884" y="964" width="170" height="15" rx="7.5" />
-          <rect x="872" y="990" width="124" height="12" rx="6" />
-        </g>
-        <g transform="translate(25 1430) scale(1.14) translate(-25 -1430)">
-          <NuvemDoCanto />
-        </g>
-        <g transform={`translate(${L} 0) scale(-1 1) translate(25 1430) scale(1.14) translate(-25 -1430)`}>
-          <NuvemDoCanto />
-        </g>
+        {/* nuvens do fundo: faixas dos lados do gráfico e nuvens nos cantos de baixo */}
+        <Enfeite nome="faixas" x={20} y={958} largura={240} altura={240 / FAIXAS} espelhar />
+        <Enfeite nome="faixas" x={800} y={958} largura={240} altura={240 / FAIXAS} />
+        <Enfeite nome="nuvem-canto" x={27} y={1430 - 250 / NUVEM_DO_CANTO} largura={250} altura={250 / NUVEM_DO_CANTO} />
+        <Enfeite nome="nuvem-canto" x={783} y={1430 - 250 / NUVEM_DO_CANTO} largura={250} altura={250 / NUVEM_DO_CANTO} espelhar />
       </g>
 
       {/* filetes vermelhos dos cantos de cima */}
@@ -190,12 +151,12 @@ function Moldura({ t, id }: { t: Tons; id: string }) {
       {/* placa com nuvens e a bola do país */}
       <path d="M333 97 L355 57 H705 L727 97 L705 137 H355 Z" fill={t.cor} stroke={t.linha} strokeWidth="2" strokeLinejoin="round" />
       <path d="M342 97 L360 64 H700 L718 97 L700 130 H360 Z" fill="none" stroke={PAPEL} strokeWidth="1.6" strokeOpacity="0.7" strokeLinejoin="round" />
-      <NuvemDaPlaca x={396} cor={PAPEL} />
-      <NuvemDaPlaca x={664} cor={PAPEL} espelhar />
+      <Enfeite nome="nuvem-placa" x={356} y={97 - 42 / NUVEM_DA_PLACA} largura={84} altura={84 / NUVEM_DA_PLACA} />
+      <Enfeite nome="nuvem-placa" x={620} y={97 - 42 / NUVEM_DA_PLACA} largura={84} altura={84 / NUVEM_DA_PLACA} espelhar />
 
       {/* VILA: aba escura e campo claro com a borda inclinada */}
-      <rect x="728" y="74" width="104" height="48" rx="13" fill={t.cor} stroke={t.linha} strokeWidth="2" />
-      <path d="M813 72 H1003 Q1015 72 1015 84 V111 Q1015 123 1003 123 H801 Z" fill={PAPEL} stroke={t.linha} strokeWidth="2.5" strokeLinejoin="round" />
+      <rect x="756" y="74" width="100" height="48" rx="13" fill={t.cor} stroke={t.linha} strokeWidth="2" />
+      <path d="M838 72 H1003 Q1015 72 1015 84 V111 Q1015 123 1003 123 H826 Z" fill={PAPEL} stroke={t.linha} strokeWidth="2.5" strokeLinejoin="round" />
     </>
   )
 }
@@ -398,10 +359,10 @@ function Cabecalho({ carta, t }: { carta: CartaBingo; t: Tons }) {
       </div>
 
       {/* VILA */}
-      <div style={{ ...caixa(728, 74, 812, 122), fontSize: '2.45cqw', color: PAPEL, letterSpacing: '0.03em' }} className="flex items-center pl-[1.2cqw] font-extrabold uppercase">
+      <div style={{ ...caixa(756, 74, 836, 122), fontSize: '2.45cqw', color: PAPEL, letterSpacing: '0.03em' }} className="flex items-center pl-[1.2cqw] font-extrabold uppercase">
         Vila
       </div>
-      <div style={{ ...caixa(810, 72, 1012, 123), fontSize: '2.45cqw', color: TINTA }} className="flex min-w-0 items-center truncate pl-[1.6cqw] font-bold" data-nome-vila>
+      <div style={{ ...caixa(834, 72, 1012, 123), fontSize: '2.45cqw', color: TINTA }} className="flex min-w-0 items-center truncate pl-[1.6cqw] font-bold" data-nome-vila>
         {vila ? nomeCurtoDaVila(vila.nome) : ''}
       </div>
     </>
