@@ -396,6 +396,11 @@ export interface NPC {
    * encontro.
    */
   encontro?: boolean
+  /** Gente do encontro: como chegou (amigável, neutra ou hostil). */
+  postura?: 'amigavel' | 'neutro' | 'hostil'
+  /** Gente do encontro que mora ali (perto de uma vila): quando o encontro
+   * acaba, a ficha fica na mesa, nesta pasta, em vez de sumir. */
+  ficaNaMesa?: string
   /** Perícias, sentidos, resistências e deslocamento, como no manual
    * ("Percepção\nResistências: Destreza, Sabedoria\nDeslocamento: 9m"). */
   skills?: string
@@ -845,6 +850,12 @@ export interface PreferenciasDeEncontro {
   ajuste: number
   /** Bichos tirados do sorteio (chaveDoBicho). */
   fora?: string[]
+  /** O que pode aparecer: só bichos, só gente ou os dois (padrão). */
+  quem?: 'bichos' | 'gente' | 'ambos'
+  /** Grupos de gente tirados do sorteio (id do grupo). */
+  foraGente?: string[]
+  /** O grupo está perto de uma vila: quem mora ali fica na mesa depois. */
+  pertoDaVila?: boolean
 }
 
 /**
@@ -1180,6 +1191,9 @@ export interface BestiaryEntry {
   weapons?: Weapon[]
   /** O que ela carrega além das armas: espólio, tralha, em texto livre. */
   gearText?: string
+  /** Golpes prontos (bônus e dano já somados) — a gente comum sai com um
+   * por arma. Sem eles, os golpes são lidos das armas naturais do texto. */
+  attacks?: NpcAttack[]
   /** Peça no mapa — ver TokenArt. */
   tokenUrl?: string
   tokenMode?: TokenMode

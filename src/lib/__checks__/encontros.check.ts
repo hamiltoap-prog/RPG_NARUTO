@@ -29,7 +29,8 @@ const ok = (c: boolean, m: string) => {
 // 1. Todo bicho da fauna tem ficha e a espécie existe na tribo.
 for (const r of REGIOES) {
   const fauna = FAUNA_DAS_REGIOES[r.id]
-  ok(fauna.length >= 4, `região ${r.id} com pouca fauna`)
+  // Cidade e estrada são terra de gente: pouco bicho de propósito.
+  ok(fauna.length >= (r.id === 'cidade' || r.id === 'estrada' ? 2 : 4), `região ${r.id} com pouca fauna`)
   for (const x of fauna) {
     ok(Boolean(familiaDoBicho(x.familiaId)), `${r.id}: família ${x.familiaId} sem ficha`)
     if (x.especie) ok(especieDaTribo(x.familiaId, x.especie)?.id === x.especie, `${r.id}: espécie ${x.especie} não é de ${x.familiaId}`)

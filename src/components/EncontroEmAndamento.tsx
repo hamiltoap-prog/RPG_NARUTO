@@ -3,7 +3,9 @@ import { Avatar, Button, SectionTitle } from './ui'
 import { CriaturaEmJogo } from './CriaturaEmJogo'
 import type { MesaViva } from './JutsuCastPanel'
 import { arteDaPeca } from '../lib/tokenArt'
-import { encerrarBichosDoEncontro } from '../lib/store'
+import { encerrarBichosDoEncontro, marcarFicaNaMesa } from '../lib/store'
+import { pastaPelaNota } from '../lib/genteComum'
+import { NOME_DA_POSTURA } from '../data/genteComum'
 import type { GameTable, JutsuCast, NPC, Scene } from '../types'
 
 /**
@@ -37,11 +39,17 @@ export function EncontroEmAndamento({
   const [dispensando, setDispensando] = useState(false)
   if (bichos.length === 0) return null
   const aberto = bichos.find((b) => b.id === abertoId) ?? bichos[0]
+  const temGente = bichos.some((b) => b.postura)
+  // Gente que mora ali (perto da vila) e está viva: a ficha fica quando o encontro acabar.
+  const ficam = Object.fromEntries(bichos.filter((b) => b.ficaNaMesa && b.hp.current > 0).map((b) => [b.id, b.ficaNaMesa!]))
+  const quemFica = bichos.filter((b) => ficam[b.id]).map((b) => b.name.replace(/\s*\(.*\)$/, ''))
 
   return (
     <div className="flex flex-col gap-2" data-encontro-ativo>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionTitle>Encontro em andamento — {bichos.length} bicho(s)</SectionTitle>
+        <SectionTitle>
+          Encontro em andamento — {bichos.length} {temGente ? (bichos.length > 1 ? 'participantes' : 'participante') : 'bicho(s)'}
+        </SectionTitle>
         <div className="flex flex-wrap gap-1.5">
         {onRevelar && ocultos && bichos.some((b) => ocultos.has(b.id)) && (
           <>
@@ -70,12 +78,17 @@ export function EncontroEmAndamento({
           disabled={dispensando}
           data-dispensar-encontro
           onClick={async () => {
-            if (!window.confirm('Dispensar o encontro? As fichas e as peças dos bichos que sobraram somem.')) return
+            const aviso =
+              quemFica.length > 0
+                ? `Dispensar o encontro? As peças saem do mapa. ${quemFica.join(', ')} mora(m) ali e fica(m) na mesa; as outras fichas somem.`
+                : `Dispensar o encontro? As fichas e as peças ${temGente ? 'de quem sobrou' : 'dos bichos que sobraram'} somem.`
+            if (!window.confirm(aviso)) return
             setDispensando(true)
             try {
               await encerrarBichosDoEncontro(
                 table.id,
                 bichos.map((b) => b.id),
+                ficam,
               )
             } finally {
               setDispensando(false)
@@ -109,8 +122,25 @@ export function EncontroEmAndamento({
           )
         })}
       </div>
+      {aberto.postura && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-orange-300/80" data-gente-aberta>
+          <span>
+            Chegou <b className="text-orange-100">{NOME_DA_POSTURA[aberto.postura].toLowerCase()}</b>.
+          </span>
+          <button
+            className={`rounded-sm border px-2 py-0.5 text-[11px] ${aberto.ficaNaMesa ? 'border-emerald-400/60 text-emerald-200' : 'border-[color:var(--line)] text-orange-300'}`}
+            title="Quando o encontro for dispensado, a ficha fica na mesa (na pasta da gente comum) em vez de sumir"
+            data-fica-na-mesa={aberto.ficaNaMesa ? 'sim' : 'nao'}
+            onClick={() => void marcarFicaNaMesa(table.id, aberto.id, aberto.ficaNaMesa ? undefined : pastaPelaNota(aberto.notes))}
+          >
+            {aberto.ficaNaMesa ? 'fica na mesa quando acabar' : 'vai embora quando acabar'}
+          </button>
+        </div>
+      )}
       <CriaturaEmJogo key={aberto.id} table={table} npc={aberto} mesa={mesa} scene={scene} onResolveNow={onResolveNow} />
-      <p className="text-[11px] text-orange-400/50">A ficha some sozinha quando o bicho chega a 0 PV.</p>
+      <p className="text-[11px] text-orange-400/50">
+        A ficha some sozinha quando chega a 0 PV.{temGente ? ' Quem estiver marcado para ficar continua na mesa quando você dispensar o encontro.' : ''}
+      </p>
     </div>
   )
 }

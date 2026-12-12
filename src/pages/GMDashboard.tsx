@@ -50,7 +50,7 @@ import { PainelDeTestes } from '../components/chamadas/PainelDeTestes'
 import { AtalhosDaMesa } from '../components/AtalhosDaMesa'
 import { Icone } from '../components/Icone'
 
-type Tab = 'personagens' | 'combate' | 'npcs' | 'ia' | 'bestiario' | 'bingo' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'testes' | 'pedidos' | 'config'
+type Tab = 'personagens' | 'combate' | 'npcs' | 'ia' | 'bestiario' | 'gente' | 'bingo' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'testes' | 'pedidos' | 'config'
 
 export function GMDashboard({ table }: { table: GameTable }) {
   const [characters, setCharacters] = useState<Character[]>([])
@@ -177,6 +177,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
             ['npcs', `NPCs (${npcs.length + fichasDeNPC.length})`],
             ['ia', 'Criar com IA'],
             ['bestiario', 'Bestiário'],
+            ['gente', 'Gente comum'],
             ['bingo', 'Bingo Book'],
             ['clas', 'Clãs'],
             ['jutsus', `Jutsus da casa (${customJutsus.length})`],
@@ -402,6 +403,8 @@ export function GMDashboard({ table }: { table: GameTable }) {
       )}
 
       {tab === 'bestiario' && <BestiaryPanel table={table} />}
+
+      {tab === 'gente' && <BestiaryPanel key="gente" table={table} modo="gente" clas={allClans(customClans)} />}
 
       {tab === 'bingo' && <PainelDoBingoBook table={table} />}
 

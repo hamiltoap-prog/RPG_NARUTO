@@ -30,6 +30,7 @@ Quando um arquivo do manual e uma regra da casa disserem coisas diferentes, resp
 | 09-criaturas | Bestiário, fauna da casa, ranks de criatura (D a S), criação rápida e sorteio de encontros |
 | 10-regras-da-casa | Regras decididas pela mesa e decisões sobre pontos ambíguos do manual |
 | 11-como-usar-o-app | Como cada parte do app funciona para o mestre e para os jogadores |
+| 13-gente-comum | Gente comum: os 52 tipos (comerciantes, ofícios, guardas, ladrões, ninjas à paisana), o jeito de cada país, os grupos dos encontros e as imagens |
 
 ## Glossário
 | Termo | O que é |

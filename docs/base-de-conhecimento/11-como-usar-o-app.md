@@ -6,7 +6,7 @@
 
 ## Visão geral
 
-- **Painel do mestre** (abas): Personagens, Combate, NPCs, Bestiário, Bingo Book, Clãs, Jutsus da casa, Loja, Som, Fome e sede, Missões, Rolagens, Busca e saber, Pedidos pendentes, Configurações.
+- **Painel do mestre** (abas): Personagens, Combate, NPCs, Bestiário, Gente comum, Bingo Book, Clãs, Jutsus da casa, Loja, Som, Fome e sede, Missões, Rolagens, Busca e saber, Pedidos pendentes, Configurações.
 - **Tela de jogo:** o mapa tático com as peças, névoa, luz, marcações, chamadas de teste, imagem na tela e modo história.
 - **Mundo:** o mapa do mundo shinobi, com informações de cada país.
 - **Manual:** as regras dentro do app.

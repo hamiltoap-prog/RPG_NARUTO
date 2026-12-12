@@ -35,6 +35,8 @@ import { resolverCast } from '../components/JutsuCastPanel'
 import { useFaxinaDosEncontros } from '../hooks/useFaxinaDosEncontros'
 import { gerarCriatura } from '../lib/criaturaRapida'
 import type { EncontroSorteado } from '../lib/encontros'
+import { ficaPertoDaVila, gerarPessoa, pastaDaGente } from '../lib/genteComum'
+import type { EncontroDeGente } from '../lib/genteComum'
 import { npcDaCriatura } from '../lib/bestiario'
 import { somDaCena } from '../lib/audioPlan'
 import { mostrarCaminho, paraGravar, todasAsPastas } from '../lib/pastas'
@@ -628,6 +630,39 @@ export function ScenePage() {
       }),
     )
     const ok = criados.filter((c): c is NonNullable<typeof c> => Boolean(c))
+    porPecasPertoDoGrupo(ok.map((c) => ({ ...c, kind: 'monster' as const })))
+  }
+
+  /**
+   * Gente sorteada vai para o mapa do mesmo jeito: ficha temporária na pasta
+   * "Encontros" e peça oculta perto do grupo. Perto de uma vila, quem mora
+   * ali (e não é hostil) leva marcada a pasta da gente comum do país: quando
+   * o encontro for dispensado, a ficha fica na mesa em vez de sumir.
+   */
+  async function porGenteNoMapa(enc: EncontroDeGente, pertoDaVila: boolean) {
+    const criados = await Promise.all(
+      enc.participantes.map(async (p) => {
+        const f = gerarPessoa({ tipoId: p.tipoId, pais: enc.pais, nivel: p.nivel })
+        if (!f) return null
+        const nome = p.lider ? f.name.replace(' (', ', líder (') : f.name
+        const entry = { ...f, name: nome, id: '', tableId, createdAt: Date.now() }
+        const fica = pertoDaVila && ficaPertoDaVila(p.tipoId, enc.postura) ? pastaDaGente(enc.pais) : undefined
+        const npc = await createNPC(tableId, {
+          ...npcDaCriatura(entry, tableId),
+          visible: false,
+          folder: 'Encontros',
+          encontro: true,
+          postura: enc.postura,
+          ficaNaMesa: fica,
+        })
+        return { npc, squares: 1, imageUrl: f.imageUrl, kind: enc.postura === 'hostil' ? ('monster' as const) : ('npc' as const) }
+      }),
+    )
+    porPecasPertoDoGrupo(criados.filter((c): c is NonNullable<typeof c> => Boolean(c)))
+  }
+
+  /** As peças novas do encontro, ocultas e sem cair em cima de ninguém. Uma gravação só. */
+  function porPecasPertoDoGrupo(ok: { npc: NPC; squares: number; imageUrl?: string; kind: SceneTokenKind }[]) {
     if (ok.length === 0) return
     const atual = sceneRef.current
     const noMapa = atual.tokens.filter((t) => t.onBoard !== false)
@@ -641,7 +676,7 @@ export function ScenePage() {
     const novas: SceneToken[] = ok.map((c, i) => ({
       id: newId(),
       label: c.npc.name,
-      kind: 'monster',
+      kind: c.kind,
       imageUrl: c.imageUrl,
       x: vagas[i].x,
       y: vagas[i].y,
@@ -980,6 +1015,7 @@ export function ScenePage() {
             niveis={characters.filter((c) => !c.isNPC).map((c) => c.level)}
             emAndamento={npcs.filter((n) => n.encontro).length}
             onPorNoMapa={porEncontroNoMapa}
+            onPorGenteNoMapa={porGenteNoMapa}
           />
         </Card>
       )}

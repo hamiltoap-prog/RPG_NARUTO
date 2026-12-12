@@ -14,6 +14,9 @@ import { summonSize } from '../lib/summon'
 import { ehImagemDoBestiario, especiesDaTribo, imagemDaInvocacao, nomeDaEspecie } from '../lib/especies'
 import { EscolhaDaEspecie } from './EscolhaDaEspecie'
 import { CriacaoRapidaDeCriatura } from './CriacaoRapidaDeCriatura'
+import { CatalogoDaGente, CriacaoRapidaDeGente } from './GenteComum'
+import { PASTA_DA_GENTE } from '../lib/genteComum'
+import { TIPOS_DE_GENTE } from '../data/genteComum'
 import { RANKS_DE_CRIATURA, familiaDoBicho, gerarCriatura, sortearJutsusDaCriatura } from '../lib/criaturaRapida'
 import { EscolherJutsu } from './EscolherJutsu'
 import { ELEMENTS } from '../lib/jutsuAccess'
@@ -25,6 +28,7 @@ import type {
   AttributeKey,
   BestiaryEntry,
   Character,
+  Clan,
   CreatureKind,
   GameTable,
   SummonCreature,
@@ -32,6 +36,11 @@ import type {
 } from '../types'
 
 type Aba = 'minhas' | 'manual'
+
+/** Ficha que nasceu na aba Gente comum (e não no Bestiário). */
+export function ehGenteComum(e: Pick<BestiaryEntry, 'sourceId'>): boolean {
+  return Boolean(e.sourceId?.startsWith('gente:'))
+}
 
 /**
  * Bestiário.
@@ -44,14 +53,29 @@ type Aba = 'minhas' | 'manual'
  * Nada disso é visível ao grupo: a criatura só aparece para os jogadores
  * quando o mestre a põe na mesa, e aí ela vira um NPC como outro qualquer.
  */
-export function BestiaryPanel({ table }: { table: GameTable }) {
+export function BestiaryPanel({
+  table,
+  modo = 'bichos',
+  clas,
+}: {
+  table: GameTable
+  /** 'gente': a aba Gente comum — mesma ficha, outro catálogo e outra lista. */
+  modo?: 'bichos' | 'gente'
+  /** Clãs da mesa, para o ninja da gente comum. */
+  clas?: readonly Clan[]
+}) {
+  const gente = modo === 'gente'
   const [aba, setAba] = useState<Aba>('minhas')
-  const [entries, setEntries] = useState<BestiaryEntry[]>([])
+  const [todas, setTodas] = useState<BestiaryEntry[]>([])
   const [editando, setEditando] = useState<BestiaryEntry | null>(null)
   const [aviso, setAviso] = useState('')
   const [rapida, setRapida] = useState(false)
+  /** Tipo e país que o catálogo mandou para a criação rápida. */
+  const [inicialGente, setInicialGente] = useState<{ tipoId?: string; pais?: string }>({})
 
-  useEffect(() => listenBestiary(table.id, setEntries), [table.id])
+  useEffect(() => listenBestiary(table.id, setTodas), [table.id])
+  // A gente comum mora no mesmo lugar do bestiário, mas cada aba mostra a sua.
+  const entries = useMemo(() => todas.filter((e) => ehGenteComum(e) === gente), [todas, gente])
   // Quem pode ser o invocador de uma invocação com nome.
   const [personagens, setPersonagens] = useState<Character[]>([])
   useEffect(() => listenCharacters(table.id, setPersonagens), [table.id])
@@ -109,19 +133,22 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
     <div className="flex flex-col gap-3">
       <Card className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <SectionTitle>Bestiário</SectionTitle>
+          <SectionTitle>{gente ? 'Gente comum' : 'Bestiário'}</SectionTitle>
           <div className="flex gap-1.5">
-            <TabChip active={aba === 'minhas'} className="px-2.5 py-1 text-xs" onClick={() => setAba('minhas')}>
-              Minhas criaturas ({entries.length})
+            <TabChip active={aba === 'minhas'} className="px-2.5 py-1 text-xs" onClick={() => setAba('minhas')} data-aba-minhas>
+              {gente ? 'Minha gente' : 'Minhas criaturas'} ({entries.length})
             </TabChip>
-            <TabChip active={aba === 'manual'} className="px-2.5 py-1 text-xs" onClick={() => setAba('manual')}>
-              Invocações e fauna ({SUMMON_BESTIARY.length + FAUNA_DA_CASA.length + tribosDaMesa().length})
+            <TabChip active={aba === 'manual'} className="px-2.5 py-1 text-xs" onClick={() => setAba('manual')} data-aba-catalogo>
+              {gente
+                ? `Catálogo de tipos (${TIPOS_DE_GENTE.length})`
+                : `Invocações e fauna (${SUMMON_BESTIARY.length + FAUNA_DA_CASA.length + tribosDaMesa().length})`}
             </TabChip>
           </div>
         </div>
         <p className="text-xs leading-relaxed text-orange-400/60">
-          Só você vê esta aba. A criatura aparece para o grupo quando você a põe na mesa — ela vira um NPC, entra na
-          lista de adversários e pode virar peça no mapa.
+          {gente
+            ? 'Comerciantes, ofícios, guardas, monges, ladrões de todo tamanho e ninjas à paisana, com o jeito de cada país. Só você vê esta aba: a pessoa aparece para o grupo quando você a põe na mesa.'
+            : 'Só você vê esta aba. A criatura aparece para o grupo quando você a põe na mesa — ela vira um NPC, entra na lista de adversários e pode virar peça no mapa.'}
         </p>
         {aviso && <p className="text-xs text-emerald-300">{aviso}</p>}
       </Card>
@@ -129,14 +156,34 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
       {aba === 'minhas' && (
         <>
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => setEditando(nova())}>
-              + Nova criatura
+            <Button
+              variant="primary"
+              onClick={() => setEditando(nova(gente ? { kind: 'npc', sourceId: 'gente:', folder: PASTA_DA_GENTE } : undefined))}
+            >
+              {gente ? '+ Nova pessoa' : '+ Nova criatura'}
             </Button>
             <Button variant="secondary" onClick={() => setRapida((v) => !v)} data-abrir-criacao-rapida>
               ⚡ Criação rápida
             </Button>
           </div>
-          {rapida && (
+          {rapida && gente && (
+            <CriacaoRapidaDeGente
+              key={`${inicialGente.tipoId}:${inicialGente.pais}`}
+              clas={clas}
+              inicial={inicialGente}
+              onRevisar={(f) => {
+                setEditando(nova(f))
+                setRapida(false)
+              }}
+              onGuardarVarias={async (fichas) => {
+                for (const f of fichas) await saveBestiaryEntry(table.id, nova(f))
+                setAviso(`${fichas.length} fichas guardadas na pasta ${fichas[0]?.folder ?? PASTA_DA_GENTE}.`)
+                setRapida(false)
+              }}
+              onFechar={() => setRapida(false)}
+            />
+          )}
+          {rapida && !gente && (
             <CriacaoRapidaDeCriatura
               onGerar={(f) => {
                 setEditando(nova(f))
@@ -176,6 +223,7 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
                       <Badge>{CREATURE_KIND_LABELS[e.kind]}</Badge>{' '}
                       <span className="ml-1">
                         CA {e.armorClass} · PV {e.hp.max} · PR {e.resistancePoints} · atq +{e.attackModifier}
+                        {e.level ? ` · nv ${e.level}` : ''}
                       </span>
                     </p>
                   </div>
@@ -208,7 +256,7 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
                   <button
                     className="text-[11px] text-red-400 hover:text-red-200"
                     onClick={async () => {
-                      if (!window.confirm(`Remover ${e.name} do bestiário?`)) return
+                      if (!window.confirm(`Remover ${e.name} ${gente ? 'da gente comum' : 'do bestiário'}?`)) return
                       if (e.invocadorId) await ligarInvocacao(table.id, e, undefined)
                       await deleteBestiaryEntry(table.id, e.id)
                     }}
@@ -221,13 +269,25 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
           />
           {entries.length === 0 && !editando && (
             <p className="text-sm text-orange-300/50">
-              Nenhuma criatura sua ainda. Crie uma do zero ou puxe uma tribo do manual na outra aba.
+              {gente
+                ? 'Ninguém guardado ainda. Use a criação rápida ou escolha um tipo no catálogo.'
+                : 'Nenhuma criatura sua ainda. Crie uma do zero ou puxe uma tribo do manual na outra aba.'}
             </p>
           )}
         </>
       )}
 
-      {aba === 'manual' && (
+      {aba === 'manual' && gente && (
+        <CatalogoDaGente
+          onCriar={(tipoId, pais) => {
+            setInicialGente({ tipoId, pais })
+            setRapida(true)
+            setAba('minhas')
+          }}
+        />
+      )}
+
+      {aba === 'manual' && !gente && (
         <ManualList
           tableId={table.id}
           onUse={(c, r, t, especie) => {
@@ -570,6 +630,9 @@ function FichaDaCriatura({ ficha, onChange }: { ficha: BestiaryEntry; onChange: 
 
   const jutsus = ficha.jutsus ?? []
   const armas = ficha.weapons ?? []
+  const golpes = ficha.attacks ?? []
+  const mudarGolpe = (i: number, patch: Partial<NonNullable<BestiaryEntry['attacks']>[number]>) =>
+    onChange({ ...ficha, attacks: golpes.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
   const semChakra = jutsus.length > 0 && (ficha.chakra?.max ?? 0) === 0
   // Bicho com tabela de progressão (tribo do manual ou fauna da casa): dá
   // para sortear de novo os jutsus do rank, do tipo que a tabela manda.
@@ -588,6 +651,32 @@ function FichaDaCriatura({ ficha, onChange }: { ficha: BestiaryEntry; onChange: 
       <p className="font-display text-[11px] uppercase tracking-[0.12em] text-orange-400/60">
         Ficha da criatura — vai junto quando ela entrar na mesa
       </p>
+
+      {/* Golpes prontos (a gente comum sai com um por arma) */}
+      {golpes.length > 0 && (
+        <div className="flex flex-col gap-1.5" data-golpes-prontos>
+          <p className="text-xs text-orange-400/60">Golpes prontos — nome, bônus para acertar e dano (já com o atributo)</p>
+          {golpes.map((a, i) => (
+            <div key={a.id} className="flex flex-wrap items-center gap-2 text-xs">
+              <Input value={a.name} onChange={(e) => mudarGolpe(i, { name: e.target.value })} className="min-w-0 flex-1 px-2 py-0.5 text-xs" />
+              <Input
+                type="number"
+                value={a.bonus}
+                onChange={(e) => mudarGolpe(i, { bonus: Number(e.target.value) || 0 })}
+                className="w-16 px-2 py-0.5 text-xs"
+                title="bônus para acertar"
+              />
+              <Input value={a.damage} onChange={(e) => mudarGolpe(i, { damage: e.target.value })} className="w-24 px-2 py-0.5 text-xs" title="dano" />
+              <button
+                className="text-[11px] text-red-400 hover:text-red-200"
+                onClick={() => onChange({ ...ficha, attacks: golpes.filter((_, j) => j !== i) })}
+              >
+                tirar
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Jutsus */}
       <div className="flex flex-col gap-1.5">

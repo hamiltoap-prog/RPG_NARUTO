@@ -179,9 +179,12 @@ export function Avatar({ url, name, size = 40 }: { url?: string; name: string; s
   // Link do Drive também é traduzido AQUI, e não só na hora de digitar: pega
   // o que já estava gravado de antes e o que for colado por fora do app.
   const src = normalizeImageUrl(url)
+  // Só palavras de verdade: "Chie (Saqueador das dunas)" vira "CS", não "C(".
   const initials = name
     .trim()
     .split(/\s+/)
+    .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter(Boolean)
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase())
     .join('')

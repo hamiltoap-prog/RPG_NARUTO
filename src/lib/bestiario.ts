@@ -91,7 +91,12 @@ export function npcDaCriatura(e: BestiaryEntry, tableId: string): Omit<NPC, 'id'
     visible: false,
     createdAt: Date.now(),
     imageUrl: e.imageUrl,
-    attacks: golpes.length > 0 ? golpes : [{ id: newId(), name: 'Ataque', bonus: bonusDeAtaque, damage: dadoDeDano }],
+    attacks:
+      e.attacks && e.attacks.length > 0
+        ? e.attacks.map((a) => ({ ...a, id: newId() }))
+        : golpes.length > 0
+          ? golpes
+          : [{ id: newId(), name: 'Ataque', bonus: bonusDeAtaque, damage: dadoDeDano }],
     proficiencyBonus: e.level ? getProficiencyBonus(e.level) : 3,
     skills: e.skills || undefined,
     specialFeatures: e.specialFeatures || undefined,

@@ -17,9 +17,29 @@ import {
   FAUNA_DAS_REGIOES,
 } from '../lib/encontros'
 import type { EncontroSorteado, IndividuoDoEncontro, RegiaoId } from '../lib/encontros'
+import {
+  CHANCE_DE_GENTE,
+  culturaDoPais,
+  ficaPertoDaVila,
+  gruposPossiveis,
+  nomeDoGrupo,
+  nomeDoTipo,
+  resumoDoGrupo,
+  sortearEncontroDeGente,
+  tipoDeGente,
+} from '../lib/genteComum'
+import type { EncontroDeGente, ParticipanteDoEncontro } from '../lib/genteComum'
+import { NOME_DA_POSTURA } from '../data/genteComum'
 import type { PreferenciasDeEncontro } from '../types'
 
 export const PREFERENCIAS_PADRAO: PreferenciasDeEncontro = { regiao: 'floresta', chance: 50, ajuste: 0 }
+
+const COR_DA_POSTURA = { amigavel: 'text-emerald-300', neutro: 'text-amber-200', hostil: 'text-red-300' } as const
+const QUEM = [
+  { id: 'bichos', nome: 'Bichos' },
+  { id: 'gente', nome: 'Gente' },
+  { id: 'ambos', nome: 'Os dois' },
+] as const
 
 /**
  * Sorteio de encontros, na tela de jogo do mestre.
@@ -36,6 +56,7 @@ export function PainelDeEncontro({
   niveis,
   emAndamento,
   onPorNoMapa,
+  onPorGenteNoMapa,
 }: {
   prefs: PreferenciasDeEncontro
   onPrefs: (p: PreferenciasDeEncontro) => void
@@ -44,8 +65,11 @@ export function PainelDeEncontro({
   /** Quantos bichos de encontro estão vivos na mesa. */
   emAndamento: number
   onPorNoMapa: (e: EncontroSorteado) => Promise<void>
+  /** Gente sorteada vai para o mapa; perto de vila, quem mora ali fica na mesa depois. */
+  onPorGenteNoMapa: (e: EncontroDeGente, pertoDaVila: boolean) => Promise<void>
 }) {
   const [resultado, setResultado] = useState<EncontroSorteado | 'nada' | null>(null)
+  const [gente, setGente] = useState<EncontroDeGente | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState('')
   const [abrirSorteio, setAbrirSorteio] = useState(false)
@@ -58,11 +82,44 @@ export function PainelDeEncontro({
   const tipicos = new Set(faunaPossivel(regiao, prefs.pais).filter((x) => x.tipico).map(chaveDoBicho))
   const sugeridas = prefs.pais ? (REGIOES_DO_PAIS[prefs.pais]?.regioes ?? []) : []
 
+  const quem = prefs.quem ?? 'ambos'
+  const foraGente = prefs.foraGente ?? []
+  const grupos = gruposPossiveis(regiao, prefs.pais)
+  const alvoDaGente = Math.max(1, nivel + 2 * prefs.ajuste)
+
+  /**
+   * Primeiro a chance (aparece alguma coisa?), depois o quê: com "os dois",
+   * a região decide — na cidade quase sempre é gente, na neve quase sempre
+   * bicho. Se o escolhido não tiver ninguém ali, vale o outro.
+   */
   function sortear(forcar = false) {
     setAviso('')
-    const r = sortearEncontro({ regiao, pais: prefs.pais, nivelDoGrupo: nivel, ajuste: prefs.ajuste, chance: prefs.chance, fora, forcar })
-    setResultado(r ?? 'nada')
+    if (!forcar && Math.random() * 100 >= prefs.chance) {
+      setResultado('nada')
+      setGente(null)
+      return
+    }
+    const pedido = { regiao, pais: prefs.pais, nivelDoGrupo: nivel, ajuste: prefs.ajuste, forcar: true }
+    const deGente = () => (quem === 'bichos' ? null : sortearEncontroDeGente({ ...pedido, fora: foraGente }))
+    const deBicho = () => (quem === 'gente' ? null : sortearEncontro({ ...pedido, fora }))
+    const primeiroGente = quem === 'gente' || (quem === 'ambos' && Math.random() < CHANCE_DE_GENTE[regiao])
+    const g = primeiroGente ? deGente() : null
+    const b = g ? null : deBicho()
+    const g2 = g || b ? g : deGente()
+    setGente(g2)
+    setResultado(b ?? (g2 ? null : 'nada'))
   }
+
+  /** O mestre mexe no grupo de gente antes de pôr no mapa. */
+  function mexerGente(f: (lista: ParticipanteDoEncontro[]) => ParticipanteDoEncontro[]) {
+    setGente((g) => (g ? { ...g, participantes: f([...g.participantes]) } : g))
+  }
+  function mudarNivel(p: ParticipanteDoEncontro, passos: number): ParticipanteDoEncontro {
+    const t = tipoDeGente(p.tipoId)
+    if (!t) return p
+    return { ...p, nivel: Math.max(t.niveis[0], Math.min(t.niveis[1], p.nivel + passos)) }
+  }
+  const traje = prefs.pais ? culturaDoPais(prefs.pais).traje : undefined
 
   /** O mestre mexe no bando antes de pôr no mapa. */
   function mexer(f: (lista: IndividuoDoEncontro[]) => IndividuoDoEncontro[]) {
@@ -85,6 +142,20 @@ export function PainelDeEncontro({
       )}
       {!recolhido && (
       <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs text-orange-400/60">pode aparecer</span>
+        {QUEM.map((q) => (
+          <TabChip
+            key={q.id}
+            active={quem === q.id}
+            className="px-2.5 py-1 text-xs"
+            onClick={() => onPrefs({ ...prefs, quem: q.id })}
+            data-quem-encontro={q.id}
+          >
+            {q.nome}
+          </TabChip>
+        ))}
+      </div>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 basis-full flex-col gap-1 text-xs text-orange-400/60 sm:basis-0 sm:flex-1">
           país
@@ -157,6 +228,11 @@ export function PainelDeEncontro({
         >
           <Icone nome="mais" titulo="Mais forte" />
         </button>
+        {quem !== 'bichos' && (
+          <span className="text-orange-300/70" data-alvo-gente={alvoDaGente}>
+            · gente até o nível <b className="text-orange-100">{alvoDaGente}</b>
+          </span>
+        )}
         {prefs.ajuste !== 0 && (
           <button className="text-[11px] text-orange-400/70 underline decoration-dotted" onClick={() => onPrefs({ ...prefs, ajuste: 0 })}>
             voltar ao do grupo
@@ -164,9 +240,10 @@ export function PainelDeEncontro({
         )}
       </div>
 
+      {quem !== 'gente' && (
       <div className="flex flex-col gap-1">
         <p className="text-[11px] text-orange-400/60">
-          Podem aparecer (toque para tirar ou pôr de volta; ★ = típico do país, aparece mais):
+          Bichos que podem aparecer (toque para tirar ou pôr de volta; ★ = típico do país, aparece mais):
         </p>
         <div className="flex flex-wrap gap-1.5">
           {fauna.map((x) => {
@@ -187,6 +264,40 @@ export function PainelDeEncontro({
           })}
         </div>
       </div>
+      )}
+
+      {quem !== 'bichos' && (
+        <div className="flex flex-col gap-1">
+          <p className="text-[11px] text-orange-400/60">Gente que pode aparecer (toque para tirar ou pôr de volta):</p>
+          <div className="flex flex-wrap gap-1.5">
+            {grupos.map((g) => {
+              const ligado = !foraGente.includes(g.id)
+              return (
+                <TabChip
+                  key={g.id}
+                  active={ligado}
+                  className="px-2 py-0.5 text-[11px]"
+                  data-grupo-encontro={g.id}
+                  title={`${NOME_DA_POSTURA[g.postura]} — ${g.descricao}`}
+                  onClick={() => onPrefs({ ...prefs, foraGente: ligado ? [...foraGente, g.id] : foraGente.filter((f) => f !== g.id) })}
+                >
+                  {nomeDoGrupo(g, prefs.pais)}
+                </TabChip>
+              )
+            })}
+            {grupos.length === 0 && <span className="text-[11px] text-orange-400/50">ninguém costuma andar por aqui</span>}
+          </div>
+          <label className="mt-1 flex items-center gap-2 text-xs text-orange-300/80">
+            <input
+              type="checkbox"
+              checked={Boolean(prefs.pertoDaVila)}
+              onChange={(e) => onPrefs({ ...prefs, pertoDaVila: e.target.checked || undefined })}
+              data-perto-da-vila
+            />
+            Perto de uma vila — quem mora ali (comerciante, ferreiro, guarda...) fica na mesa quando o encontro acabar
+          </label>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => sortear(false)} data-sortear-encontro>
@@ -200,6 +311,97 @@ export function PainelDeEncontro({
           <Button variant="secondary" className="px-2 py-0.5 text-[11px]" onClick={() => sortear(true)} data-forcar-encontro>
             forçar um encontro
           </Button>
+        </div>
+      )}
+
+      {gente && (
+        <div className="well flex flex-col gap-2 rounded-sm p-3 text-xs" data-encontro-gente data-grupo={gente.grupoId}>
+          <p className="text-sm text-white">
+            <b data-encontro-nome>{gente.nome}</b>{' '}
+            <span className={`ml-1 text-xs ${COR_DA_POSTURA[gente.postura]}`} data-postura={gente.postura}>
+              {NOME_DA_POSTURA[gente.postura]}
+            </span>
+          </p>
+          <p className="text-orange-300/70">{gente.descricao}</p>
+          <p className="text-orange-300/70">{resumoDoGrupo(gente.participantes, gente.pais)}</p>
+          <div className="flex flex-col gap-1">
+            {gente.participantes.map((p, i) => {
+              const t = tipoDeGente(p.tipoId)
+              const fica = Boolean(prefs.pertoDaVila) && ficaPertoDaVila(p.tipoId, gente.postura)
+              return (
+                <div key={i} className="flex flex-wrap items-center gap-1.5" data-participante={i} data-tipo={p.tipoId} data-nivel={p.nivel}>
+                  <span className="w-6 text-orange-400/60">{i + 1}.</span>
+                  <button
+                    className="lupa-botao"
+                    title="Nível abaixo"
+                    disabled={!t || p.nivel <= t.niveis[0]}
+                    onClick={() => mexerGente((l) => l.map((x, j) => (j === i ? mudarNivel(x, -1) : x)))}
+                  >
+                    <Icone nome="menos" titulo="Nível abaixo" />
+                  </button>
+                  <span className="min-w-[12rem] text-orange-100">
+                    {t ? nomeDoTipo(t, traje) : p.tipoId} · nv {p.nivel}
+                    {p.lider ? ' (líder)' : ''}
+                  </span>
+                  <button
+                    className="lupa-botao"
+                    title="Nível acima"
+                    disabled={!t || p.nivel >= t.niveis[1]}
+                    onClick={() => mexerGente((l) => l.map((x, j) => (j === i ? mudarNivel(x, 1) : x)))}
+                  >
+                    <Icone nome="mais" titulo="Nível acima" />
+                  </button>
+                  {fica && <span className="text-[10px] uppercase text-emerald-300/70">fica na mesa</span>}
+                  {gente.participantes.length > 1 && (
+                    <button className="text-[11px] text-red-400 hover:text-red-200" onClick={() => mexerGente((l) => l.filter((_, j) => j !== i))}>
+                      tirar
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          <button
+            className="self-start text-[11px] text-orange-300 underline decoration-dotted hover:text-white"
+            data-mais-um-gente
+            onClick={() =>
+              mexerGente((l) => {
+                const base = [...l].reverse().find((x) => !x.lider) ?? l[l.length - 1]
+                return base ? [...l, { tipoId: base.tipoId, nivel: base.nivel }] : l
+              })
+            }
+          >
+            + mais um
+          </button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="good"
+              disabled={ocupado}
+              data-por-gente
+              onClick={async () => {
+                setOcupado(true)
+                try {
+                  await onPorGenteNoMapa(gente, Boolean(prefs.pertoDaVila))
+                  setAviso(`${gente.nome}: ${gente.participantes.length} no mapa, ocultos perto do grupo. Revele as peças quando o grupo os encontrar.`)
+                  setGente(null)
+                  setAbrirSorteio(false)
+                } catch (err) {
+                  console.error(err)
+                  setAviso('Não deu para pôr o encontro no mapa. Tente de novo.')
+                } finally {
+                  setOcupado(false)
+                }
+              }}
+            >
+              Pôr no mapa (oculto)
+            </Button>
+            <Button variant="secondary" onClick={() => sortear(true)} data-outro-gente>
+              Sortear de novo
+            </Button>
+            <Button variant="ghost" onClick={() => setGente(null)}>
+              Descartar
+            </Button>
+          </div>
         </div>
       )}
 

@@ -22,12 +22,16 @@ import { CLASSES } from '../src/data/classes'
 import { CONDITIONS } from '../src/data/conditions'
 import { ARMORS, GEAR } from '../src/data/equipment'
 import { FAUNA_DA_CASA } from '../src/data/faunaDaCasa'
+import { CATEGORIAS_DE_GENTE, CULTURAS, GRUPOS_DE_GENTE, NOME_DA_EXPERIENCIA, NOME_DA_POSTURA, NOME_DO_TRAJE, TIPOS_DE_GENTE } from '../src/data/genteComum'
+import type { Traje } from '../src/data/genteComum'
 import { PAISES } from '../src/data/mundo'
 import { INFO_DOS_PAISES } from '../src/data/mundoInfo'
 import { SHINOBI_RANKS, EXTRA_RANK_SUGGESTIONS } from '../src/data/ranks'
 import { XP_TABLE, getProficiencyBonus } from '../src/data/xpTable'
 import { FAMILIAS, NOME_DO_FILTRO, TITULO_DO_RANK } from '../src/lib/criaturaRapida'
 import { ELEMENT_CYCLE } from '../src/lib/jutsuAccess'
+import { REGIOES } from '../src/lib/encontros'
+import { CHANCE_DE_GENTE } from '../src/lib/genteComum'
 import { paisDoBingo, VILAS_DO_BINGO } from '../src/lib/bingo'
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS } from '../src/types'
 import type { BestiaryEntry, Character, Clan, JutsuCatalogEntry, NPC, ShopItem } from '../src/types'
@@ -170,10 +174,12 @@ const DA_CASA_REGRA = [
   'Bingo Book',
 ]
 const DA_CASA_CRIATURA = ['Criatura do bestiário', 'Imagens das invocações', 'Criação rápida de criatura', 'Sorteio de encontros', 'Ficha jogável da criatura']
+const DA_CASA_GENTE = ['Gente comum']
 const casaQueComeca = (prefixos: string[]) => secoesDaCasa.filter((s) => prefixos.some((p) => s.titulo.startsWith(p)))
 const casaRegra = casaQueComeca(DA_CASA_REGRA)
 const casaCriatura = casaQueComeca(DA_CASA_CRIATURA)
-const casaApp = secoesDaCasa.filter((s) => !casaRegra.includes(s) && !casaCriatura.includes(s))
+const casaGente = casaQueComeca(DA_CASA_GENTE)
+const casaApp = secoesDaCasa.filter((s) => !casaRegra.includes(s) && !casaCriatura.includes(s) && !casaGente.includes(s))
 
 /* 00 — leia primeiro */
 {
@@ -209,6 +215,7 @@ const casaApp = secoesDaCasa.filter((s) => !casaRegra.includes(s) && !casaCriatu
           ['09-criaturas', 'Bestiário, fauna da casa, ranks de criatura (D a S), criação rápida e sorteio de encontros'],
           ['10-regras-da-casa', 'Regras decididas pela mesa e decisões sobre pontos ambíguos do manual'],
           ['11-como-usar-o-app', 'Como cada parte do app funciona para o mestre e para os jogadores'],
+          ['13-gente-comum', 'Gente comum: os 52 tipos (comerciantes, ofícios, guardas, ladrões, ninjas à paisana), o jeito de cada país, os grupos dos encontros e as imagens'],
           ...(mesa ? [['12-mesa-npcs', `Os NPCs da campanha "${mesa.nome}" (o clã da casa, a loja e o bestiário dessa mesa estão nos arquivos 03, 07 e 09)`]] : []),
         ],
       ),
@@ -548,6 +555,99 @@ escrever(
   void FAUNA_DA_CASA
 }
 
+/* 13 — gente comum */
+{
+  const nomeDoPais = (id: string) => PAISES.find((p) => p.id === id)?.nome ?? id
+  const nomeDoTipoId = (id: string) => TIPOS_DE_GENTE.find((t) => t.id === id)?.nome ?? id
+  const faixa = (n: [number, number]) => (n[0] === n[1] ? `${n[0]}` : `${n[0]}–${n[1]}`)
+  const outrasTerras = (n?: Partial<Record<Traje, string>>) =>
+    n ? Object.entries(n).map(([t, nome]) => `${nome} (${NOME_DO_TRAJE[t as Traje]})`).join('; ') : ''
+  const porCategoria = CATEGORIAS_DE_GENTE.map((c) => {
+    const tipos = TIPOS_DE_GENTE.filter((t) => t.categoria === c.id)
+    return [
+      `## ${c.nome} (${tipos.length})`,
+      c.descricao,
+      tabela(
+        ['Tipo', 'Nível', 'Experiência', 'Chega', 'Mora perto da vila', 'Em outras terras'],
+        tipos.map((t) => [
+          t.nome,
+          faixa(t.niveis),
+          NOME_DA_EXPERIENCIA[t.experiencia],
+          NOME_DA_POSTURA[t.postura],
+          t.morador ? 'sim' : 'não',
+          [outrasTerras(t.nomePorTraje), t.trajes ? `só em ${t.trajes.map((x) => NOME_DO_TRAJE[x]).join(', ')}` : ''].filter(Boolean).join('; ') || '—',
+        ]),
+      ),
+      ...tipos.map((t) =>
+        [
+          `### ${t.nome}`,
+          t.resumo,
+          `- **Nível:** ${faixa(t.niveis)} · **Experiência:** ${NOME_DA_EXPERIENCIA[t.experiencia]} · **Chega:** ${NOME_DA_POSTURA[t.postura]}${t.morador ? ' · mora perto da vila (fica na mesa depois do encontro)' : ''}`,
+          `- **Classe base:** ${t.classes.map(nomeDaClasse).join(' ou ')} · **Atributos fortes:** ${t.atributos.map((a) => ATTRIBUTE_LABELS[a]).join(', ')}`,
+          `- **Armas:** ${t.armas.join(', ') || 'nenhuma'}${t.armaduras?.length ? ` · **Armadura:** ${t.armaduras.join(', ')}` : ''}`,
+          `- **Perícias:** ${t.pericias.join(', ')}`,
+          t.itens.length ? `- **Carrega:** ${t.itens.join(', ')} · ${t.ryo[0]}–${t.ryo[1]} ryō` : `- **Carrega:** ${t.ryo[0]}–${t.ryo[1]} ryō`,
+          t.vende ? `- **Vende:** ${t.vende === 'do-pais' ? 'o que o país produz (ver a tabela dos países)' : t.vende}` : '',
+          ...t.tracos.map((x) => `- **${x.split(':')[0]}:**${x.slice(x.indexOf(':') + 1)}`),
+          `- **Como age:** ${t.comoAge}`,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      ),
+    ].join('\n\n')
+  })
+  const culturas = Object.entries(CULTURAS).map(([id, c]) => [
+    nomeDoPais(id),
+    NOME_DO_TRAJE[c.traje],
+    c.aparencia,
+    c.mercadorias.join(', '),
+    c.traco,
+    c.elementos.join(', ') || '—',
+  ])
+  const nomeDaRegiao = (id: string) => REGIOES.find((r) => r.id === id)?.nome ?? id
+  const grupos = GRUPOS_DE_GENTE.map((g) => [
+    g.nome,
+    NOME_DA_POSTURA[g.postura],
+    [g.lider ? `líder: ${nomeDoTipoId(g.lider)}` : '', ...g.membros.map((x) => `${faixa(x.quantos)} ${nomeDoTipoId(x.tipo)}`)].filter(Boolean).join('; '),
+    Object.keys(g.regioes).map(nomeDaRegiao).join(', '),
+    [g.paises ? `mais comum em ${Object.keys(g.paises).map(nomeDoPais).join(', ')}` : '', g.trajes ? `só em ${g.trajes.map((x) => NOME_DO_TRAJE[x]).join(', ')}` : ''].filter(Boolean).join('; ') || '—',
+  ])
+  const trajesUsados = [...new Set(Object.values(CULTURAS).map((c) => c.traje))].filter((t) => t !== 'temperado')
+  escrever(
+    '13-gente-comum.md',
+    [
+      cabecalho('Gente comum', 'Pessoas comuns do mundo: tipos, níveis, o jeito de cada país, grupos de encontro e imagens.', [
+        'docs/regras-da-casa.md',
+        'src/data/genteComum.ts',
+        'src/lib/genteComum.ts',
+      ]),
+      '# Regras da casa sobre gente comum',
+      ...casaGente.map((s) => s.texto),
+      `# Os ${TIPOS_DE_GENTE.length} tipos`,
+      ...porCategoria,
+      '# O jeito de cada país',
+      'A terra decide a roupa, os nomes e a variação de imagem; as mercadorias são o que o comerciante vende; o traço vai para toda pessoa do país; os elementos valem para quem tem treino ninja.',
+      tabela(['País', 'Terra', 'Aparência', 'Mercadorias', 'Traço regional', 'Elementos ninja'], culturas),
+      '# Grupos dos encontros',
+      `Chance de o encontro ser de gente quando o mestre deixa "Os dois": ${REGIOES.map((r) => `${r.nome} ${Math.round(CHANCE_DE_GENTE[r.id] * 100)}%`).join(', ')}.`,
+      tabela(['Grupo', 'Chega', 'Quem vem', 'Onde aparece', 'Observação'], grupos),
+      '# Imagens',
+      [
+        'As imagens ficam no próprio site, na pasta `public/gente/`, em `.webp`, numeradas a partir de 1 dentro de cada tipo:',
+        '',
+        '- **Geral do tipo:** `<tipo>-<n>.webp` — ex.: `salteador-1.webp`, `salteador-2.webp`.',
+        `- **Variação de terra (opcional):** \`<tipo>-<terra>-<n>.webp\`, com terra = ${trajesUsados.map((t) => `\`${t}\` (${NOME_DO_TRAJE[t]})`).join(', ')}. Ex.: \`salteador-deserto-1.webp\`. Quando existe, vale para os países daquela terra; senão, usa a geral.`,
+        '- **Sexo de cada imagem:** homem, mulher ou qualquer um. O gerador combina a imagem com o nome sorteado.',
+        '- Tipo sem imagem mostra as iniciais na peça até a arte chegar.',
+        '',
+        'Identificadores dos tipos (o `<tipo>` do nome do arquivo):',
+        '',
+        tabela(['Grupo', 'Tipos'], CATEGORIAS_DE_GENTE.map((c) => [c.nome, TIPOS_DE_GENTE.filter((t) => t.categoria === c.id).map((t) => `\`${t.id}\``).join(', ')])),
+      ].join('\n'),
+    ].join('\n\n'),
+  )
+}
+
 /* 10 — regras da casa */
 escrever(
   '10-regras-da-casa.md',
@@ -567,7 +667,7 @@ escrever(
     cabecalho('Como usar o app (Mesa Ninja)', 'Onde fica cada coisa e como funciona, para o mestre e para os jogadores.', ['docs/regras-da-casa.md']),
     '## Visão geral',
     [
-      '- **Painel do mestre** (abas): Personagens, Combate, NPCs, Bestiário, Bingo Book, Clãs, Jutsus da casa, Loja, Som, Fome e sede, Missões, Rolagens, Busca e saber, Pedidos pendentes, Configurações.',
+      '- **Painel do mestre** (abas): Personagens, Combate, NPCs, Bestiário, Gente comum, Bingo Book, Clãs, Jutsus da casa, Loja, Som, Fome e sede, Missões, Rolagens, Busca e saber, Pedidos pendentes, Configurações.',
       '- **Tela de jogo:** o mapa tático com as peças, névoa, luz, marcações, chamadas de teste, imagem na tela e modo história.',
       '- **Mundo:** o mapa do mundo shinobi, com informações de cada país.',
       '- **Manual:** as regras dentro do app.',

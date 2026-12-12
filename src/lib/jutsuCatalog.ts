@@ -52,7 +52,8 @@ export function mergeJutsus(
 
 /** Troca os jutsus da casa (chamado pelo listen da mesa). */
 export function setTableJutsus(custom: readonly JutsuCatalogEntry[]) {
-  daCasa = [...custom]
+  // Documento gravado pela metade (sem nome) fica de fora: não derruba a tela.
+  daCasa = custom.filter((j) => typeof j?.name === 'string' && j.name.trim())
 }
 
 /** Uma tela passou a acompanhar o catálogo. */

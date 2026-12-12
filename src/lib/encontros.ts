@@ -27,6 +27,8 @@ export const REGIOES = [
   { id: 'deserto', nome: 'Deserto' },
   { id: 'neve', nome: 'Neve e tundra' },
   { id: 'cavernas', nome: 'Cavernas e ruínas' },
+  { id: 'estrada', nome: 'Estrada e trilha' },
+  { id: 'cidade', nome: 'Cidade e vilarejo' },
 ] as const
 export type RegiaoId = (typeof REGIOES)[number]['id']
 
@@ -130,6 +132,18 @@ export const FAUNA_DAS_REGIOES: Record<RegiaoId, BichoDaRegiao[]> = {
     b('lagarto', 'lagarto', 3, 1, 3),
     b('urso', 'urso', 2, 1, 1),
     b('enxame-de-insetos', 'besouro-rinoceronte', 2, 1, 2),
+  ],
+  // Onde o povo anda, bicho é raro: o encontro ali costuma ser de gente.
+  estrada: [
+    b('cachorro-lobo', 'cachorro', 4, 2, 4),
+    b('cachorro-lobo', 'lobo', 2, 2, 4),
+    b('javali', 'javali', 2, 1, 3),
+    b('cobra', 'cobra', 2, 1, 2),
+    b('falc-o-aves-predadoras', 'falcao', 1, 1, 2),
+  ],
+  cidade: [
+    b('rato', 'rato', 5, 3, 6),
+    b('cachorro-lobo', 'cachorro', 4, 2, 4),
   ],
 }
 

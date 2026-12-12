@@ -81,7 +81,8 @@ No Bestiário, o botão **⚡ Criação rápida** monta a ficha de um bicho pela
 
 Na tela de jogo, o mestre tem a aba **Encontro**.
 
-- **Onde o grupo está:** país (opcional) e tipo de região: Floresta, Montanha, Campos e plantações, Rios/lagos/pântanos, Mar e costa, Deserto, Neve e tundra, Cavernas e ruínas. Escolher o país já sugere a região. A cena guarda o que foi marcado.
+- **Onde o grupo está:** país (opcional) e tipo de região: Floresta, Montanha, Campos e plantações, Rios/lagos/pântanos, Mar e costa, Deserto, Neve e tundra, Cavernas e ruínas, Estrada e trilha, Cidade e vilarejo. Escolher o país já sugere a região. A cena guarda o que foi marcado.
+- **Quem pode aparecer:** Bichos, Gente ou Os dois (padrão). Com "Os dois", a região decide o que vem mais: na cidade quase sempre é gente (90%), na estrada 70%, no mato e no ermo menos (25% a 45%). A gente comum tem regras próprias, na seção **Gente comum**.
 - **Chance:** padrão de 50%. Pode dar "nada apareceu"; o botão **forçar um encontro** sorteia mesmo assim.
 - **Um bicho por vez:** cada encontro é de uma espécie só, tirada da fauna da região. Os bichos típicos do país (★, pela ficha do país no Mapa do Mundo) aparecem três vezes mais. O mestre pode tirar qualquer bicho da lista antes de sortear.
 - **Perigo:** parte do nível médio do grupo. Níveis 1–3 → Rank D, 4–5 → C, 6–7 → B, 8–9 → A, 10 ou mais → S. Os botões − e + sobem ou descem quando o mestre quiser.

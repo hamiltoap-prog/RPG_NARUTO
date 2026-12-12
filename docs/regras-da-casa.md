@@ -805,7 +805,8 @@ No Bestiário, o botão **⚡ Criação rápida** monta a ficha de um bicho pela
 
 Na tela de jogo, o mestre tem a aba **Encontro**.
 
-- **Onde o grupo está:** país (opcional) e tipo de região: Floresta, Montanha, Campos e plantações, Rios/lagos/pântanos, Mar e costa, Deserto, Neve e tundra, Cavernas e ruínas. Escolher o país já sugere a região. A cena guarda o que foi marcado.
+- **Onde o grupo está:** país (opcional) e tipo de região: Floresta, Montanha, Campos e plantações, Rios/lagos/pântanos, Mar e costa, Deserto, Neve e tundra, Cavernas e ruínas, Estrada e trilha, Cidade e vilarejo. Escolher o país já sugere a região. A cena guarda o que foi marcado.
+- **Quem pode aparecer:** Bichos, Gente ou Os dois (padrão). Com "Os dois", a região decide o que vem mais: na cidade quase sempre é gente (90%), na estrada 70%, no mato e no ermo menos (25% a 45%). A gente comum tem regras próprias, na seção **Gente comum**.
 - **Chance:** padrão de 50%. Pode dar "nada apareceu"; o botão **forçar um encontro** sorteia mesmo assim.
 - **Um bicho por vez:** cada encontro é de uma espécie só, tirada da fauna da região. Os bichos típicos do país (★, pela ficha do país no Mapa do Mundo) aparecem três vezes mais. O mestre pode tirar qualquer bicho da lista antes de sortear.
 - **Perigo:** parte do nível médio do grupo. Níveis 1–3 → Rank D, 4–5 → C, 6–7 → B, 8–9 → A, 10 ou mais → S. Os botões − e + sobem ou descem quando o mestre quiser.
@@ -826,6 +827,22 @@ Vale para todo NPC de ficha simples (bichos do encontro, criaturas do bestiário
 - **Golpes e jutsus:** tocar escolhe. A barra **Agir** escolhe o alvo e rola ataque e dano pelo mesmo caminho do jogador: dados na tela, linha no registro, dano e condição aplicados na ficha do alvo. O chakra do jutsu é descontado.
 - **Características:** cada uma abre com o texto da regra.
 - **Rolar escondido:** testes, resistências e perícias vão só para o mestre, na aba Rolagens. "Agir" é sempre à vista.
+
+## Gente comum
+
+Assim como o Bestiário é dos bichos, o painel do mestre tem a aba **Gente comum**: comerciantes, ofícios, guardas, monges, nobres, ladrões de todo tamanho e ninjas à paisana. São 52 tipos em 7 grupos (Comércio, Ofícios e serviços, Guardas e autoridades, Nobreza/templos/viajantes, Ladrões e bandidos, Criminosos com treino ninja, Shinobi à paisana). A lista completa está no arquivo 13 da base de conhecimento.
+
+- **Ficha jogável de verdade:** a pessoa sai pelas mesmas contas do personagem jogador — atributos, PV, chakra, CA e Pontos de Resistência pelo nível e pela classe, golpes prontos com as armas do tipo (bônus de ataque e dano já somados), perícias com o bônus e as características da classe até aquele nível.
+- **Gente comum é fraca:** atributo 8 é a média absoluta (manual, "NPCs do dia a dia"). Civil usa o arranjo 12, 11, 10, 10, 9, 8 e quase nunca passa do nível 4. Cada tipo tem uma faixa de nível (vendedor ambulante só nível 1; chefe de bando de 4 a 8; ninja renegado de 6 a 14).
+- **Três tipos de experiência:** **civil** (não luta: 1 arma, sem chakra, foge), **treinado** (luta, mas sem jutsu: guardas, samurais, bandidos) e **treino ninja** (usa jutsu: ex-genin, nukenin, espião, ninja à paisana). Só quem tem treino ninja sabe jutsu; os elementos vêm do país.
+- **Cada país tem o seu jeito:** a mesma pessoa muda de roupa, de nome e de mercadoria conforme o país. No País do Vento o salteador vira "Saqueador das dunas", o mercador vende especiarias e tâmaras, e todo mundo tem o traço *Filho do deserto*. Pirata só existe em país de costa. Cada país dá um traço regional (ex.: Ferro → *Sentinela da neve*).
+- **Postura:** cada tipo chega **amigável**, **neutro** ou **hostil**. É ponto de partida: o mestre decide como a conversa anda.
+- **Criação rápida:** escolhe o tipo, o país e a força (fraco, comum, forte ou o nível exato) e quantos (1 a 8). Com 1, a ficha abre para revisar; com mais, guarda todos de uma vez, cada um com nome e sorteio próprios. As fichas vão para a pasta **Gente comum / País X**.
+- **Catálogo:** mostra todos os tipos, filtra por grupo, e "ver como é em" mostra o tipo com o jeito de um país. "Criar ficha" já abre a criação rápida com o tipo e o país escolhidos.
+- **Nos encontros:** o sorteio escolhe um grupo que combina com a região (bando de salteadores na estrada, piratas no mar, patrulha da guarda na cidade, monges no País do Fogo, samurais no País do Ferro). O líder vem no nível do perigo e os outros um pouco abaixo; ninguém sai do nível que o tipo permite. Antes de pôr no mapa, o mestre sobe ou desce o nível de cada um, tira ou põe mais um. Gente hostil entra no mapa como adversário; amigável e neutra, como NPC.
+- **Fichas temporárias:** como os bichos, a gente do encontro some a 0 PV e some ao **dispensar o encontro**.
+- **Quem mora ali fica:** marcando **Perto de uma vila**, quem mora no lugar (comerciante, ferreiro, estalajadeiro, guarda, monge...) e não chegou hostil fica na mesa quando o encontro acaba, na pasta Gente comum do país. No encontro em andamento, o botão de cada pessoa troca entre "fica na mesa quando acabar" e "vai embora quando acabar". Ladrão, bandido e criminoso nunca ficam.
+- **Imagens:** moram no próprio site, em `public/gente/`, várias por tipo e com o sexo de cada uma, para combinar com o nome. Pode haver variação por terra (deserto, costa, frio, montanha). Tipo sem imagem mostra as iniciais até a arte chegar. A convenção de nomes está no arquivo 13.
 
 ## Imagem na tela
 

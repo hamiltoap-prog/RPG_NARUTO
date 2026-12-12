@@ -582,6 +582,11 @@ export async function updateNPC(tableId: string, npcId: string, patch: Partial<N
   await updateDoc(doc(npcsCol(tableId), npcId), stripUndefined(patch))
 }
 
+/** Gente do encontro: fica na mesa (nesta pasta) quando o encontro acabar, ou não. */
+export async function marcarFicaNaMesa(tableId: string, npcId: string, pasta: string | undefined) {
+  await updateDoc(doc(npcsCol(tableId), npcId), { ficaNaMesa: pasta ?? deleteField() })
+}
+
 export async function deleteNPC(tableId: string, npcId: string) {
   await deleteDoc(doc(npcsCol(tableId), npcId))
 }
@@ -775,12 +780,22 @@ export async function saveScene(tableId: string, scene: Scene) {
  * Lê a cena do banco em vez de receber a da tela porque roda também do
  * painel do mestre, que não tem o mapa aberto.
  */
-export async function encerrarBichosDoEncontro(tableId: string, npcIds: readonly string[]) {
+export async function encerrarBichosDoEncontro(
+  tableId: string,
+  npcIds: readonly string[],
+  /** Gente que mora ali (perto da vila): id → pasta. A ficha fica na mesa,
+   * fora do encontro; só a peça sai do mapa. */
+  ficam: Readonly<Record<string, string>> = {},
+) {
   if (npcIds.length === 0) return
   const ids = new Set(npcIds)
   const [atual, ocultas] = await Promise.all([getDoc(sceneDoc(tableId)), getDoc(sceneOcultasDoc(tableId))])
   const lote = writeBatch(requireDb())
-  for (const id of ids) lote.delete(doc(npcsCol(tableId), id))
+  for (const id of ids) {
+    if (ficam[id])
+      lote.update(doc(npcsCol(tableId), id), { encontro: deleteField(), ficaNaMesa: deleteField(), postura: deleteField(), folder: ficam[id] })
+    else lote.delete(doc(npcsCol(tableId), id))
+  }
   const sai = (t: SceneToken) => t.refType === 'npc' && Boolean(t.refId && ids.has(t.refId))
   if (atual.exists()) {
     const tokens = ((atual.data().tokens ?? []) as SceneToken[])

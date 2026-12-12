@@ -15,7 +15,8 @@ export function allClans(custom: Clan[] | undefined): Clan[] {
   // ajusta um clã oficial para a campanha dele sem perder os outros.
   const porId = new Map(CLANS.map((c) => [c.id, c]))
   for (const c of custom) porId.set(c.id, c)
-  return [...porId.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  // Um clã gravado pela metade (sem nome) não pode derrubar a tela.
+  return [...porId.values()].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'pt-BR'))
 }
 
 export function findClan(custom: Clan[] | undefined, id: string): Clan | undefined {
