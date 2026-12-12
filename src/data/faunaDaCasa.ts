@@ -9,8 +9,8 @@
  * e os jutsus. Os números ficam na mesma faixa das tribos parecidas (o
  * Crocodilo perto do Tubarão, o Escorpião perto da Aranha etc.).
  *
- * São regra da casa: servem ao Bestiário e ao sorteio de encontros, e não
- * entram na lista de tribos que o jogador pode invocar (não há pacto).
+ * São regra da casa: servem ao Bestiário, ao sorteio de encontros e também
+ * à Invocação do jogador (num grupo à parte; o mestre libera o pedido).
  */
 import type { SummonCreature } from '../types'
 import type { ProgressaoDaCriatura } from '../lib/criaturaRapida'

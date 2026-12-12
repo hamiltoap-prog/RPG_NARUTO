@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card, Input, SectionTitle, Select, TabChip, Textarea } from './ui'
 import { SUMMON_BESTIARY } from '../data/summons'
+import { FAUNA_DA_CASA } from '../data/faunaDaCasa'
 import { newId } from '../lib/id'
 import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
 import { AvisoDoDrive } from './AvisoDoDrive'
@@ -109,7 +110,7 @@ export function BestiaryPanel({ table }: { table: GameTable }) {
               Minhas criaturas ({entries.length})
             </TabChip>
             <TabChip active={aba === 'manual'} className="px-2.5 py-1 text-xs" onClick={() => setAba('manual')}>
-              Invocações do manual ({SUMMON_BESTIARY.length})
+              Invocações e fauna ({SUMMON_BESTIARY.length + FAUNA_DA_CASA.length})
             </TabChip>
           </div>
         </div>
@@ -227,10 +228,16 @@ function ManualList({
   const [size, setSize] = useState<SummonSizeKey>('M')
   /** O bicho escolhido em cada tribo (Tigre ou Leão...). */
   const [especies, setEspecies] = useState<Record<string, string>>({})
-  const lista = useMemo(() => {
+  const filtrar = useMemo(() => {
     const t = busca.trim().toLowerCase()
-    return t ? SUMMON_BESTIARY.filter((c) => c.name.toLowerCase().includes(t) || c.summonType.toLowerCase().includes(t)) : SUMMON_BESTIARY
+    return (l: SummonCreature[]) => (t ? l.filter((c) => c.name.toLowerCase().includes(t) || c.summonType.toLowerCase().includes(t)) : l)
   }, [busca])
+  // As 17 tribos do manual e, num bloco à parte, a fauna da casa (bichos
+  // dos países do mundo que o manual não traz, no mesmo molde das tribos).
+  const grupos = [
+    { titulo: 'Tribos de invocação (manual)', lista: filtrar(SUMMON_BESTIARY) },
+    { titulo: 'Fauna da casa', lista: filtrar(FAUNA_DA_CASA) },
+  ].filter((g) => g.lista.length > 0)
 
   return (
     <div className="flex flex-col gap-3">
@@ -261,8 +268,11 @@ function ManualList({
           de Dano da invocação — por isso o tamanho vem antes da ficha.
         </p>
       </Card>
+      {grupos.map((g) => (
+      <div key={g.titulo} className="flex flex-col gap-2" data-grupo-tribos={g.titulo}>
+      <p className="font-display text-xs uppercase tracking-[0.12em] text-orange-400/70">{g.titulo} ({g.lista.length})</p>
       <div className="grid gap-2 sm:grid-cols-2">
-        {lista.map((c) => (
+        {g.lista.map((c) => (
           <Card key={c.id} className="flex flex-col gap-2 p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="font-display text-sm uppercase tracking-[0.06em] text-white">{c.name}</p>
@@ -292,6 +302,8 @@ function ManualList({
           </Card>
         ))}
       </div>
+      </div>
+      ))}
     </div>
   )
 }
@@ -309,7 +321,7 @@ function imagemPadrao(d: BestiaryEntry, especie: string | undefined, tamanho: Su
 
 /** "Tigre (Rank D · Soldado)" → "Leão (Rank D · Soldado)"; nome inventado pelo mestre fica. */
 function trocarEspecieNoNome(d: BestiaryEntry, nova: string): string {
-  const tribo = SUMMON_BESTIARY.find((c) => c.id === d.sourceId)
+  const tribo = [...SUMMON_BESTIARY, ...FAUNA_DA_CASA].find((c) => c.id === d.sourceId)
   if (!tribo) return d.name
   const antigo = nomeDaEspecie(tribo.name, tribo.id, d.especie)
   if (!d.name.startsWith(antigo)) return d.name

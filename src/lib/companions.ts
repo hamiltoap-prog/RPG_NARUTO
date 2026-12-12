@@ -1,5 +1,6 @@
 import { allJutsus } from './jutsuCatalog'
 import { SUMMON_BESTIARY } from '../data/summons'
+import { FAUNA_DA_CASA } from '../data/faunaDaCasa'
 import { newId } from './id'
 import { attackAttribute, findCatalogEntry, readArea, readJutsu } from './jutsuCast'
 import type { CastMode } from './jutsuCast'
@@ -268,7 +269,8 @@ function armasNaturais(texto: string): string[] {
  * da tabela de Modificadores de Tamanho, e o bônus de ataque soma o da tribo.
  */
 export function buildSummon(input: BuildSummonInput): Companion | null {
-  const tribo = SUMMON_BESTIARY.find((c) => c.id === input.tribeId)
+  // A fauna da casa também pode ser invocada (o mestre libera o pedido).
+  const tribo = [...SUMMON_BESTIARY, ...FAUNA_DA_CASA].find((c) => c.id === input.tribeId)
   if (!tribo) return null
   const rank = SUMMON_RANKS[input.rankIndex] ?? SUMMON_RANKS[0]
   const t = summonSize(input.size)

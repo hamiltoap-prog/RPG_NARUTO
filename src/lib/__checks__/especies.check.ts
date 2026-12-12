@@ -86,6 +86,12 @@ const ok = (c: boolean, m: string) => { if (!c) throw new Error('FALHOU: ' + m) 
   const vespas = buildSummon({ owner: dono, ownerUid: 'u', tribeId: 'enxame-de-insetos', rankIndex: 0, size: 'GG', especie: 'vespa' })!
   ok(vespas.enxame === true && vespas.imageUrl === '/bestiario/vespa-1.webp', 'vespas: enxame, imagem única')
   ok(vespas.name.startsWith('Enxame de vespas'), vespas.name)
+  // Fauna da casa também pode ser invocada pelo jogador.
+  for (const c of FAUNA_DA_CASA) {
+    const inv = buildSummon({ owner: dono, ownerUid: 'u', tribeId: c.id, rankIndex: 2, size: 'G' })
+    ok(Boolean(inv), `invocar ${c.id}`)
+    ok(inv!.name.startsWith(c.name) && inv!.imageUrl?.startsWith(`/bestiario/${c.id}-`) === true, `${c.id}: ${inv!.name} · ${inv!.imageUrl}`)
+  }
 }
 
 // --- Do bestiário do mestre para a mesa: o enxame vai junto

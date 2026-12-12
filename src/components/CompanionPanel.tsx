@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card, Input, SectionTitle, Select, TabChip } from './ui'
 import { CLASSES } from '../data/classes'
 import { SUMMON_BESTIARY } from '../data/summons'
+import { FAUNA_DA_CASA } from '../data/faunaDaCasa'
 import {
   biggestChakraDie,
   cloneArmorClass,
@@ -311,11 +312,20 @@ export function CompanionCard({
                 }}
               >
                 <option value="">Escolha...</option>
-                {SUMMON_BESTIARY.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.summonType})
-                  </option>
-                ))}
+                <optgroup label="Tribos de invocação (manual)">
+                  {SUMMON_BESTIARY.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.summonType})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Fauna da casa">
+                  {FAUNA_DA_CASA.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.summonType})
+                    </option>
+                  ))}
+                </optgroup>
               </Select>
             </label>
             <label className="flex flex-col gap-1 text-xs text-orange-400/60">
