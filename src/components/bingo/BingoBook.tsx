@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '../ui'
 import { Icone } from '../Icone'
-import { CartaDoBingo, corDaCarta } from './CartaDoBingo'
+import { CartaQueVira, corDaCarta } from './CartaDoBingo'
 import { listenMinhasCartas } from '../../lib/store'
 import { normalizeImageUrl } from '../../lib/imageUrl'
 import { ehEstrategista, type CartaNoBingoBook } from '../../lib/bingo'
@@ -147,9 +147,12 @@ export function BingoBook({
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             {atual ? (
               <div className="mx-auto" style={{ width: 'min(100%, calc((100dvh - 5.5rem) * 1060 / 1484))' }}>
-                <CartaDoBingo
+                <CartaQueVira
+                  key={atual.alvo}
                   carta={atual.carta}
-                  verso={verso && atual.completa}
+                  verso={verso}
+                  podeVirar={atual.completa}
+                  onVerso={setVerso}
                   temCarta={temCarta}
                   onRelacao={(a) => {
                     setAlvo(a)
@@ -158,7 +161,7 @@ export function BingoBook({
                 />
                 <p className="mt-2 text-center text-[11px] text-orange-200/60">
                   Informação de {new Date(atual.atualizadaEm).toLocaleDateString('pt-BR')}
-                  {atual.completa ? ' · carta completa (vire para a leitura de combate)' : ''}
+                  {atual.completa ? ' · carta completa: arraste para o lado (ou toque em virar) para a leitura de combate' : ''}
                 </p>
               </div>
             ) : cartas.length === 0 ? (

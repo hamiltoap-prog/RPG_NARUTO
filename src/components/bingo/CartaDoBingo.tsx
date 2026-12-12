@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { normalizeImageUrl } from '../../lib/imageUrl'
 import { COR_NEUTRA, EIXOS, NOME_DO_EIXO, paisDoBingo, pontosDoPentagono, vilaDoBingo, type CartaBingo, type VilaDoBingo } from '../../lib/bingo'
 
@@ -566,6 +566,145 @@ export function CartaDoBingo({
       data-lado={verso ? 'verso' : 'frente'}
     >
       {verso ? <VersoDaCarta carta={carta} /> : <FrenteDaCarta carta={carta} onRelacao={onRelacao} temCarta={temCarta} />}
+    </div>
+  )
+}
+
+/** Paridade do giro: 0°, 360°… é a frente; 180°, −180°, 540°… é o verso. */
+function giroMostraVerso(giro: number): boolean {
+  return Math.abs(Math.round(giro / 180)) % 2 === 1
+}
+
+/** Quanto precisa arrastar (em graus de giro) para a carta virar de vez. */
+const GIRO_PARA_VIRAR = 65
+
+/**
+ * A carta que vira de verdade: as duas faces num cartão 3D. Vira pelo botão
+ * (o pai troca `verso`) ou arrastando para o lado — a carta acompanha o dedo
+ * e, solta depois da metade do caminho (ou num puxão rápido), completa a
+ * volta no sentido do arrasto. Sem verso (carta simples), ela só balança um
+ * pouco e volta, para mostrar que não tem o que ver atrás.
+ */
+export function CartaQueVira({
+  carta,
+  verso,
+  podeVirar,
+  onVerso,
+  onRelacao,
+  temCarta,
+  className = '',
+}: {
+  carta: CartaBingo
+  verso: boolean
+  podeVirar: boolean
+  onVerso: (verso: boolean) => void
+  onRelacao?: (alvo: string) => void
+  temCarta?: (alvo: string) => boolean
+  className?: string
+}) {
+  const [giro, setGiro] = useState(verso && podeVirar ? 180 : 0)
+  const [puxao, setPuxao] = useState<number | null>(null)
+  const caixaRef = useRef<HTMLDivElement>(null)
+  const arrasto = useRef<{ id: number; x0: number; y0: number; t0: number; ativo: boolean } | null>(null)
+  const engolirClique = useRef(false)
+  const mostraVerso = podeVirar && giroMostraVerso(giro)
+
+  // Botão do pai (ou carta trocada): gira até o lado pedido.
+  useEffect(() => {
+    const quer = verso && podeVirar
+    if (quer !== giroMostraVerso(giro)) setGiro((g) => g + 180)
+  }, [verso, podeVirar, giro])
+
+  const reduzMovimento = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+  const soltar = (e: React.PointerEvent) => {
+    const a = arrasto.current
+    arrasto.current = null
+    if (!a || a.id !== e.pointerId || !a.ativo) return
+    const graus = puxao ?? 0
+    const velocidade = (e.clientX - a.x0) / Math.max(1, performance.now() - a.t0) // px/ms
+    setPuxao(null)
+    if (!podeVirar) return
+    if (Math.abs(graus) > GIRO_PARA_VIRAR || (Math.abs(velocidade) > 0.6 && Math.abs(graus) > 12)) {
+      const novo = giro + 180 * Math.sign(graus)
+      setGiro(novo)
+      onVerso(giroMostraVerso(novo))
+    }
+  }
+
+  const angulo = giro + (puxao ?? 0)
+  const face: CSSProperties = {
+    position: 'absolute',
+    inset: 0,
+    containerType: 'inline-size',
+    backfaceVisibility: 'hidden',
+    WebkitBackfaceVisibility: 'hidden',
+  }
+  return (
+    <div
+      ref={caixaRef}
+      className={`relative w-full select-none ${podeVirar ? 'cursor-grab active:cursor-grabbing' : ''} ${className}`}
+      style={{ perspective: '1600px', touchAction: 'pan-y', fontFamily: FONTE }}
+      data-carta-bingo={carta.alvo}
+      data-lado={mostraVerso ? 'verso' : 'frente'}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        engolirClique.current = false
+        arrasto.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), ativo: false }
+      }}
+      onPointerMove={(e) => {
+        const a = arrasto.current
+        if (!a || a.id !== e.pointerId) return
+        const dx = e.clientX - a.x0
+        const dy = e.clientY - a.y0
+        if (!a.ativo) {
+          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+            arrasto.current = null // é rolagem da página
+            return
+          }
+          if (Math.abs(dx) < 8) return
+          a.ativo = true
+          engolirClique.current = true
+          caixaRef.current?.setPointerCapture(e.pointerId)
+        }
+        const largura = caixaRef.current?.offsetWidth || 400
+        const graus = (dx / largura) * 180
+        setPuxao(podeVirar ? Math.max(-180, Math.min(180, graus)) : Math.max(-12, Math.min(12, graus * 0.25)))
+      }}
+      onPointerUp={soltar}
+      onPointerCancel={() => {
+        arrasto.current = null
+        setPuxao(null)
+      }}
+      onClickCapture={(e) => {
+        // Um arrasto não pode virar clique numa relação.
+        if (engolirClique.current) {
+          engolirClique.current = false
+          e.preventDefault()
+          e.stopPropagation()
+        }
+      }}
+      onDragStart={(e) => e.preventDefault()}
+    >
+      <div
+        className="relative w-full"
+        style={{
+          aspectRatio: `${L} / ${A}`,
+          transformStyle: 'preserve-3d',
+          transform: `rotateY(${angulo}deg)`,
+          transition: puxao !== null || reduzMovimento ? 'none' : 'transform 0.7s cubic-bezier(0.2, 0.75, 0.25, 1)',
+          willChange: 'transform',
+        }}
+      >
+        <div style={face} inert={mostraVerso} aria-hidden={mostraVerso}>
+          <FrenteDaCarta carta={carta} onRelacao={onRelacao} temCarta={temCarta} />
+        </div>
+        {podeVirar && (
+          <div style={{ ...face, transform: 'rotateY(180deg)' }} inert={!mostraVerso} aria-hidden={!mostraVerso}>
+            <VersoDaCarta carta={carta} />
+          </div>
+        )}
+      </div>
     </div>
   )
 }
