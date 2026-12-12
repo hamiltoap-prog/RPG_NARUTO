@@ -983,6 +983,15 @@ export interface StoryShow {
   updatedAt: number
 }
 
+/** A imagem que o mestre jogou na tela de todos, em `scene/telao`. Não fica
+ * guardada: quando o mestre fecha, o documento é apagado. */
+export interface ImagemNaTela {
+  /** Link da imagem ou a própria imagem, reduzida, em `data:`. */
+  src: string
+  legenda?: string
+  updatedAt: number
+}
+
 /** O que é preciso para remontar um encontro: enquadramento, grade, luz,
  * névoa e as peças que estavam em jogo. */
 export interface SceneSnapshot {

@@ -826,3 +826,21 @@ Vale para todo NPC de ficha simples (bichos do encontro, criaturas do bestiário
 - **Golpes e jutsus:** tocar escolhe. A barra **Agir** escolhe o alvo e rola ataque e dano pelo mesmo caminho do jogador: dados na tela, linha no registro, dano e condição aplicados na ficha do alvo. O chakra do jutsu é descontado.
 - **Características:** cada uma abre com o texto da regra.
 - **Rolar escondido:** testes, resistências e perícias vão só para o mestre, na aba Rolagens. "Agir" é sempre à vista.
+
+## Imagem na tela
+
+Para mostrar alguma coisa na hora — um mapa rabiscado, um rosto, uma
+referência —, o mestre **arrasta** uma imagem para qualquer lugar da tela de
+jogo ou **cola** (Ctrl+V) um print ou um link de imagem. O chip **Imagem** da
+barra do mestre abre o painel com a área de soltar, o campo de link e uma
+legenda opcional (com uma imagem no ar, Enter na legenda troca a dela).
+
+- A imagem aparece **na hora para todos** na tela de jogo, por cima de tudo.
+- O jogador pode **esconder** só da própria tela; fica um aviso para ver de
+  novo. Uma imagem nova sempre reaparece para todos.
+- O mestre pode **minimizar** só para ele ou **fechar para todos**.
+- **Nada fica salvo:** o arquivo vai reduzido (até ~750 KB) direto para a
+  mesa e é apagado quando o mestre fecha. Não vai para a biblioteca.
+- Colar texto dentro de um campo continua sendo texto: só um arquivo de imagem
+  colado ali vira imagem na tela.
+- Link de imagem precisa ser público (Drive: "qualquer pessoa com o link").

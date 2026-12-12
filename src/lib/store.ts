@@ -50,6 +50,7 @@ import type {
   SceneToken,
   SceneLibraryItem,
   StoryShow,
+  ImagemNaTela,
   ScenePing,
   SheetChangeRequest,
   Weapon,
@@ -909,6 +910,33 @@ export function listenStoryShow(tableId: string, cb: (show: StoryShow | null) =>
     storyShowDoc(tableId),
     (snap) => cb(snap.exists() ? (snap.data() as StoryShow) : null),
     defaultOnError('modo história'),
+  )
+}
+
+// ---------- Imagem na tela ----------
+
+/**
+ * Uma imagem só, no ar enquanto o mestre quiser. Mora ao lado da cena (todos
+ * leem, só o mestre escreve) e some de verdade ao fechar: nada vai para a
+ * biblioteca nem fica guardado.
+ */
+export function telaoDoc(tableId: string) {
+  return doc(requireDb(), 'tables', tableId, 'scene', 'telao')
+}
+
+export async function mostrarImagemNaTela(tableId: string, imagem: Omit<ImagemNaTela, 'updatedAt'>) {
+  await setDoc(telaoDoc(tableId), stripUndefined({ ...imagem, updatedAt: Date.now() }))
+}
+
+export async function fecharImagemNaTela(tableId: string) {
+  await deleteDoc(telaoDoc(tableId))
+}
+
+export function listenImagemNaTela(tableId: string, cb: (imagem: ImagemNaTela | null) => void) {
+  return onSnapshot(
+    telaoDoc(tableId),
+    (snap) => cb(snap.exists() ? (snap.data() as ImagemNaTela) : null),
+    defaultOnError('imagem na tela'),
   )
 }
 

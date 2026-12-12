@@ -38,6 +38,7 @@ import { npcDaCriatura } from '../lib/bestiario'
 import { somDaCena } from '../lib/audioPlan'
 import { mostrarCaminho, paraGravar, todasAsPastas } from '../lib/pastas'
 import { HistoriaNaTela, useHistoriaNoAr } from '../components/ModoHistoria'
+import { AvisoDeSoltar, ImagemNaTelaOverlay, PainelDaImagem, useColarEArrastar, useEnvioDeImagem, useImagemNaTela } from '../components/ImagemNaTela'
 import { PainelDaCall } from '../components/voz/PainelDaCall'
 import { ChatDaMesa } from '../components/ChatDaMesa'
 import { PainelDeTestes } from '../components/chamadas/PainelDeTestes'
@@ -159,7 +160,10 @@ export function ScenePage() {
 
   const [tool, setTool] = useState<Tool>('mover')
   const [brush, setBrush] = useState(4)
-  const [panel, setPanel] = useState<'mapa' | 'pecas' | 'biblioteca' | 'som' | 'testes' | 'encontro' | null>(null)
+  const [panel, setPanel] = useState<'mapa' | 'pecas' | 'biblioteca' | 'som' | 'testes' | 'encontro' | 'imagem' | null>(null)
+  // Imagem na tela: o mestre arrasta ou cola, todos veem; fechou, apagou.
+  const imagemNaTela = useImagemNaTela(tableId)
+  const envioDeImagem = useEnvioDeImagem(tableId)
   const [ruler, setRuler] = useState<{ from: { x: number; y: number }; to: { x: number; y: number } } | null>(null)
   const [now, setNow] = useState(Date.now())
 
@@ -233,6 +237,11 @@ export function ScenePage() {
   useEffect(() => listenScenePings(tableId, setPings), [tableId])
 
   const isGM = Boolean(uid && table && table.gmUid === uid)
+  // Colar ou arrastar uma imagem em qualquer lugar da tela já a põe no ar.
+  const arrastandoImagem = useColarEArrastar(isGM, panel === 'imagem', (r) => {
+    setPanel('imagem')
+    void envioDeImagem.enviar(r)
+  })
 
   useEffect(() => {
     if (!firebaseConfigured || !isGM) return
@@ -789,6 +798,8 @@ export function ScenePage() {
       {isGM ? <ResolvedorDeChamadas tableId={tableId} nomeDoMestre={table.gmName} /> : <ChamadasDoJogador tableId={tableId} uid={uid} />}
       <PainelDaCall />
       <HistoriaNaTela tableId={tableId} isGM={isGM} library={library} />
+      <ImagemNaTelaOverlay tableId={tableId} isGM={isGM} imagem={imagemNaTela} />
+      {arrastandoImagem && <AvisoDeSoltar />}
       <SoundHost table={table} tracks={tracks} sceneAudio={sceneAudio} isGM={isGM} />
 
       {/* Barra de comando */}
@@ -898,7 +909,7 @@ export function ScenePage() {
               jogadores movem a própria peça
             </label>
             <div className="ml-auto flex flex-wrap gap-1.5">
-              {(['mapa', 'pecas', 'biblioteca', 'som', 'testes', 'encontro'] as const).map((p) => (
+              {(['mapa', 'pecas', 'biblioteca', 'som', 'testes', 'encontro', 'imagem'] as const).map((p) => (
                 <TabChip
                   key={p}
                   data-painel-mestre={p}
@@ -909,6 +920,10 @@ export function ScenePage() {
                   {p === 'mapa' ? 'Mapa' : p === 'pecas' ? 'Peças' : p === 'biblioteca' ? 'Biblioteca' : p === 'som' ? 'Som' : p === 'encontro' ? (
                     <>
                       <Icone nome="espadas" /> Encontro
+                    </>
+                  ) : p === 'imagem' ? (
+                    <>
+                      <Icone nome="imagem" /> Imagem{imagemNaTela ? ' •' : ''}
                     </>
                   ) : (
                     <>
@@ -934,6 +949,12 @@ export function ScenePage() {
         </Card>
       )}
 
+      {isGM && panel === 'imagem' && (
+        <Card className="z-10 flex max-h-[45vh] shrink-0 flex-col gap-3 overflow-y-auto rounded-none border-x-0 p-3">
+          <PainelDaImagem tableId={tableId} imagem={imagemNaTela} envio={envioDeImagem} />
+        </Card>
+      )}
+
       {isGM && panel === 'encontro' && (
         <Card className="z-10 flex max-h-[45vh] shrink-0 flex-col gap-3 overflow-y-auto rounded-none border-x-0 p-3 sm:max-h-[60vh]">
           <EncontroEmAndamento
@@ -955,7 +976,7 @@ export function ScenePage() {
         </Card>
       )}
 
-      {isGM && panel && panel !== 'som' && panel !== 'testes' && panel !== 'encontro' && (
+      {isGM && panel && panel !== 'som' && panel !== 'testes' && panel !== 'encontro' && panel !== 'imagem' && (
         <GMPanel
           panel={panel}
           sceneAudio={sceneAudio}
