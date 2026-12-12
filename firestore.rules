@@ -154,14 +154,26 @@ service cloud.firestore {
         allow update, delete: if isGM(tableId);
       }
 
-      // Catálogos da casa — clãs (o jogador escolhe na criação), jutsus (vê o
-      // que pode aprender e o texto do que já sabe) e tribos de invocação
-      // (escolhe a do contrato ao invocar): todos leem, só o mestre escreve,
-      // porque escrever catálogo é escrever regra. Um bloco só para os três:
-      // o Firestore tem limite de complexidade para o conjunto de regras.
-      match /{catalogo}/{itemId} {
-        allow read: if signedIn() && catalogo in ['clans', 'customJutsus', 'tribos'];
-        allow write: if catalogo in ['clans', 'customJutsus', 'tribos'] && isGM(tableId);
+      // Clãs da casa: o jogador precisa lê-los para escolher na criação, mas
+      // só o mestre cadastra.
+      match /clans/{clanId} {
+        allow read: if signedIn();
+        allow write: if isGM(tableId);
+      }
+
+      // Jutsus da casa: mesmo arranjo dos clãs. O jogador lê (precisa ver o
+      // que pode aprender e o texto do que já sabe), só o mestre escreve —
+      // escrever jutsu é escrever regra, e regra é do mestre.
+      match /customJutsus/{jutsuId} {
+        allow read: if signedIn();
+        allow write: if isGM(tableId);
+      }
+
+      // Tribos de invocação criadas na mesa: o jogador lê (escolhe a tribo do
+      // contrato na hora de invocar), só o mestre cria — tribo é regra.
+      match /tribos/{triboId} {
+        allow read: if signedIn();
+        allow write: if isGM(tableId);
       }
 
       // Doação de chakra: o médico pede, só o mestre libera. A transferência
