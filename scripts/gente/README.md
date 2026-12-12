@@ -1,8 +1,12 @@
 # Imagens da gente comum
 
 Os retratos da aba **Gente comum** saem de *boards*: uma imagem com o nome do
-país no topo e 8 linhas (uma por função), cada uma com o nome da função e
-5 bustos lado a lado, **com fundo transparente**.
+país no topo e os bustos em linhas, com o nome da função em cima, **com fundo
+transparente**. Há dois modelos:
+
+- **comércio** (padrão): 8 linhas, uma por função, com 5 bustos cada;
+- **ofícios** (`--modelo=oficios`): 6 linhas com duas funções cada; cada
+  função tem 2 bustos, homem e depois mulher (arquivos `-1` e `-2`).
 
 O script recorta cada busto e monta no fundo do país, igual às fichas feitas à
 mão para o País do Vento: busto em escala fixa, base escondida atrás do anel,
@@ -13,22 +17,35 @@ recortado no círculo, anel por cima. Sai em `public/gente/`, 512×512, `.webp`.
 python3 -I scripts/gente/recortar.py caminho/do/board.webp fogo
 python3 -I scripts/gente/recortar.py caminho/do/board.webp neutro   # "Regiões diversas"
 python3 -I scripts/gente/recortar.py caminho/do/board.webp grama --diag  # só confere
+python3 -I scripts/gente/recortar.py caminho/do/board.webp fogo --modelo=oficios
 ```
 
 Depois:
 
 1. Abra `src/data/imagensDaGente.ts` e ponha a lista de sexos daquele tipo e
-   país, na ordem do board (`'m'` homem, `'f'` mulher, `'x'` qualquer um).
+   país, na ordem do board (`'m'` homem, `'f'` mulher, `'x'` qualquer um). Nos
+   ofícios é sempre `['m', 'f']`.
 2. `npm run check` — confere que todo arquivo em `public/gente` tem entrada e
    que toda entrada tem arquivo.
 
-## Ordem das linhas
+## Ordem das funções
 
-A ordem do board é fixa e está em `TIPOS`, no começo de `recortar.py`:
-vendedor ambulante, mercador de caravana, lojista de armas ninja, boticário,
-dono de estalagem, dono de casa de chá, penhorista, mercador rico. Board de
-outros tipos (ladrões, guardas...) precisa de uma lista `TIPOS` com a ordem
-dele.
+A ordem de cada modelo está em `MODELOS`, no começo de `recortar.py`, lendo o
+board linha por linha, da esquerda para a direita:
+
+- comércio: vendedor ambulante, mercador de caravana, lojista de armas ninja,
+  boticário, dono de estalagem, dono de casa de chá, penhorista, mercador rico;
+- ofícios: ferreiro, camponês, pescador, caçador, minerador, artesão,
+  curandeiro, artista de rua, anfitriã, mensageiro, barqueiro, mestre de dojo.
+
+Board de outros tipos (ladrões, guardas...) precisa de um modelo novo em
+`MODELOS`, com a ordem dele.
+
+## Tamanho
+
+No comércio o busto entra em escala fixa (3,3×, medida nas fichas do País do
+Vento feitas à mão). Nos outros modelos a escala é calculada por board, para a
+altura típica do busto ficar igual à do comércio.
 
 ## Fundos (`fundos/`)
 
@@ -43,10 +60,10 @@ dele.
 
 ## O que o script faz sozinho
 
-- Separa cada peça opaca do board. As 40 maiores são os bustos.
+- Separa cada peça opaca do board; as grandes são os bustos.
 - Peças pequenas perto de um busto (vapor, objeto solto) vão junto com ele.
-- Letras (nome da função, título, acentos) ficam de fora. Isso vale também
-  quando as letras de uma palavra estão coladas umas nas outras, logo acima de
-  uma cabeça.
+- Letras (nome da função, título, acentos, pingos) ficam de fora. As letras
+  do letreiro são preto puro: pedaço baixo quase todo preto é letra, e letra
+  que encosta num cabelo, grampo ou lanterna é apagada sem levar o desenho.
 - Dois bustos encostados um no outro são separados pela coluna mais vazia.
-- Se o board não der 8 linhas de 5, ele para e avisa, sem gravar nada.
+- Se o board não tiver as linhas e bustos do modelo, ele para e avisa, sem gravar nada.

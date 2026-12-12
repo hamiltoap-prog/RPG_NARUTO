@@ -1,10 +1,11 @@
 """Recorta um board de gente comum e monta cada personagem no fundo do país.
 
 Uso (na raiz do projeto):
-  python3 -I scripts/gente/recortar.py <board.webp|png> <pais|neutro> [pasta_de_saida] [--diag]
+  python3 -I scripts/gente/recortar.py <board.webp|png> <pais|neutro> [pasta_de_saida] [--modelo=oficios] [--diag]
 
-- O board tem 8 linhas (uma por tipo, na ordem de TIPOS) com 5 bustos cada,
-  fundo transparente, e o nome da função em cima de cada linha.
+- O board tem fundo transparente, o nome da função em cima dos bustos e segue
+  um dos MODELOS: "comercio" (padrão: 8 linhas de 5, uma linha por tipo) ou
+  "oficios" (6 linhas de 4: dois tipos por linha, homem e depois mulher).
 - <pais> é o id do país (fogo, vento, terra, agua, relampago, grama, chuva,
   som...). "neutro" é o board "Regiões diversas", que vale para os países sem
   board próprio.
@@ -27,20 +28,33 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(__file__))
 from pecas import componentes  # noqa: E402
 
-TIPOS = [
-    'vendedor-ambulante',
-    'mercador-de-caravana',
-    'lojista-de-armas',
-    'boticario',
-    'estalajadeiro',
-    'dono-de-casa-de-cha',
-    'penhorista',
-    'mercador-rico',
-]
+# Cada modelo de board: os tipos na ordem de leitura (linha por linha, da
+# esquerda para a direita), quantos bustos por linha e quantos por tipo.
+MODELOS = {
+    # 8 linhas × 5 bustos; uma linha por tipo
+    'comercio': {
+        'tipos': [
+            'vendedor-ambulante', 'mercador-de-caravana', 'lojista-de-armas', 'boticario',
+            'estalajadeiro', 'dono-de-casa-de-cha', 'penhorista', 'mercador-rico',
+        ],
+        'linhas': 8, 'por_linha': 5, 'por_tipo': 5,
+    },
+    # 6 linhas × 4 bustos; dois tipos por linha, cada um com homem e mulher
+    'oficios': {
+        'tipos': [
+            'ferreiro', 'campones', 'pescador', 'cacador', 'minerador', 'artesao',
+            'curandeiro', 'artista-de-rua', 'anfitria', 'mensageiro', 'barqueiro', 'mestre-de-dojo',
+        ],
+        'linhas': 6, 'por_linha': 4, 'por_tipo': 2,
+    },
+}
 LADO = 743
 CENTRO = 371.5
 R_CORTE = 332  # meio do anel: o anel cobre a borda do recorte
-ESCALA = 3.3  # medida nas fichas do País do Vento feitas à mão
+ESCALA = 3.3  # medida nas fichas do País do Vento feitas à mão (board de comércio)
+# Em boards com bustos de outro tamanho, a escala é a que deixa a altura
+# típica do busto igual à do comércio (157 px × 3,3).
+ALTURA_ALVO = 157 * ESCALA
 BASE = 706  # onde fica a base do busto (atrás do anel, que vai de 694 a 713)
 SAIDA_LADO = 512
 
@@ -50,19 +64,17 @@ def bbox(m):
     return ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
 
 
-def separar(board):
-    """Devolve a lista de bustos [(y0, y1, x0, x1, mascara)] em ordem de leitura."""
-    op = board[..., 3] > 40
-    rot, n = componentes(op)
-    areas = np.bincount(rot.ravel(), minlength=n + 1)
-    # Caixa de cada componente, de uma vez
+def caixas(rot, n):
     ys, xs = np.nonzero(rot)
     r = rot[ys, xs]
     y0 = np.full(n + 1, 10**9); y1 = np.zeros(n + 1, int); x0 = np.full(n + 1, 10**9); x1 = np.zeros(n + 1, int)
     np.minimum.at(y0, r, ys); np.maximum.at(y1, r, ys + 1); np.minimum.at(x0, r, xs); np.maximum.at(x1, r, xs + 1)
-    grandes = [i for i in range(1, n + 1) if areas[i] > 5000]
+    return y0, y1, x0, x1
+
+
+def achar_letras(rot, n, areas, y0, y1):
+    """Letras: peças pequenas, baixas e alinhadas com várias outras na mesma altura."""
     pequenos = [i for i in range(1, n + 1) if 0 < areas[i] <= 5000]
-    # Letras: pequenas, baixas, e alinhadas com várias outras na mesma altura.
     letra = set()
     for i in pequenos:
         if y1[i] - y0[i] > 60:
@@ -70,6 +82,109 @@ def separar(board):
         cy = (y0[i] + y1[i]) / 2
         vizinhas = [j for j in pequenos if j != i and abs((y0[j] + y1[j]) / 2 - cy) < 8 and y1[j] - y0[j] < 60]
         if len(vizinhas) >= 3:
+            letra.add(i)
+    return letra
+
+
+def letreiros(letra, y0, y1, x0, x1):
+    """Agrupa as letras em letreiros: [(topo, linha de base, x0, x1)], um por nome."""
+    por_linha = []
+    for i in sorted(letra, key=lambda i: (y0[i] + y1[i]) / 2):
+        cy = (y0[i] + y1[i]) / 2
+        if por_linha and abs(cy - por_linha[-1][0]) < 10:
+            por_linha[-1][1].append(i)
+        else:
+            por_linha.append([cy, [i]])
+    saida = []
+    for _, ls in por_linha:
+        ls.sort(key=lambda i: x0[i])
+        grupo = [ls[0]]
+        for i in ls[1:]:
+            if x0[i] - max(x1[j] for j in grupo) > 25:
+                saida.append(grupo); grupo = []
+            grupo.append(i)
+        saida.append(grupo)
+    # Embaixo vai até a linha de base (a altura em que a maioria das letras
+    # termina), não até a perna do "q": assim a faixa não pega o cabelo de baixo.
+    return [(min(y0[i] for i in g), int(np.median([y1[i] for i in g])), min(x0[i] for i in g), max(x1[i] for i in g))
+            for g in saida]
+
+
+def tirar_letras_grudadas(board, op):
+    """Apaga as letras do letreiro que encostam num busto.
+
+    As letras são preto puro. Partindo de cada letreiro achado pelas letras
+    soltas, segue para os lados, coluna por coluna, enquanto a faixa do
+    letreiro for quase toda preta (com folga para o espaço entre letras), e
+    apaga só o preto dessas colunas. Cabelo preto longe de um letreiro não é
+    tocado.
+    """
+    rot, n = componentes(op)
+    areas = np.bincount(rot.ravel(), minlength=n + 1)
+    y0, y1, x0, x1 = caixas(rot, n)
+    letra = achar_letras(rot, n, areas, y0, y1)
+    rgb = board[..., :3].max(2)
+    op = op.copy()
+    for a, b, c, d in letreiros(letra, y0, y1, x0, x1):
+        # Decide olhando do topo das letras até a linha de base (o cabelo de
+        # baixo fica de fora); apaga até uma linha abaixo dela.
+        a, b = max(0, a - 2), min(op.shape[0], b + 1)
+        faixa = op[a:b]
+        firme = (board[a:b, :, 3] > 128) & faixa
+        preto = (rgb[a:b] < 45) & firme  # miolo da letra ~10, borda ~30
+        escuro = (rgb[a:b] < 60) | ~firme  # letra com a borda suavizada
+        firme_d, preto_d = firme[:-1], preto[:-1]
+
+        def texto(x):
+            # Coluna de letra: quase toda preto puro (um grampo ou lanterna
+            # colorida pode passar pela mesma coluna; esse pedaço fica).
+            f = firme_d[:, x].sum()
+            return f > 0 and preto_d[:, x].sum() >= 0.6 * f
+
+        for passo, inicio in ((-1, c - 1), (1, d)):
+            x, vazio, apagar = inicio, 0, []
+            while 0 <= x < op.shape[1]:
+                if not firme_d[:, x].any():
+                    vazio += 1
+                    if vazio > 12:
+                        break
+                elif texto(x):
+                    vazio = 0
+                    apagar.append(x)
+                else:
+                    break
+                x += passo
+            for x in apagar:
+                op[a:b, x] &= ~(escuro[:, x] & faixa[:, x])
+    return op
+
+
+def separar(board, por_linha=5):
+    """Devolve a lista de bustos [(y0, y1, x0, x1, mascara)] em ordem de leitura."""
+    op = tirar_letras_grudadas(board, board[..., 3] > 40)
+    rot, n = componentes(op)
+    areas = np.bincount(rot.ravel(), minlength=n + 1)
+    y0, y1, x0, x1 = caixas(rot, n)
+    grandes = [i for i in range(1, n + 1) if areas[i] > 5000]
+    pequenos = [i for i in range(1, n + 1) if 0 < areas[i] <= 5000]
+    letra = achar_letras(rot, n, areas, y0, y1)
+    # Pedaço de letreiro (letras coladas umas nas outras): baixo e quase todo
+    # preto puro. Acessório do desenho tem cor.
+    rgb = board[..., :3].max(2)
+    firme = (board[..., 3] > 128) & op
+    for i in pequenos:
+        if i in letra or y1[i] - y0[i] > 30:
+            continue
+        sel = rot[y0[i]:y1[i], x0[i]:x1[i]] == i
+        f = firme[y0[i]:y1[i], x0[i]:x1[i]] & sel
+        if f.sum() >= 10 and (rgb[y0[i]:y1[i], x0[i]:x1[i]][f] < 45).mean() >= 0.7:
+            letra.add(i)
+    # Pingos e acentos (do "i", do "ã"...) caem na altura de um letreiro: também são letra.
+    nomes = letreiros(letra, y0, y1, x0, x1)
+    for i in pequenos:
+        if i not in letra and areas[i] < 150 and any(
+            y0[i] >= a - 12 and y1[i] <= b + 2 and x0[i] >= c - 30 and x1[i] <= d + 30 for a, b, c, d in nomes
+        ):
             letra.add(i)
     # Faixas de texto (para avisar se alguma letra grudou num busto)
     faixas = sorted({(int(y0[i]), int(y1[i])) for i in letra})
@@ -116,7 +231,7 @@ def separar(board):
             m = np.isin(rot, membros)
             pedacos.append((g, m))
         # Dois bustos encostados viram uma peça só: separa pela coluna mais vazia.
-        while len(pedacos) < 5:
+        while len(pedacos) < por_linha:
             larg = [bbox(m)[3] - bbox(m)[2] for _, m in pedacos]
             k = int(np.argmax(larg))
             g, m = pedacos[k]
@@ -133,14 +248,14 @@ def separar(board):
     return contagem, bustos, soltos, faixas
 
 
-def montar(board, busto, fundo):
+def montar(board, busto, fundo, escala=ESCALA):
     m = busto['mascara']
     a, b, c, d = bbox(m)
     peca = board[a:b, c:d].copy()
     peca[..., 3] = np.where(m[a:b, c:d], peca[..., 3], 0)
     img = Image.fromarray(peca, 'RGBA')
     w, h = img.size
-    img = img.resize((round(w * ESCALA), round(h * ESCALA)), Image.LANCZOS)
+    img = img.resize((round(w * escala), round(h * escala)), Image.LANCZOS)
     W, H = img.size
     camada = Image.new('RGBA', (LADO, LADO), (0, 0, 0, 0))
     camada.paste(img, (round(CENTRO - W / 2), BASE - H), img)
@@ -176,20 +291,28 @@ def principal():
     if not os.path.exists(fundo_p):
         fundo_p = os.path.join(aqui, 'fundos', 'neutro.png')
     diag = '--diag' in sys.argv
+    nome_modelo = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--modelo=')), 'comercio')
+    modelo = MODELOS[nome_modelo]
     board = np.asarray(Image.open(caminho).convert('RGBA'))
     fundo = Image.open(fundo_p).convert('RGBA')
-    linhas, bustos, soltos, _ = separar(board)
-    print(json.dumps({'linhas': linhas, 'bustos': len(bustos), 'pecas_descartadas': len(soltos), 'fundo': os.path.basename(fundo_p)}))
+    linhas, bustos, soltos, _ = separar(board, modelo['por_linha'])
+    if nome_modelo == 'comercio':
+        escala = ESCALA
+    else:
+        alturas = [bbox(b['mascara'])[1] - bbox(b['mascara'])[0] for b in bustos]
+        escala = ALTURA_ALVO / float(np.median(alturas))
+    print(json.dumps({'modelo': nome_modelo, 'linhas': linhas, 'bustos': len(bustos), 'escala': round(escala, 3),
+                      'pecas_descartadas': len(soltos), 'fundo': os.path.basename(fundo_p)}))
     if diag:
         return
-    if linhas != [5] * 8:
-        sys.exit('board fora do padrão (8 linhas de 5): ' + str(linhas))
+    if linhas != [modelo['por_linha']] * modelo['linhas']:
+        sys.exit(f"board fora do padrão ({modelo['linhas']} linhas de {modelo['por_linha']}): " + str(linhas))
     os.makedirs(saida, exist_ok=True)
     for k, b in enumerate(bustos):
-        tipo = TIPOS[k // 5]
-        n = k % 5 + 1
+        tipo = modelo['tipos'][k // modelo['por_tipo']]
+        n = k % modelo['por_tipo'] + 1
         nome = f'{tipo}-{n}.webp' if pais == 'neutro' else f'{tipo}-{pais}-{n}.webp'
-        img = montar(board, b, fundo).resize((SAIDA_LADO, SAIDA_LADO), Image.LANCZOS)
+        img = montar(board, b, fundo, escala).resize((SAIDA_LADO, SAIDA_LADO), Image.LANCZOS)
         img.save(os.path.join(saida, nome), 'WEBP', quality=86, method=6)
         print(nome)
 
