@@ -78,12 +78,16 @@ def separar(board):
     for i in pequenos:
         if i in letra or areas[i] < 6:
             continue
+        # Faixa baixa logo acima de uma cabeça é o nome da função (letras
+        # coladas umas nas outras): fica de fora, e não vai parar no busto
+        # da linha de cima.
+        if y1[i] - y0[i] <= 30 and any(
+            y1[i] <= y0[g] + 1 and y0[g] - y1[i] <= 30 and x1[i] > x0[g] and x0[i] < x1[g] for g in grandes
+        ):
+            letra.add(i)
+            continue
         melhor, dist = None, 10**9
         for g in grandes:
-            # Faixa baixa inteira acima da cabeça é o nome da função (letras
-            # coladas umas nas outras), não acessório do personagem.
-            if y1[i] <= y0[g] + 1 and y1[i] - y0[i] <= 30:
-                continue
             dy = max(0, y0[g] - y1[i], y0[i] - y1[g])
             dx = max(0, x0[g] - x1[i], x0[i] - x1[g])
             d = max(dx, dy)
