@@ -2,8 +2,9 @@
  * Conexão com o Google Gemini (API do Google AI Studio), direto do navegador
  * do mestre.
  *
- * Não há servidor no meio: o app é estático (Firebase Hosting, sem Functions),
- * então a chamada sai do próprio navegador com a chave que o mestre colou.
+ * Não há servidor no meio (a única Cloud Function do app cuida do selo de
+ * mestre, não da IA): a chamada sai do próprio navegador com a chave que o
+ * mestre colou.
  * A chave mora só no `localStorage` dele (ver `configDaIA.ts`) — não vai para
  * o Firestore, não aparece para os jogadores e não entra no código.
  *
@@ -53,6 +54,16 @@ interface RespostaBruta {
 function traduzirErro(status: number, corpo: RespostaBruta): ErroDaIA {
   const msg = corpo.error?.message ?? ''
   if (status === 400 && /api key|API_KEY/i.test(msg)) return new ErroDaIA('A chave do Gemini não é válida. Confira se colou a chave inteira.', 'chave')
+  // Projeto da chave no plano pago pré-pago, sem créditos. Acontece também
+  // quando a chave foi criada num projeto que ganhou faturamento depois (ex.:
+  // o próprio projeto do Firebase ao passar para o Blaze): o plano grátis
+  // deixa de valer para ela.
+  if (status === 402)
+    return new ErroDaIA(
+      'Os créditos pré-pagos do Gemini acabaram no projeto desta chave. Recarregue créditos no Google AI Studio ' +
+        'ou cole uma chave de um projeto sem faturamento (plano grátis).',
+      'chave',
+    )
   if (status === 401 || status === 403)
     return new ErroDaIA('O Gemini recusou a chave (sem permissão). Gere uma chave nova no Google AI Studio.', 'chave')
   // Cota zero = o modelo não entra no plano da chave (ex.: um "Pro" no plano
