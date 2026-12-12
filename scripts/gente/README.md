@@ -2,13 +2,15 @@
 
 Os retratos da aba **Gente comum** saem de *boards*: uma imagem com o nome do
 país no topo e os bustos em linhas, com o nome da função em cima, **com fundo
-transparente**. Há dois modelos:
+transparente**. Há quatro modelos:
 
 - **comércio** (padrão): 8 linhas, uma por função, com 5 bustos cada;
 - **ofícios** (`--modelo=oficios`): 6 linhas com duas funções cada; cada
   função tem 2 bustos, homem e depois mulher (arquivos `-1` e `-2`);
 - **autoridade** (`--modelo=autoridade`): 6 linhas, uma por função, com 3
-  bustos cada.
+  bustos cada;
+- **demais** (`--modelo=demais`): 13 linhas com duas funções cada, 3 bustos
+  por função (povo, ladrões, bandidos e ninjas).
 
 O script recorta cada busto e monta no fundo do país, igual às fichas feitas à
 mão para o País do Vento: busto em escala fixa, base escondida atrás do anel,
@@ -40,16 +42,22 @@ board linha por linha, da esquerda para a direita:
 - ofícios: ferreiro, camponês, pescador, caçador, minerador, artesão,
   curandeiro, artista de rua, anfitriã, mensageiro, barqueiro, mestre de dojo;
 - autoridade: guarda da cidade, capitão da guarda, guarda-costas, samurai,
-  guarda do daimyō, coletor de impostos.
+  guarda do daimyō, coletor de impostos;
+- demais: nobre, monge, sacerdotisa, peregrino, órfão, batedor de carteira,
+  gatuno, golpista, salteador, arqueiro de emboscada, brutamontes,
+  contrabandista, pirata, chefe de bando, ex-genin bandido, ladrão ninja,
+  mercenário ninja, assassino, caçador de recompensas, ninja renegado, genin
+  em missão, patrulha ninja, ninja à paisana, informante, espião, ninja
+  aposentado.
 
-Board de outros tipos (ladrões, guardas...) precisa de um modelo novo em
-`MODELOS`, com a ordem dele.
+Board com outro arranjo precisa de um modelo novo em `MODELOS`, com a ordem dele.
 
 ## Tamanho
 
 No comércio o busto entra em escala fixa (3,3×, medida nas fichas do País do
 Vento feitas à mão). Nos outros modelos a escala é calculada por board, para a
-altura típica do busto ficar igual à do comércio.
+altura típica do busto ficar igual à do comércio. Board pequeno (bustos de
+~100 px, como o dos demais) fica mais macio, porque é ampliado mais.
 
 ## Fundos (`fundos/`)
 
@@ -64,7 +72,8 @@ altura típica do busto ficar igual à do comércio.
 
 ## O que o script faz sozinho
 
-- Separa cada peça opaca do board; as grandes são os bustos.
+- Separa cada peça opaca do board; as grandes (ou médias e altas, como um
+  monge careca de roupa clara) são os bustos.
 - Peças pequenas perto de um busto (vapor, objeto solto) vão junto com ele.
 - Letras (nome da função, título, acentos, pingos) ficam de fora. As letras
   do letreiro são preto puro: pedaço baixo quase todo preto é letra, e letra

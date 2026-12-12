@@ -1,12 +1,13 @@
 """Recorta um board de gente comum e monta cada personagem no fundo do país.
 
 Uso (na raiz do projeto):
-  python3 -I scripts/gente/recortar.py <board.webp|png> <pais|neutro> [pasta_de_saida] [--modelo=oficios|autoridade] [--diag]
+  python3 -I scripts/gente/recortar.py <board.webp|png> <pais|neutro> [pasta_de_saida] [--modelo=oficios|autoridade|demais] [--diag]
 
 - O board tem fundo transparente, o nome da função em cima dos bustos e segue
   um dos MODELOS: "comercio" (padrão: 8 linhas de 5, uma linha por tipo) ou
   "oficios" (6 linhas de 4: dois tipos por linha, homem e depois mulher) ou
-  "autoridade" (6 linhas de 3, uma linha por tipo).
+  "autoridade" (6 linhas de 3, uma linha por tipo) ou "demais" (13 linhas
+  de 6: dois tipos por linha, 3 bustos cada).
 - <pais> é o id do país (fogo, vento, terra, agua, relampago, grama, chuva,
   som...). "neutro" é o board "Regiões diversas", que vale para os países sem
   board próprio.
@@ -55,6 +56,17 @@ MODELOS = {
             'guarda-do-daimyo', 'coletor-de-impostos',
         ],
         'linhas': 6, 'por_linha': 3, 'por_tipo': 3,
+    },
+    # 13 linhas × 6 bustos; dois tipos por linha, 3 bustos cada
+    'demais': {
+        'tipos': [
+            'nobre', 'monge', 'sacerdotisa', 'peregrino', 'orfao', 'batedor-de-carteira',
+            'gatuno', 'golpista', 'salteador', 'arqueiro-de-emboscada', 'brutamontes', 'contrabandista',
+            'pirata', 'chefe-de-bando', 'ex-genin-bandido', 'ladrao-ninja', 'mercenario-ninja', 'assassino',
+            'cacador-de-recompensas', 'nukenin', 'genin-em-missao', 'patrulha-ninja', 'ninja-a-paisana',
+            'informante', 'espiao', 'ninja-aposentado',
+        ],
+        'linhas': 13, 'por_linha': 6, 'por_tipo': 3,
     },
 }
 LADO = 743
@@ -174,8 +186,11 @@ def separar(board, por_linha=5):
     rot, n = componentes(op)
     areas = np.bincount(rot.ravel(), minlength=n + 1)
     y0, y1, x0, x1 = caixas(rot, n)
-    grandes = [i for i in range(1, n + 1) if areas[i] > 5000]
-    pequenos = [i for i in range(1, n + 1) if 0 < areas[i] <= 5000]
+    # Busto: peça grande, ou média e alta (um monge careca de roupa clara fica
+    # abaixo de 5000 px nos boards menores). Letreiro nunca passa de ~40 px de altura.
+    grande = lambda i: areas[i] > 5000 or (areas[i] > 3000 and y1[i] - y0[i] > 60)
+    grandes = [i for i in range(1, n + 1) if grande(i)]
+    pequenos = [i for i in range(1, n + 1) if 0 < areas[i] and not grande(i)]
     letra = achar_letras(rot, n, areas, y0, y1)
     # Pedaço de letreiro (letras coladas umas nas outras): baixo e quase todo
     # preto puro. Acessório do desenho tem cor.
