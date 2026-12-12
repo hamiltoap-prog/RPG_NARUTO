@@ -317,7 +317,10 @@ export function ScenePage() {
   const locationLit = scene.locationLit ?? true
   const timeOfDay = scene.timeOfDay ?? 'day'
 
-  const myCharacter = useMemo(() => characters.find((c) => c.ownerUid === uid), [characters, uid])
+  // O mestre não tem personagem: as fichas que ele cria (NPCs, fichas de
+  // jogador feitas por ele) saem com o uid dele como dono, e a primeira delas
+  // virava "o personagem do mestre" — o nome dela aparecia na marcação.
+  const myCharacter = useMemo(() => (isGM ? undefined : characters.find((c) => c.ownerUid === uid)), [characters, uid, isGM])
 
   const persist = useCallback(
     (next: Scene) => {
@@ -422,7 +425,7 @@ export function ScenePage() {
     }
 
     if (tool === 'marcar') {
-      addScenePing(tableId, { x: point.x, y: point.y, label: myCharacter?.name ?? table?.gmName ?? '!' }).catch(() => {})
+      addScenePing(tableId, { x: point.x, y: point.y, label: isGM ? 'Mestre' : (myCharacter?.name ?? getStoredName(tableId) ?? 'Jogador') }).catch(() => {})
       return
     }
     if (tool === 'regua') {
