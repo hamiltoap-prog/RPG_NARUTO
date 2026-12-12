@@ -892,7 +892,9 @@ alvo subir de nível ou mudar, a carta só muda quando o mestre manda
 - **Virar a carta:** arrastando para o lado (mouse ou dedo) a carta gira em 3D
   acompanhando o movimento; solta depois da metade (ou num puxão rápido), ela
   completa a volta no sentido do arrasto. O botão "virar a carta" faz o mesmo
-  giro. A carta simples, sem verso, só balança um pouco e volta.
+  giro. A carta simples, sem verso, também vira: atrás vêm as costas da carta
+  (arte da mesa, `public/bingo/costas.webp`) com o aviso "Leitura de combate
+  selada"; um toque nelas volta para a frente.
 
 ### Como se consegue
 

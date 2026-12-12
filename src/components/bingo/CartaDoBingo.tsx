@@ -570,6 +570,39 @@ export function CartaDoBingo({
   )
 }
 
+/**
+ * Costas da carta simples: o fundo da carta (arte da mesa) com o aviso de que
+ * a leitura de combate ainda está selada. Um toque volta para a frente.
+ */
+function CostasSeladas({ carta, onVoltar }: { carta: CartaBingo; onVoltar: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onVoltar}
+      className="absolute inset-0 block h-full w-full cursor-pointer text-left"
+      style={{ background: `url("/bingo/costas.webp") center / 100% 100% no-repeat` }}
+      aria-label="Voltar para a frente da carta"
+      data-costas-seladas
+    >
+      <span
+        style={{ ...caixa(140, 1052, 920, 1276), background: `${PAPEL}f2`, border: `0.3cqw solid #18432f`, borderRadius: '1.6cqw', padding: '1.2cqw 2.6cqw', boxShadow: '0 0.6cqw 1.6cqw #0004' }}
+        className="flex flex-col items-center justify-center gap-[0.7cqw] text-center"
+      >
+        <span className="font-black uppercase" style={{ fontSize: '2.7cqw', letterSpacing: '0.06em', color: '#18432f' }}>
+          Leitura de combate selada
+        </span>
+        <span className="font-bold leading-snug" style={{ fontSize: '2.3cqw', color: TINTA }}>
+          Seu Bingo Book ainda não sabe como <span style={{ color: VERMELHO }}>{carta.nome}</span> luta. Observe, investigue ou arranque a verdade num
+          teste bem-sucedido para romper o selo.
+        </span>
+        <span className="font-semibold italic" style={{ fontSize: '1.9cqw', color: `${TINTA}99` }}>
+          toque para voltar à frente
+        </span>
+      </span>
+    </button>
+  )
+}
+
 /** Paridade do giro: 0°, 360°… é a frente; 180°, −180°, 540°… é o verso. */
 function giroMostraVerso(giro: number): boolean {
   return Math.abs(Math.round(giro / 180)) % 2 === 1
@@ -582,8 +615,9 @@ const GIRO_PARA_VIRAR = 65
  * A carta que vira de verdade: as duas faces num cartão 3D. Vira pelo botão
  * (o pai troca `verso`) ou arrastando para o lado — a carta acompanha o dedo
  * e, solta depois da metade do caminho (ou num puxão rápido), completa a
- * volta no sentido do arrasto. Sem verso (carta simples), ela só balança um
- * pouco e volta, para mostrar que não tem o que ver atrás.
+ * volta no sentido do arrasto. Sem verso (carta simples), atrás vem as
+ * costas da carta com o aviso de que a leitura de combate está selada — um
+ * toque nelas devolve a carta para a frente.
  */
 export function CartaQueVira({
   carta,
@@ -596,24 +630,25 @@ export function CartaQueVira({
 }: {
   carta: CartaBingo
   verso: boolean
+  /** A carta tem verso de verdade (leitura de combate)? Sem ele, atrás vem o selo. */
   podeVirar: boolean
   onVerso: (verso: boolean) => void
   onRelacao?: (alvo: string) => void
   temCarta?: (alvo: string) => boolean
   className?: string
 }) {
-  const [giro, setGiro] = useState(verso && podeVirar ? 180 : 0)
+  const [giro, setGiro] = useState(verso ? 180 : 0)
   const [puxao, setPuxao] = useState<number | null>(null)
   const caixaRef = useRef<HTMLDivElement>(null)
   const arrasto = useRef<{ id: number; x0: number; y0: number; t0: number; ativo: boolean } | null>(null)
   const engolirClique = useRef(false)
-  const mostraVerso = podeVirar && giroMostraVerso(giro)
+  const ultimoSentido = useRef(1)
+  const mostraVerso = giroMostraVerso(giro)
 
   // Botão do pai (ou carta trocada): gira até o lado pedido.
   useEffect(() => {
-    const quer = verso && podeVirar
-    if (quer !== giroMostraVerso(giro)) setGiro((g) => g + 180)
-  }, [verso, podeVirar, giro])
+    if (verso !== giroMostraVerso(giro)) setGiro((g) => g + 180 * ultimoSentido.current)
+  }, [verso, giro])
 
   const reduzMovimento = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -624,12 +659,14 @@ export function CartaQueVira({
     const graus = puxao ?? 0
     const velocidade = (e.clientX - a.x0) / Math.max(1, performance.now() - a.t0) // px/ms
     setPuxao(null)
-    if (!podeVirar) return
-    if (Math.abs(graus) > GIRO_PARA_VIRAR || (Math.abs(velocidade) > 0.6 && Math.abs(graus) > 12)) {
-      const novo = giro + 180 * Math.sign(graus)
-      setGiro(novo)
-      onVerso(giroMostraVerso(novo))
-    }
+    if (Math.abs(graus) > GIRO_PARA_VIRAR || (Math.abs(velocidade) > 0.6 && Math.abs(graus) > 12)) virar(Math.sign(graus))
+  }
+
+  const virar = (sentido: number) => {
+    ultimoSentido.current = sentido || 1
+    const novo = giro + 180 * ultimoSentido.current
+    setGiro(novo)
+    onVerso(giroMostraVerso(novo))
   }
 
   const angulo = giro + (puxao ?? 0)
@@ -643,7 +680,7 @@ export function CartaQueVira({
   return (
     <div
       ref={caixaRef}
-      className={`relative w-full select-none ${podeVirar ? 'cursor-grab active:cursor-grabbing' : ''} ${className}`}
+      className={`relative w-full select-none cursor-grab active:cursor-grabbing ${className}`}
       style={{ perspective: '1600px', touchAction: 'pan-y', fontFamily: FONTE }}
       data-carta-bingo={carta.alvo}
       data-lado={mostraVerso ? 'verso' : 'frente'}
@@ -669,7 +706,7 @@ export function CartaQueVira({
         }
         const largura = caixaRef.current?.offsetWidth || 400
         const graus = (dx / largura) * 180
-        setPuxao(podeVirar ? Math.max(-180, Math.min(180, graus)) : Math.max(-12, Math.min(12, graus * 0.25)))
+        setPuxao(Math.max(-180, Math.min(180, graus)))
       }}
       onPointerUp={soltar}
       onPointerCancel={() => {
@@ -699,11 +736,9 @@ export function CartaQueVira({
         <div style={face} inert={mostraVerso} aria-hidden={mostraVerso}>
           <FrenteDaCarta carta={carta} onRelacao={onRelacao} temCarta={temCarta} />
         </div>
-        {podeVirar && (
-          <div style={{ ...face, transform: 'rotateY(180deg)' }} inert={!mostraVerso} aria-hidden={!mostraVerso}>
-            <VersoDaCarta carta={carta} />
-          </div>
-        )}
+        <div style={{ ...face, transform: 'rotateY(180deg)' }} inert={!mostraVerso} aria-hidden={!mostraVerso}>
+          {podeVirar ? <VersoDaCarta carta={carta} /> : <CostasSeladas carta={carta} onVoltar={() => virar(ultimoSentido.current)} />}
+        </div>
       </div>
     </div>
   )

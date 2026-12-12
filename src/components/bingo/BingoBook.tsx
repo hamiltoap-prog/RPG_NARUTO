@@ -161,7 +161,7 @@ export function BingoBook({
                 />
                 <p className="mt-2 text-center text-[11px] text-orange-200/60">
                   Informação de {new Date(atual.atualizadaEm).toLocaleDateString('pt-BR')}
-                  {atual.completa ? ' · carta completa: arraste para o lado (ou toque em virar) para a leitura de combate' : ''}
+                  {atual.completa ? ' · carta completa: arraste para o lado (ou toque em virar) para a leitura de combate' : ' · arraste para o lado para ver o verso'}
                 </p>
               </div>
             ) : cartas.length === 0 ? (
