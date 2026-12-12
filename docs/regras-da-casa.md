@@ -844,3 +844,60 @@ legenda opcional (com uma imagem no ar, Enter na legenda troca a dela).
 - Colar texto dentro de um campo continua sendo texto: só um arquivo de imagem
   colado ali vira imagem na tela.
 - Link de imagem precisa ser público (Drive: "qualquer pessoa com o link").
+
+## Bingo Book
+
+Inspirado no *Livro de Conflitos* do Estrategista Calculista (manual, Mestre
+Estrategista): cada personagem jogador tem um **Bingo Book**, o catálogo das
+**cartas** de inteligência que já conseguiu sobre alguém da mesa.
+
+**Quem pode virar carta:** todos — personagens, fichas de NPC, NPCs e
+criaturas do bestiário (bicho temporário de encontro fica de fora).
+
+**A carta é uma foto.** Guarda o que a pessoa descobriu naquele momento. Se o
+alvo subir de nível ou mudar, a carta só muda quando o mestre manda
+**atualizar**.
+
+### O que a carta mostra
+
+- **Frente** (o desenho da mesa): país (kanji na bola vermelha e cor da
+  moldura), símbolo e nome da vila, elementos, especialidade (a classe, ou o
+  que o mestre escrever), notas do Bingo Book, retrato, nome, patente, as 3
+  relações próximas e o pentágono.
+- Sem país ou vila identificados, a carta fica **neutra** (moldura cinza, bola
+  vazia, emblema genérico). Os símbolos das vilas entram quando chegarem as
+  imagens (`public/vilas`).
+- **Notas:** são as notas do Bingo Book, escritas pelo mestre. As notas da
+  ficha do jogador **nunca** vão para a carta.
+- **Relações:** o mestre liga o alvo a outros (irmão, sensei, rival…). Quem tem
+  a carta do relacionado clica e abre; quem não tem vê só a silhueta com "?".
+- **Pentágono** (1 a 5, em meios): Taijutsu (FOR ou DES), Ninjutsu (INT),
+  Genjutsu (SAB), Ferramentas (FOR ou DES, proficiência inteira com Bukijutsu,
+  meia sem) e Resistência (CON + proficiência se resiste com CON, +1 com CA 16
+  ou mais) — cada um somando a proficiência quando treinado. Bônus 0 vale 1;
+  bônus +11 vale 5. O mestre pode corrigir qualquer eixo.
+- **Verso** (só na carta completa): a *leitura de combate*, em frases e não em
+  números — Vigor (PV máximo), Guarda (CA), Chakra, Força, Agilidade, Fôlego,
+  Intelecto, Percepção e, quando se sabe, Mobilidade. Ex.: "Difícil de
+  derrubar", "Reflexos comuns", "Chakra monstruoso".
+
+### Como se consegue
+
+- **Pelo "Sabe ou não sabe":** o mestre escolhe a carta que o teste vale. Quem
+  souber ganha a carta; quem souber por **5 ou mais acima da CD** (ou com 20
+  natural) ganha a carta **completa**. No 50/50, a CD é 11.
+- **Direto do mestre:** aba **Bingo Book** do painel → escolher o alvo →
+  "entregar" (com ou sem "completa"). Ali também se **completa**, **atualiza**
+  e **tira** a carta de alguém.
+- **Mestre Estrategista:** já começa com o Bingo Book liberado (o botão aparece
+  mesmo vazio) e rola com **vantagem** todo teste que vale carta.
+
+O botão **Bingo Book** fica no canto de baixo à direita da ficha, da tela de
+jogo e do mapa do mundo, para quem tem ao menos uma carta (ou é Estrategista),
+e mostra quantas cartas novas chegaram.
+
+### Segredo
+
+O perfil (país, vila, notas, relações, correções) mora em `bingoPerfis`, que
+só o mestre lê. A carta mora em `bingoCartas`: só o dono e o mestre leem, e só
+o mestre escreve.

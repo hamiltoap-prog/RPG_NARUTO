@@ -1,3 +1,4 @@
+import { abrirCartaNoBingoBook } from '../bingo/BingoBook'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Select } from '../ui'
 import {
@@ -120,6 +121,25 @@ function ResultadoSaber({ r, fechar }: { r: ResultadoDoSaber; fechar: () => void
         d20 {r.dados.length > 1 ? `(${r.dados.join(', ')}, ${r.jeito})` : `(${r.dados[0]})`}
         {r.jeito !== 'sorte' && ` ${r.modificador >= 0 ? '+' : '−'} ${Math.abs(r.modificador)} = ${r.total}`}
       </p>
+      {r.bingo && (
+        <div data-carta-ganha className="well flex flex-col items-center gap-2 rounded-md p-3 text-center text-sm text-orange-100">
+          <span>
+            Você conseguiu a carta de <b>{r.bingo.nome}</b>
+            {r.bingo.completa ? ' — completa, com a leitura de combate' : ''} no seu Bingo Book.
+          </span>
+          <Button
+            variant="primary"
+            className="px-3 py-1 text-xs"
+            onClick={() => {
+              abrirCartaNoBingoBook(r.bingo!.alvo)
+              fechar()
+            }}
+            data-abrir-carta-ganha
+          >
+            Abrir no Bingo Book
+          </Button>
+        </div>
+      )}
       {r.texto && (
         <div data-texto-secreto className="well rounded-md p-3 text-sm italic text-orange-100">
           {r.texto}

@@ -4,6 +4,7 @@ import { Badge, Button, Input, Textarea } from '../components/ui'
 import { DiceOverlay } from '../components/DiceOverlay'
 import { IndicadorDaCall } from '../components/voz/PainelDaCall'
 import { ChamadasDoJogador } from '../components/chamadas/ChamadasDoJogador'
+import { BingoBook } from '../components/bingo/BingoBook'
 import { ResolvedorDeChamadas } from '../components/chamadas/ResolvedorDeChamadas'
 import { AvisoDoDrive } from '../components/AvisoDoDrive'
 import { firebaseConfigured } from '../firebase'
@@ -96,6 +97,7 @@ export function MundoPage() {
       <DiceOverlay tableId={tableId} />
       <IndicadorDaCall />
       {ehMestre ? <ResolvedorDeChamadas tableId={tableId} nomeDoMestre={table.gmName} /> : <ChamadasDoJogador tableId={tableId} uid={uid} />}
+      {!ehMestre && <BingoBook tableId={tableId} uid={uid} personagem={undefined} />}
 
       <div className="plaque z-20 flex items-center gap-2 rounded-none border-x-0 border-t-0 px-3 py-2">
         <Link to={`/t/${tableId}`} className="barra-link" title={ehMestre ? 'Painel do mestre' : 'Voltar para a ficha'}>

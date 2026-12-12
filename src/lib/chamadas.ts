@@ -115,6 +115,8 @@ export interface ResultadoDoSaber {
   de?: number
   /** Texto do mestre — só para quem rolou. */
   texto?: string
+  /** Soube e o teste valia uma carta do Bingo Book. Completa = com o verso. */
+  bingo?: { alvo: string; nome: string; completa: boolean }
 }
 
 /** Documento que o jogador lê (só o dono e o mestre). Nada que estrague a
@@ -155,6 +157,8 @@ export interface SegredosDaChamada {
   textoSim?: string
   /** Saber: texto para quem rolou, se não souber. */
   textoNao?: string
+  /** Saber: se souber, ganha a carta deste alvo no Bingo Book. */
+  bingo?: { alvo: string; nome: string }
 }
 
 /** Só o que a conta precisa da ficha. */
@@ -162,6 +166,8 @@ export interface QuemRola {
   modifiers: Modifiers
   proficiencyBonus: number
   proficiencies: string[]
+  /** Mestre Estrategista: vantagem nos testes que valem carta do Bingo Book. */
+  estrategista?: boolean
 }
 
 /* ---------------------------------------------------------------------------
@@ -252,9 +258,19 @@ export function sabeComDado(valeu: number, total: number, cd: number): boolean {
 }
 
 /** Chance exata de saber, para o mestre ver antes de mandar. */
-export function chanceDeSaber(modo: ModoDoSaber, quem: QuemRola | null, pericias: readonly string[], cd: number): number {
-  if (modo === 'sorte' || !quem) return 0.5
-  const { jeito, modificador } = contaDoSaber(quem, pericias)
+export function chanceDeSaber(
+  modo: ModoDoSaber,
+  quem: QuemRola | null,
+  pericias: readonly string[],
+  cd: number,
+  /** Teste que vale carta e quem rola é Estrategista: vantagem. */
+  facilidade = false,
+): number {
+  const comPericias = modo === 'pericias' && pericias.some((p) => p.trim())
+  if (!comPericias || !quem) return facilidade ? 0.75 : 0.5
+  const conta = contaDoSaber(quem, pericias)
+  const jeito: Jeito = facilidade ? 'vantagem' : conta.jeito
+  const { modificador } = conta
   const p = (d: number) => (sabeComDado(d, d + modificador, cd) ? 1 : 0)
   let chance = 0
   for (let a = 1; a <= 20; a++) {
@@ -270,31 +286,59 @@ export function chanceDeSaber(modo: ModoDoSaber, quem: QuemRola | null, pericias
   return chance
 }
 
+/** A carta que o teste rende: só para quem soube. Sucesso por 5+ (ou 20
+ * natural) dá a carta completa, com o verso. */
+function cartaDoSaber(
+  segredos: Pick<SegredosDaChamada, 'bingo'>,
+  sabe: boolean,
+  valeu: number,
+  total: number,
+  cd: number,
+): Pick<ResultadoDoSaber, 'bingo'> {
+  if (!sabe || !segredos.bingo) return {}
+  return { bingo: { ...segredos.bingo, completa: valeu === 20 || total >= cd + 5 } }
+}
+
 export function resolverSaber(
   chamada: Pick<Chamada, 'modo' | 'pericias'>,
-  segredos: Pick<SegredosDaChamada, 'cd' | 'textoSim' | 'textoNao'>,
+  segredos: Pick<SegredosDaChamada, 'cd' | 'textoSim' | 'textoNao' | 'bingo'>,
   quem: QuemRola,
   sortear: Sorteio = Math.random,
 ): ResultadoDoSaber {
+  // O Estrategista tem o Bingo Book à mão: vantagem quando o teste vale carta.
+  const facilidade = Boolean(segredos.bingo && quem.estrategista)
   if (chamada.modo !== 'pericias' || !(chamada.pericias ?? []).some((p) => p.trim())) {
-    const valeu = d20(sortear)
+    const rolagem = facilidade ? rolarD20('vantagem', sortear) : { dados: [d20(sortear)], valeu: 0 }
+    const valeu = facilidade ? rolagem.valeu : rolagem.dados[0]
     const sabe = valeu >= 11
     const texto = (sabe ? segredos.textoSim : segredos.textoNao)?.trim()
-    return { tipo: 'saber', dados: [valeu], valeu, modificador: 0, total: valeu, sabe, jeito: 'sorte', ...(texto ? { texto } : {}) }
+    return {
+      tipo: 'saber',
+      dados: rolagem.dados,
+      valeu,
+      modificador: 0,
+      total: valeu,
+      sabe,
+      jeito: facilidade ? 'vantagem' : 'sorte',
+      ...(texto ? { texto } : {}),
+      ...cartaDoSaber(segredos, sabe, valeu, valeu, 11),
+    }
   }
   const conta = contaDoSaber(quem, chamada.pericias ?? [])
-  const rolagem = rolarD20(conta.jeito, sortear)
+  const jeito: Jeito = facilidade ? 'vantagem' : conta.jeito
+  const rolagem = rolarD20(jeito, sortear)
   const total = rolagem.valeu + conta.modificador
   const sabe = sabeComDado(rolagem.valeu, total, segredos.cd)
   const texto = (sabe ? segredos.textoSim : segredos.textoNao)?.trim()
   return {
+    ...cartaDoSaber(segredos, sabe, rolagem.valeu, total, segredos.cd),
     tipo: 'saber',
     dados: rolagem.dados,
     valeu: rolagem.valeu,
     modificador: conta.modificador,
     total,
     sabe,
-    jeito: conta.jeito,
+    jeito,
     acertos: conta.acertos,
     de: conta.de,
     ...(texto ? { texto } : {}),

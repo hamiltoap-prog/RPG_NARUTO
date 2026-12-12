@@ -18,6 +18,18 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
+import {
+  fichaDaCriatura as fichaDaCriaturaDoBingo,
+  fichaDoNpc,
+  fichaDoPersonagem,
+  idDaCarta,
+  lerChaveDoAlvo,
+  montarCarta,
+  type CartaBingo,
+  type CartaNoBingoBook,
+  type FichaParaCarta,
+  type PerfilBingo,
+} from './bingo'
 import { jutsuDocId } from './jutsuCatalog'
 import { lerFaixa } from './audioLinks'
 import { caminhoDepoisDeMover, paraGravar } from './pastas'
@@ -938,6 +950,119 @@ export function listenImagemNaTela(tableId: string, cb: (imagem: ImagemNaTela | 
     (snap) => cb(snap.exists() ? (snap.data() as ImagemNaTela) : null),
     defaultOnError('imagem na tela'),
   )
+}
+
+// ---------- Bingo Book ----------
+
+export function bingoPerfisCol(tableId: string) {
+  return collection(requireDb(), 'tables', tableId, 'bingoPerfis')
+}
+
+export function bingoCartasCol(tableId: string) {
+  return collection(requireDb(), 'tables', tableId, 'bingoCartas')
+}
+
+export async function salvarPerfilBingo(tableId: string, perfil: PerfilBingo) {
+  await setDoc(doc(bingoPerfisCol(tableId), perfil.id), stripUndefined({ ...perfil, atualizadoEm: Date.now() }))
+}
+
+export function listenPerfisBingo(tableId: string, cb: (perfis: PerfilBingo[]) => void) {
+  return onSnapshot(bingoPerfisCol(tableId), (snap) => cb(snap.docs.map((d) => d.data() as PerfilBingo)), defaultOnError('perfis do Bingo Book'))
+}
+
+/** Mestre: todas as cartas da mesa. */
+export function listenTodasAsCartas(tableId: string, cb: (cartas: CartaNoBingoBook[]) => void) {
+  return onSnapshot(bingoCartasCol(tableId), (snap) => cb(snap.docs.map((d) => d.data() as CartaNoBingoBook)), defaultOnError('cartas do Bingo Book'))
+}
+
+/** Jogador: as cartas dos personagens dele (a regra do banco só deixa ler as próprias). */
+export function listenMinhasCartas(tableId: string, uid: string, cb: (cartas: CartaNoBingoBook[]) => void) {
+  return onSnapshot(
+    query(bingoCartasCol(tableId), where('ownerUid', '==', uid)),
+    (snap) => cb(snap.docs.map((d) => d.data() as CartaNoBingoBook)),
+    defaultOnError('meu Bingo Book'),
+  )
+}
+
+export async function tirarCarta(tableId: string, id: string) {
+  await deleteDoc(doc(bingoCartasCol(tableId), id))
+}
+
+/** A ficha do alvo, pronta para a carta (lida na hora, no aparelho do mestre). */
+async function fichaDoAlvoParaCarta(tableId: string, alvo: string): Promise<FichaParaCarta | undefined> {
+  const k = lerChaveDoAlvo(alvo)
+  if (!k) return undefined
+  if (k.tipo === 'character') {
+    const s = await getDoc(doc(charactersCol(tableId), k.id))
+    return s.exists() ? fichaDoPersonagem(s.data() as Character) : undefined
+  }
+  if (k.tipo === 'npc') {
+    const s = await getDoc(doc(npcsCol(tableId), k.id))
+    return s.exists() ? fichaDoNpc({ ...(s.data() as NPC), id: k.id }) : undefined
+  }
+  const s = await getDoc(doc(bestiaryCol(tableId), k.id))
+  return s.exists() ? fichaDaCriaturaDoBingo({ ...(s.data() as BestiaryEntry), id: k.id }) : undefined
+}
+
+/** Tira a foto do alvo agora (ficha + perfil + relações). */
+export async function fotografarAlvo(tableId: string, alvo: string, completa: boolean): Promise<CartaBingo | undefined> {
+  const ficha = await fichaDoAlvoParaCarta(tableId, alvo)
+  if (!ficha) return undefined
+  const ps = await getDoc(doc(bingoPerfisCol(tableId), alvo))
+  const perfil = ps.exists() ? (ps.data() as PerfilBingo) : undefined
+  const relacionados = new Map<string, { nome: string; retrato?: string }>()
+  for (const r of perfil?.relacoes ?? []) {
+    const f = await fichaDoAlvoParaCarta(tableId, r.alvo).catch(() => undefined)
+    if (f) relacionados.set(r.alvo, { nome: f.nome, retrato: f.retrato })
+  }
+  return montarCarta(ficha, perfil, completa, (a) => relacionados.get(a))
+}
+
+/**
+ * Entrega (ou atualiza) a carta de `alvo` no Bingo Book de um personagem.
+ * Uma carta por alvo e por dono: entregar de novo tira uma foto nova. A carta
+ * completa nunca volta a ser parcial por uma entrega simples depois.
+ */
+export async function entregarCarta(
+  tableId: string,
+  p: { alvo: string; characterId: string; ownerUid: string; completa: boolean; origem: CartaNoBingoBook['origem'] },
+): Promise<CartaNoBingoBook | undefined> {
+  const id = idDaCarta(p.characterId, p.alvo)
+  const ref = doc(bingoCartasCol(tableId), id)
+  const antes = await getDoc(ref)
+  const anterior = antes.exists() ? (antes.data() as CartaNoBingoBook) : undefined
+  const completa = p.completa || Boolean(anterior?.completa)
+  const carta = await fotografarAlvo(tableId, p.alvo, completa)
+  if (!carta) return undefined
+  const agora = Date.now()
+  const nova: CartaNoBingoBook = {
+    id,
+    tableId,
+    characterId: p.characterId,
+    ownerUid: p.ownerUid,
+    alvo: p.alvo,
+    carta,
+    completa,
+    origem: anterior?.origem ?? p.origem,
+    entregueEm: anterior?.entregueEm ?? agora,
+    atualizadaEm: agora,
+  }
+  await setDoc(ref, stripUndefined(nova))
+  return nova
+}
+
+/** Tira foto nova de todas as cartas que alguém tem deste alvo. */
+export async function atualizarCartasDoAlvo(tableId: string, alvo: string): Promise<number> {
+  const snap = await getDocs(query(bingoCartasCol(tableId), where('alvo', '==', alvo)))
+  let n = 0
+  for (const d of snap.docs) {
+    const c = d.data() as CartaNoBingoBook
+    const carta = await fotografarAlvo(tableId, alvo, c.completa)
+    if (!carta) continue
+    await setDoc(d.ref, stripUndefined({ ...c, carta, atualizadaEm: Date.now() }))
+    n++
+  }
+  return n
 }
 
 export function listenSceneLibrary(tableId: string, cb: (items: SceneLibraryItem[]) => void) {

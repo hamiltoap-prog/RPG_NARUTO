@@ -16,6 +16,7 @@ import {
 import {
   addLogEntry,
   assumirEntrega,
+  entregarCarta,
   listenChamadas,
   listenCharacters,
   listenScene,
@@ -23,6 +24,7 @@ import {
   updateCharacterDirect,
 } from '../../lib/store'
 import type { Character, SceneToken } from '../../types'
+import { ehEstrategista } from '../../lib/bingo'
 
 /**
  * Roda só no aparelho do mestre, sem tela: quando um jogador aperta "Rolar",
@@ -83,6 +85,7 @@ export function ResolvedorDeChamadas({ tableId, nomeDoMestre }: { tableId: strin
       modifiers: ficha?.modifiers ?? { strength: 0, dexterity: 0, constitution: 0, intelligence: 0, wisdom: 0, charisma: 0 },
       proficiencyBonus: ficha?.proficiencyBonus ?? 0,
       proficiencies: ficha?.proficiencies ?? [],
+      estrategista: ehEstrategista(ficha),
     }
     const feito = await resolverChamada(
       tableId,
@@ -95,6 +98,16 @@ export function ResolvedorDeChamadas({ tableId, nomeDoMestre }: { tableId: strin
     const { resultado } = feito
 
     if (resultado.tipo === 'saber') {
+      // Soube e valia carta: a foto do alvo vai para o Bingo Book de quem rolou.
+      if (resultado.bingo) {
+        await entregarCarta(tableId, {
+          alvo: resultado.bingo.alvo,
+          characterId: c.characterId,
+          ownerUid: c.ownerUid,
+          completa: resultado.bingo.completa,
+          origem: 'saber',
+        }).catch((e) => console.error('[bingo] não deu para entregar a carta', e))
+      }
       await anunciarSaber(c, resultado)
       return
     }
@@ -114,7 +127,7 @@ export function ResolvedorDeChamadas({ tableId, nomeDoMestre }: { tableId: strin
       actorType: 'player',
       characterId: c.characterId,
       kind: 'roll',
-      summary: `Sabe ou não sabe ${jeito}: ${conta} — ${r.sabe ? 'SIM' : 'NÃO'}`,
+      summary: `Sabe ou não sabe ${jeito}: ${conta} — ${r.sabe ? 'SIM' : 'NÃO'}${r.bingo ? ' · ganhou uma carta do Bingo Book' : ''}`,
       dice: r.dados,
       diceSides: 20,
       diceLabel: `Sabe ou não sabe: ${r.sabe ? 'SIM' : 'NÃO'}`,

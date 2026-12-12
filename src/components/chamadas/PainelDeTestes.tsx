@@ -1,3 +1,5 @@
+import { GRUPOS_DO_ALVO, useAlvosDoBingo, type AlvoDoBingo } from '../../hooks/useAlvosDoBingo'
+import { ehEstrategista } from '../../lib/bingo'
 import { useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Input, Select, TabChip, Textarea } from '../ui'
 import { SKILLS } from '../../data/skills'
@@ -58,16 +60,27 @@ export function PainelDeTestes({ tableId }: { tableId: string }) {
 
   const jogadores = useMemo(() => fichas.filter((f) => !f.isNPC && f.ownerUid), [fichas])
   const naTela = useMemo(() => fichasNaTela(pecas), [pecas])
+  const { alvos: alvosDoBingo } = useAlvosDoBingo(tableId)
 
   return (
     <div className="flex flex-col gap-4">
-      <NovoTeste tableId={tableId} jogadores={jogadores} naTela={naTela} />
+      <NovoTeste tableId={tableId} jogadores={jogadores} naTela={naTela} alvosDoBingo={alvosDoBingo} />
       <ListaDeTestes tableId={tableId} chamadas={chamadas} segredos={segredos} />
     </div>
   )
 }
 
-function NovoTeste({ tableId, jogadores, naTela }: { tableId: string; jogadores: Character[]; naTela: Set<string> }) {
+function NovoTeste({
+  tableId,
+  jogadores,
+  naTela,
+  alvosDoBingo,
+}: {
+  tableId: string
+  jogadores: Character[]
+  naTela: Set<string>
+  alvosDoBingo: AlvoDoBingo[]
+}) {
   const [tipo, setTipo] = useState<TipoDeChamada>('busca')
   const [quem, setQuem] = useState<string[]>([])
   const [titulo, setTitulo] = useState('')
@@ -83,6 +96,8 @@ function NovoTeste({ tableId, jogadores, naTela }: { tableId: string; jogadores:
   const [outra, setOutra] = useState('')
   const [textoSim, setTextoSim] = useState('')
   const [textoNao, setTextoNao] = useState('')
+  // Saber: a carta do Bingo Book que o teste vale (opcional).
+  const [bingo, setBingo] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [aviso, setAviso] = useState('')
 
@@ -108,6 +123,8 @@ function NovoTeste({ tableId, jogadores, naTela }: { tableId: string; jogadores:
     if (p && !pericias.includes(p)) setPericias([...pericias, p])
     setOutra('')
   }
+
+  const cartaEmJogo = alvosDoBingo.find((a) => a.chave === bingo)
 
   async function mandar() {
     const alvos = jogadores.filter((j) => quem.includes(j.id))
@@ -140,6 +157,7 @@ function NovoTeste({ tableId, jogadores, naTela }: { tableId: string; jogadores:
                 cd,
                 ...(textoSim.trim() ? { textoSim: textoSim.trim() } : {}),
                 ...(textoNao.trim() ? { textoNao: textoNao.trim() } : {}),
+                ...(cartaEmJogo ? { bingo: { alvo: cartaEmJogo.chave, nome: cartaEmJogo.nome } } : {}),
               },
         )
       }
@@ -149,6 +167,7 @@ function NovoTeste({ tableId, jogadores, naTela }: { tableId: string; jogadores:
       setInformacao('')
       setTextoSim('')
       setTextoNao('')
+      setBingo('')
     } catch (e) {
       setAviso(`Não deu para enviar: ${(e as Error).message}`)
     } finally {
@@ -351,7 +370,7 @@ function NovoTeste({ tableId, jogadores, naTela }: { tableId: string; jogadores:
                     .filter((j) => quem.includes(j.id))
                     .map((j) => (
                       <li key={j.id} data-chance={j.name}>
-                        {j.name}: {Math.round(chanceDeSaber('pericias', j, pericias, cd) * 100)}% de saber
+                        {j.name}: {Math.round(chanceDeSaber('pericias', j, pericias, cd, Boolean(cartaEmJogo) && ehEstrategista(j)) * 100)}% de saber
                       </li>
                     ))}
                 </ul>
@@ -359,6 +378,30 @@ function NovoTeste({ tableId, jogadores, naTela }: { tableId: string; jogadores:
             </div>
           )}
 
+          <label className="flex flex-col gap-1 text-xs text-orange-300/70">
+            Se souber, ganha a carta do Bingo Book de… (opcional)
+            <Select data-carta-do-teste value={bingo} onChange={(e) => setBingo(e.target.value)}>
+              <option value="">— nenhuma carta —</option>
+              {GRUPOS_DO_ALVO.map((g) => {
+                const doGrupo = alvosDoBingo.filter((a) => a.grupo === g)
+                return doGrupo.length === 0 ? null : (
+                  <optgroup key={g} label={g}>
+                    {doGrupo.map((a) => (
+                      <option key={a.chave} value={a.chave}>
+                        {a.nome}
+                      </option>
+                    ))}
+                  </optgroup>
+                )
+              })}
+            </Select>
+            {cartaEmJogo && (
+              <span className="text-[11px] text-orange-300/60" data-aviso-carta>
+                Quem souber leva a carta de {cartaEmJogo.nome}; por 5 ou mais acima da CD (ou 20 natural), a carta completa. Mestre Estrategista rola com vantagem.
+                {jogadores.some((j) => quem.includes(j.id) && ehEstrategista(j)) ? ' (há Estrategista entre os escolhidos)' : ''}
+              </span>
+            )}
+          </label>
           <label className="flex flex-col gap-1 text-xs text-orange-300/70">
             Se souber — só quem rolou lê (opcional)
             <Textarea data-texto-sim rows={2} value={textoSim} maxLength={600} onChange={(e) => setTextoSim(e.target.value)} />
@@ -420,6 +463,7 @@ function ListaDeTestes({
               <span data-resultado-mestre className={r.sabe ? 'text-emerald-300' : 'text-red-300'}>
                 {r.sabe ? 'SIM' : 'NÃO'} · d20 ({r.dados.join(', ')}){r.jeito !== 'sorte' ? ` = ${r.total}, ${r.jeito}` : ''}
                 {r.texto ? ' · texto entregue' : ''}
+                {r.bingo ? ` · carta de ${r.bingo.nome}${r.bingo.completa ? ' (completa)' : ''}` : ''}
               </span>
             )}
             {r?.tipo === 'busca' && (

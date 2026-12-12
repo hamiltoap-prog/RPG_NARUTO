@@ -257,6 +257,17 @@ service cloud.firestore {
 
       // O que estragaria a surpresa (CD, itens especiais, informação, textos)
       // mora aqui, longe dos olhos do jogador até sair o resultado.
+      // Bingo Book. O perfil (país, vila, notas, relações) é bastidor do
+      // mestre. A carta é a FOTO que um personagem ganhou: só o dono dela e o
+      // mestre leem, e só o mestre entrega, atualiza ou tira.
+      match /bingoPerfis/{alvoId} {
+        allow read, write: if isGM(tableId);
+      }
+      match /bingoCartas/{cartaId} {
+        allow read: if signedIn() && (isGM(tableId) || resource.data.ownerUid == request.auth.uid);
+        allow write: if isGM(tableId);
+      }
+
       match /chamadasMestre/{chamadaId} {
         allow read, write: if isGM(tableId);
       }

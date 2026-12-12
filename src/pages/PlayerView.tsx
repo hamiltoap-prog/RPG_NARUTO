@@ -1,3 +1,4 @@
+import { BingoBook } from '../components/bingo/BingoBook'
 import { useEffect, useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card, Input, SectionTitle, Select, TabChip, Textarea } from '../components/ui'
 import { ActionRoller } from '../components/ActionRoller'
@@ -167,6 +168,8 @@ export function PlayerView({
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4 p-3 pb-28 sm:p-4 lg:grid lg:grid-cols-[1fr_340px] lg:items-start lg:pb-16" data-ficha>
+      {/* Bingo Book do personagem (acima da barra de abas no celular). */}
+      {!asGM && character && <BingoBook tableId={table.id} uid={character.ownerUid} personagem={character} className="bottom-[4.25rem] right-3 lg:bottom-3" />}
       <div className="flex flex-col gap-4">
         <HeaderCard
           table={table}

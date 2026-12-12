@@ -1,3 +1,4 @@
+import { PainelDoBingoBook } from '../components/bingo/PainelDoBingoBook'
 import { useFaxinaDosEncontros } from '../hooks/useFaxinaDosEncontros'
 import { EncontroEmAndamento } from '../components/EncontroEmAndamento'
 import { useEffect, useState } from 'react'
@@ -47,7 +48,7 @@ import { PainelDeTestes } from '../components/chamadas/PainelDeTestes'
 import { AtalhosDaMesa } from '../components/AtalhosDaMesa'
 import { Icone } from '../components/Icone'
 
-type Tab = 'personagens' | 'combate' | 'npcs' | 'bestiario' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'testes' | 'pedidos' | 'config'
+type Tab = 'personagens' | 'combate' | 'npcs' | 'bestiario' | 'bingo' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'testes' | 'pedidos' | 'config'
 
 export function GMDashboard({ table }: { table: GameTable }) {
   const [characters, setCharacters] = useState<Character[]>([])
@@ -171,6 +172,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
             ['combate', 'Combate'],
             ['npcs', `NPCs (${npcs.length + fichasDeNPC.length})`],
             ['bestiario', 'Bestiário'],
+            ['bingo', 'Bingo Book'],
             ['clas', 'Clãs'],
             ['jutsus', `Jutsus da casa (${customJutsus.length})`],
             ['loja', 'Loja'],
@@ -381,6 +383,8 @@ export function GMDashboard({ table }: { table: GameTable }) {
       {tab === 'missoes' && <MissionBoard tableId={table.id} missions={missions} asGM />}
 
       {tab === 'bestiario' && <BestiaryPanel table={table} />}
+
+      {tab === 'bingo' && <PainelDoBingoBook table={table} />}
 
       {tab === 'clas' && <ClanManager table={table} />}
       {tab === 'jutsus' && <JutsuForge tableId={table.id} custom={customJutsus} clans={allClans(customClans)} />}

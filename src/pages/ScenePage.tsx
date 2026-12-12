@@ -38,6 +38,7 @@ import { npcDaCriatura } from '../lib/bestiario'
 import { somDaCena } from '../lib/audioPlan'
 import { mostrarCaminho, paraGravar, todasAsPastas } from '../lib/pastas'
 import { HistoriaNaTela, useHistoriaNoAr } from '../components/ModoHistoria'
+import { BingoBook } from '../components/bingo/BingoBook'
 import { AvisoDeSoltar, ImagemNaTelaOverlay, PainelDaImagem, useColarEArrastar, useEnvioDeImagem, useImagemNaTela } from '../components/ImagemNaTela'
 import { PainelDaCall } from '../components/voz/PainelDaCall'
 import { ChatDaMesa } from '../components/ChatDaMesa'
@@ -802,6 +803,7 @@ export function ScenePage() {
       <PainelDaCall />
       <HistoriaNaTela tableId={tableId} isGM={isGM} library={library} />
       <ImagemNaTelaOverlay tableId={tableId} isGM={isGM} imagem={imagemNaTela} />
+      {!isGM && <BingoBook tableId={tableId} uid={uid} personagem={myCharacter} />}
       {arrastandoImagem && <AvisoDeSoltar />}
       <SoundHost table={table} tracks={tracks} sceneAudio={sceneAudio} isGM={isGM} />
 
