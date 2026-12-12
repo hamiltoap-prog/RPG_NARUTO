@@ -33,6 +33,8 @@ ok(lerChaveDoAlvo('outro_1') === undefined, 'chave inválida')
 ok(PAISES_DO_BINGO.length >= 17 && PAISES_DO_BINGO.every((p) => p.kanji && /^#[0-9a-f]{6}$/i.test(p.cor)), 'todo país tem kanji e cor')
 ok(paisDoBingo('vento')?.kanji === '風', 'vento é 風')
 ok(VILAS_DO_BINGO.every((v) => !v.paisId || paisDoBingo(v.paisId)), 'vila aponta para país que existe')
+ok(VILAS_DO_BINGO.length === 14 && VILAS_DO_BINGO.every((v) => v.simbolo === `/vilas/${v.id}.png`), 'toda vila tem o símbolo em public/vilas/<id>.png')
+ok(new Set(VILAS_DO_BINGO.map((v) => v.id)).size === VILAS_DO_BINGO.length, 'vilas sem repetição')
 
 // Nota do gráfico
 ok(notaDoBonus(0) === 1 && notaDoBonus(-2) === 1, 'sem bônus é 1')

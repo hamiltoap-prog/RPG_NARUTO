@@ -96,20 +96,25 @@ export interface VilaDoBingo {
 }
 
 /**
- * Lista fixa das vilas. Os símbolos chegam depois (o dono da mesa manda as
- * imagens); até lá, a carta mostra o emblema neutro.
+ * Lista fixa das vilas, com os símbolos que o dono da mesa mandou
+ * (public/vilas: o desenho em preto sobre fundo transparente, que a carta
+ * pinta na cor da moldura ou de vermelho).
  */
 export const VILAS_DO_BINGO: VilaDoBingo[] = [
-  { id: 'folha', nome: 'Vila Oculta da Folha', paisId: 'fogo' },
-  { id: 'areia', nome: 'Vila Oculta da Areia', paisId: 'vento' },
-  { id: 'nevoa', nome: 'Vila Oculta da Névoa', paisId: 'agua' },
-  { id: 'pedra', nome: 'Vila Oculta da Pedra', paisId: 'terra' },
-  { id: 'nuvem', nome: 'Vila Oculta da Nuvem', paisId: 'relampago' },
-  { id: 'som', nome: 'Vila Oculta do Som', paisId: 'som' },
-  { id: 'chuva', nome: 'Vila Oculta da Chuva', paisId: 'chuva' },
-  { id: 'grama', nome: 'Vila Oculta da Grama', paisId: 'grama' },
-  { id: 'cachoeira', nome: 'Vila Oculta da Cachoeira', paisId: 'cachoeira' },
-  { id: 'fontes', nome: 'Vila Oculta das Fontes Termais', paisId: 'termais' },
+  { id: 'folha', nome: 'Vila Oculta da Folha', paisId: 'fogo', simbolo: '/vilas/folha.png' },
+  { id: 'areia', nome: 'Vila Oculta da Areia', paisId: 'vento', simbolo: '/vilas/areia.png' },
+  { id: 'nevoa', nome: 'Vila Oculta da Névoa', paisId: 'agua', simbolo: '/vilas/nevoa.png' },
+  { id: 'pedra', nome: 'Vila Oculta da Pedra', paisId: 'terra', simbolo: '/vilas/pedra.png' },
+  { id: 'nuvem', nome: 'Vila Oculta da Nuvem', paisId: 'relampago', simbolo: '/vilas/nuvem.png' },
+  { id: 'som', nome: 'Vila Oculta do Som', paisId: 'som', simbolo: '/vilas/som.png' },
+  { id: 'chuva', nome: 'Vila Oculta da Chuva', paisId: 'chuva', simbolo: '/vilas/chuva.png' },
+  { id: 'grama', nome: 'Vila Oculta da Grama', paisId: 'grama', simbolo: '/vilas/grama.png' },
+  { id: 'cachoeira', nome: 'Vila Oculta da Cachoeira', paisId: 'cachoeira', simbolo: '/vilas/cachoeira.png' },
+  { id: 'fontes', nome: 'Vila Oculta das Fontes Termais', paisId: 'termais', simbolo: '/vilas/fontes.png' },
+  { id: 'estrela', nome: 'Vila Oculta da Estrela', paisId: 'urso', simbolo: '/vilas/estrela.png' },
+  { id: 'redemoinho', nome: 'Vila Oculta do Redemoinho', simbolo: '/vilas/redemoinho.png' },
+  { id: 'lua', nome: 'Vila Oculta da Lua', simbolo: '/vilas/lua.png' },
+  { id: 'neve', nome: 'Vila Oculta da Neve', simbolo: '/vilas/neve.png' },
 ]
 
 export function vilaDoBingo(id: string | undefined): VilaDoBingo | undefined {

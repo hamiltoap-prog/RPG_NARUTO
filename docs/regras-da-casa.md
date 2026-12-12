@@ -865,8 +865,15 @@ alvo subir de nível ou mudar, a carta só muda quando o mestre manda
   que o mestre escrever), notas do Bingo Book, retrato, nome, patente, as 3
   relações próximas e o pentágono.
 - Sem país ou vila identificados, a carta fica **neutra** (moldura cinza, bola
-  vazia, emblema genérico). Os símbolos das vilas entram quando chegarem as
-  imagens (`public/vilas`).
+  com "?", emblema genérico).
+- **Vilas com símbolo** (`public/vilas/<id>.png`, desenho preto em fundo
+  transparente; a carta pinta na cor da moldura no canto e de vermelho no meio
+  da divisória): Folha (Fogo), Areia (Vento), Névoa (Água), Pedra (Terra),
+  Nuvem (Relâmpago), Som, Chuva, Grama, Cachoeira, Fontes Termais (Termais),
+  Estrela (Urso), Redemoinho, Lua e Neve (as três últimas sem país ligado).
+  Escolher a vila no painel já preenche o país, se estiver vazio.
+- Os números do pentágono não aparecem escritos (só o desenho); passar o mouse
+  no nome do eixo mostra a nota.
 - **Notas:** são as notas do Bingo Book, escritas pelo mestre. As notas da
   ficha do jogador **nunca** vão para a carta.
 - **Relações:** o mestre liga o alvo a outros (irmão, sensei, rival…). Quem tem
