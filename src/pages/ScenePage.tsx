@@ -640,9 +640,18 @@ export function ScenePage() {
    * o encontro for dispensado, a ficha fica na mesa em vez de sumir.
    */
   async function porGenteNoMapa(enc: EncontroDeGente, pertoDaVila: boolean) {
+    // Rosto repetido no mesmo bando (ou igual ao de alguém que já está no
+    // mapa) só quando não sobra nenhum outro — ver escolherImagem.
+    const noMapa = sceneRef.current.tokens.filter((t) => t.onBoard !== false)
+    const usadas = new Set(noMapa.map((t) => t.imageUrl).filter((u): u is string => Boolean(u)))
+    const fichas = enc.participantes.map((p) => {
+      const f = gerarPessoa({ tipoId: p.tipoId, pais: enc.pais, nivel: p.nivel, evitarImagens: usadas })
+      if (f?.imageUrl) usadas.add(f.imageUrl)
+      return f
+    })
     const criados = await Promise.all(
-      enc.participantes.map(async (p) => {
-        const f = gerarPessoa({ tipoId: p.tipoId, pais: enc.pais, nivel: p.nivel })
+      enc.participantes.map(async (p, i) => {
+        const f = fichas[i]
         if (!f) return null
         const nome = p.lider ? f.name.replace(' (', ', líder (') : f.name
         const entry = { ...f, name: nome, id: '', tableId, createdAt: Date.now() }

@@ -637,6 +637,7 @@ escrever(
         '- **Do país:** `<tipo>-<país>-<n>.webp` — ex.: `vendedor-ambulante-fogo-1.webp`. Usadas pelas pessoas daquele país.',
         '- **Neutras:** `<tipo>-<n>.webp` — ex.: `vendedor-ambulante-1.webp`. Usadas por todo país que não tem as próprias, e por quem não tem país.',
         '- **Sexo de cada imagem:** marcado em `src/data/imagensDaGente.ts`; o gerador combina a imagem com o nome sorteado.',
+        '- **Sem repetir rosto:** num encontro (e com quem já está no mapa), cada pessoa ganha um rosto diferente. Acabando as imagens do tipo no país, vem de um tipo parecido do mesmo país, depois das neutras; só repete se não sobrar nenhum.',
         '- **Fundos:** Fogo, Vento, Terra, Água e Relâmpago têm fundo próprio; os outros países usam o fundo neutro.',
         '- **Como chegam:** boards por país, com fundo transparente: comércio com 8 funções × 5 bustos; ofícios e serviços com 12 funções × 2 bustos (homem e mulher); guardas e autoridades com 6 funções × 3 bustos; os demais grupos (povo, ladrões, bandidos e ninjas) com 26 funções × 3 bustos, duas funções por linha. Recortados por `scripts/gente/recortar.py` (ver `scripts/gente/README.md`).',
         '- Tipo sem imagem mostra as iniciais na peça até a arte chegar.',

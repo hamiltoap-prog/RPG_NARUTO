@@ -134,6 +134,78 @@ export function imagemDaPessoa(tipoId: string, pais: string | undefined, sexo: S
   return sortear(rng, doSexo.length > 0 ? doSexo : todas).url
 }
 
+/**
+ * Tipos de cara parecida. São 2 a 5 imagens por tipo e país; num bando de
+ * cinco salteadores, a partir do quarto a imagem repetiria. Quando as do
+ * próprio tipo acabam, o retrato vem de um vizinho da mesma família (um
+ * brutamontes ou gatuno do mesmo país passa bem por salteador), antes de
+ * repetir alguém.
+ */
+export const FAMILIAS_DE_IMAGEM: readonly (readonly string[])[] = [
+  ['salteador', 'arqueiro-de-emboscada', 'brutamontes', 'chefe-de-bando', 'gatuno', 'contrabandista', 'pirata', 'batedor-de-carteira', 'golpista'],
+  ['ex-genin-bandido', 'ladrao-ninja', 'mercenario-ninja', 'nukenin', 'assassino', 'cacador-de-recompensas', 'espiao', 'informante'],
+  ['genin-em-missao', 'patrulha-ninja', 'ninja-a-paisana', 'ninja-aposentado', 'mestre-de-dojo'],
+  ['guarda-da-cidade', 'capitao-da-guarda', 'guarda-costas', 'guarda-do-daimyo', 'samurai', 'coletor-de-impostos'],
+  ['vendedor-ambulante', 'mercador-de-caravana', 'lojista-de-armas', 'mercador-rico', 'penhorista', 'boticario', 'estalajadeiro', 'dono-de-casa-de-cha', 'anfitria', 'nobre'],
+  ['campones', 'pescador', 'cacador', 'minerador', 'artesao', 'barqueiro', 'ferreiro', 'mensageiro', 'artista-de-rua', 'curandeiro', 'orfao'],
+  ['monge', 'peregrino', 'sacerdotisa', 'curandeiro'],
+]
+
+/** Os vizinhos de imagem de um tipo, sem ele mesmo e sem repetir. */
+export function parentesDeImagem(tipoId: string): string[] {
+  const vistos = new Set<string>([tipoId])
+  const saida: string[] = []
+  for (const fam of FAMILIAS_DE_IMAGEM) {
+    if (!fam.includes(tipoId)) continue
+    for (const t of fam) {
+      if (vistos.has(t)) continue
+      vistos.add(t)
+      saida.push(t)
+    }
+  }
+  return saida
+}
+
+export interface ImagemEscolhida {
+  url: string
+  sexo: 'm' | 'f' | 'x'
+}
+
+/**
+ * A imagem de uma pessoa nova sem repetir as que já estão em uso.
+ *
+ * Ordem de busca, parando na primeira que tiver imagem livre:
+ *  1. o próprio tipo, no país (ou as neutras, se o país não tem board);
+ *  2. os vizinhos de cara parecida, no país — o jeito da terra continua;
+ *  3. o próprio tipo nas neutras ("Regiões diversas"), depois os vizinhos.
+ * Em cada passo vale primeiro o sexo pedido. Sem sexo fixo (`trocaSexo`),
+ * uma imagem livre do outro sexo serve, e a pessoa vira desse sexo — melhor
+ * que repetir rosto. Tudo usado: repete uma do próprio tipo.
+ */
+export function escolherImagem(
+  tipoId: string,
+  pais: string | undefined,
+  sexo: Sexo | undefined,
+  rng: Rng,
+  usadas: ReadonlySet<string> = new Set(),
+  trocaSexo = false,
+): ImagemEscolhida | undefined {
+  const proprias = imagensDaPessoa(tipoId, pais)
+  const parentes = parentesDeImagem(tipoId)
+  const etapas: { url: string; sexo: 'm' | 'f' | 'x' }[][] = [proprias, ...parentes.map((t) => imagensDaPessoa(t, pais))]
+  if (proprias.some((x) => x.doPais)) etapas.push(imagensDaPessoa(tipoId), ...parentes.map((t) => imagensDaPessoa(t)))
+  const doSexo = (x: { sexo: string }) => x.sexo === 'x' || !sexo || x.sexo === sexo
+  for (const etapa of etapas) {
+    const livres = etapa.filter((x) => !usadas.has(x.url))
+    const certas = livres.filter(doSexo)
+    if (certas.length > 0) return sortear(rng, certas)
+    if (trocaSexo && livres.length > 0) return sortear(rng, livres)
+  }
+  if (proprias.length === 0) return undefined
+  const certas = proprias.filter(doSexo)
+  return sortear(rng, certas.length > 0 ? certas : proprias)
+}
+
 /** Quantas imagens o tipo já tem (neutras + de todos os países). */
 export function imagensDoTipo(tipoId: string): number {
   return Object.entries(IMAGENS_DA_GENTE)
@@ -161,6 +233,8 @@ export interface PedidoDePessoa {
   nome?: string
   /** Clãs da mesa (para o ninja da região); sem eles, os do manual. */
   clas?: readonly Clan[]
+  /** Imagens já em uso (na mesa, no mesmo encontro): só repete se não houver outra. */
+  evitarImagens?: ReadonlySet<string>
   rng?: Rng
 }
 
@@ -248,7 +322,11 @@ export function gerarPessoa(p: PedidoDePessoa): FichaDePessoa | null {
   const cultura = culturaDoPais(p.pais)
   const traje = cultura.traje
   const nivel = limitar(p.nivel ?? (tipo.niveis[0] + tipo.niveis[1]) / 2, tipo.niveis)
-  const sexo: Sexo = p.sexo ?? (rng() < 0.5 ? 'm' : 'f')
+  // A imagem sai antes do nome: se só sobrou rosto livre do outro sexo, a
+  // pessoa vira desse sexo (quando o mestre não fixou um).
+  const sexoSorteado: Sexo = p.sexo ?? (rng() < 0.5 ? 'm' : 'f')
+  const imagem = escolherImagem(tipo.id, p.pais, sexoSorteado, rng, p.evitarImagens, !p.sexo)
+  const sexo: Sexo = !p.sexo && imagem && imagem.sexo !== 'x' ? imagem.sexo : sexoSorteado
   const rico = tipo.id === 'nobre' || tipo.id === 'mercador-rico'
   const nomeProprio = p.nome?.trim() || sortearNome(rng, traje, sexo, rico)
   const nomeTipo = nomeDoTipo(tipo, traje, sexo)
@@ -355,7 +433,7 @@ export function gerarPessoa(p: PedidoDePessoa): FichaDePessoa | null {
   return {
     kind: 'npc',
     name: `${nomeProprio} (${nomeTipo})`,
-    imageUrl: imagemDaPessoa(tipo.id, p.pais, sexo, rng),
+    imageUrl: imagem?.url,
     description: descricao,
     armorClass: ca,
     hp: { ...ficha.hp },
@@ -419,6 +497,15 @@ export function nomeDoGrupo(g: Pick<GrupoDeGente, 'nome' | 'nomePorTraje'>, pais
   return (traje && g.nomePorTraje?.[traje]) || g.nome
 }
 
+export type HumorDaGente = 'inimigos' | 'paz'
+export const NOME_DO_HUMOR: Record<HumorDaGente | 'todos', string> = { todos: 'Todos', inimigos: 'Só inimigos', paz: 'Só gente de paz' }
+
+/** Inimigos são os hostis; gente de paz, os amigáveis e os neutros (caravana, patrulha, informante). */
+export function cabeNoHumor(postura: Postura, humor: HumorDaGente | undefined): boolean {
+  if (!humor) return true
+  return humor === 'inimigos' ? postura === 'hostil' : postura !== 'hostil'
+}
+
 /** Os grupos que podem aparecer ali, já com o peso do país e sem os que o mestre tirou. */
 export function gruposPossiveis(regiao: RegiaoId, pais?: string, fora: readonly string[] = []): (GrupoDeGente & { peso: number })[] {
   const traje = pais ? culturaDoPais(pais).traje : undefined
@@ -474,6 +561,7 @@ export interface PedidoDeEncontroDeGente {
   /** 0 a 100. */
   chance?: number
   fora?: readonly string[]
+  humor?: HumorDaGente
   forcar?: boolean
   rng?: Rng
 }
@@ -494,7 +582,7 @@ export function sortearEncontroDeGente(p: PedidoDeEncontroDeGente): EncontroDeGe
   const rng = p.rng ?? Math.random
   const chance = Math.max(0, Math.min(100, p.chance ?? 50))
   if (!p.forcar && rng() * 100 >= chance) return null
-  const g = sortearPorPeso(rng, gruposPossiveis(p.regiao, p.pais, p.fora))
+  const g = sortearPorPeso(rng, gruposPossiveis(p.regiao, p.pais, p.fora).filter((x) => cabeNoHumor(x.postura, p.humor)))
   if (!g) return null
   const alvo = Math.max(1, Math.round(p.nivelDoGrupo + 2 * (p.ajuste ?? 0)))
   const participantes = montarGrupo(rng, g, alvo, p.pais)

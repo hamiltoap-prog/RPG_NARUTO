@@ -510,6 +510,16 @@ Cada ficha tem quantas notas o jogador quiser, cada uma com título e texto form
 - Apagar a ficha ou a mesa apaga as notas junto.
 - No celular, a aba **Notas** mostra as notas primeiro e a descrição logo abaixo.
 
+## O mestre mexe na ficha
+
+Abrindo a ficha de um jogador (aba Personagens), tudo o que o mestre muda vale na hora, sem fila de aprovação, e fica no registro da mesa.
+
+- **XP:** "+ dar" e "− tirar" uma quantia, ou "acertar o total". Antes de gravar, mostra se o nível vai mudar. Mudando de nível, PV, chakra, proficiência, CA e Pontos de Resistência mudam **pela diferença** entre o nível antigo e o novo, somada ao que a ficha já tem: a armadura vestida continua na CA e o PV extra de um talento continua no máximo. Subindo, o PV e o chakra atuais sobem junto; descendo, só são cortados no máximo novo.
+- **Ryo:** aparece no inventário para todo mundo (mesmo com a loja fechada). O mestre digita o saldo novo e "acerta"; o registro diz o antes e o depois.
+- **Itens:** o mestre digita a quantidade (200 shuriken de uma vez); o jogador usa o − e o +. Tirar, equipar e pôr item do catálogo ou da mesa continuam como antes.
+- **Atributos:** mudar a Constituição muda PV e chakra só pela diferença que ela faz; a CA é refeita com a armadura vestida.
+- **Dar item ou ryo com motivo, sem passar pela loja:** aba **Loja → Entregar direto (sem loja)**. O item entra igual ao comprado, e o ryo pode ser dado ou cobrado com o motivo no registro.
+
 ## Imagem na tela
 
 Para mostrar alguma coisa na hora — um mapa rabiscado, um rosto, uma

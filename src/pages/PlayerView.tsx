@@ -22,7 +22,7 @@ import { normalizeImageUrl } from '../lib/imageUrl'
 import { ARMORS, GEAR, WEAPONS } from '../data/equipment'
 import { allJutsus } from '../lib/jutsuCatalog'
 import { ELEMENTS, clanElements, effectiveElements, eligibleJutsus, jutsusKnownForLevel, maxRankForLevel } from '../lib/jutsuAccess'
-import { calculateDerivedStats } from '../lib/characterMath'
+import { calculateDerivedStats, mudancaDeXp } from '../lib/characterMath'
 import {
   addPuppetItem,
   armorClassBreakdown,
@@ -76,7 +76,7 @@ import type {
   WeaponCatalogEntry,
 } from '../types'
 import { newId } from '../lib/id'
-import { getLevelFromXp, getXpForNextLevel } from '../data/xpTable'
+import { getXpForNextLevel } from '../data/xpTable'
 import { AtalhosDaMesa } from '../components/AtalhosDaMesa'
 import { Icone, type NomeDoIcone } from '../components/Icone'
 
@@ -225,7 +225,7 @@ export function PlayerView({
           <AttributesCard character={character} clan={clan} charClass={charClass} onSubmit={submit} pendingFields={pendingFields} />
         </div>
         <div className={naAba('itens')}>
-          <InventoryCard character={character} onSubmit={submit} pendingFields={pendingFields} />
+          <InventoryCard character={character} onSubmit={submit} pendingFields={pendingFields} asGM={asGM} />
         </div>
         <div className={naAba('itens')}>
           <ShopCard character={character} table={table} shopItems={shopItems} onSubmit={submit} pendingFields={pendingFields} />
@@ -697,14 +697,21 @@ function AttributesCard({
 
   async function save() {
     if (!charClass) return
+    // PV e chakra mudam pela diferença que a Constituição faz (o bônus que a
+    // ficha já tinha fica); a CA é refeita com a armadura vestida.
+    const antes = calculateDerivedStats(character.attributes, charClass, character.level)
     const derived = calculateDerivedStats(draft, charClass, character.level)
+    const barra = (atual: { current: number; max: number }, d: number) => {
+      const max = Math.max(1, atual.max + d)
+      return { current: Math.max(0, Math.min(max, atual.current + Math.max(0, d))), max }
+    }
     await onSubmit(
       {
         attributes: draft,
         modifiers: derived.modifiers,
-        armorClass: derived.armorClass,
-        hp: { current: Math.min(character.hp.current, derived.hp), max: derived.hp },
-        chakra: { current: Math.min(character.chakra.current, derived.chakra), max: derived.chakra },
+        armorClass: armorClassFor({ modifiers: derived.modifiers, proficiencyBonus: character.proficiencyBonus }, character.armor),
+        hp: barra(character.hp, derived.hp - antes.hp),
+        chakra: barra(character.chakra, derived.chakra - antes.chakra),
       },
       'Alterou os atributos',
     )
@@ -785,11 +792,14 @@ function InventoryCard({
   character,
   onSubmit,
   pendingFields,
+  asGM = false,
 }: {
   character: Character
   onSubmit: (patch: Record<string, unknown>, summary: string) => Promise<void>
   pendingFields: Set<RequestableField>
+  asGM?: boolean
 }) {
+  const [ryoDraft, setRyoDraft] = useState<number | null>(null)
   const [rascunho, setRascunho] = useState<{ equipment: InventoryItem[]; weapons: Weapon[]; armor: Armor[] } | null>(null)
   const [novoItem, setNovoItem] = useState('')
   const [novaArma, setNovaArma] = useState('')
@@ -844,6 +854,43 @@ function InventoryCard({
         )}
       </div>
       <PendingNote fields={['equipment', 'weapons', 'armor', 'armorClass']} pending={pendingFields} />
+      {/* O dinheiro mora aqui (a loja some quando o mestre a fecha). O mestre
+          acerta o saldo direto; dar e cobrar com motivo ficam na Entrega do mestre. */}
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-sm" data-ryo-ficha={character.ryo}>
+        <span className="text-orange-300/70">Ryo</span>
+        {asGM ? (
+          <>
+            <Input
+              type="number"
+              min={0}
+              value={ryoDraft ?? character.ryo}
+              onChange={(e) => setRyoDraft(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+              className="w-28"
+              data-ryo-editar
+            />
+            <Button
+              variant="secondary"
+              disabled={ryoDraft === null || ryoDraft === character.ryo}
+              onClick={async () => {
+                if (ryoDraft === null) return
+                setRyoDraft(null)
+                await onSubmit({ ryo: ryoDraft }, `Mestre acertou o ryo de ${character.name}: ${character.ryo} → ${ryoDraft}`)
+              }}
+              data-ryo-acertar
+            >
+              acertar
+            </Button>
+            {ryoDraft !== null && ryoDraft !== character.ryo && (
+              <span className={`text-xs ${ryoDraft > character.ryo ? 'text-emerald-300' : 'text-red-300'}`}>
+                {ryoDraft > character.ryo ? '+' : ''}
+                {ryoDraft - character.ryo}
+              </span>
+            )}
+          </>
+        ) : (
+          <b className="text-orange-100">{character.ryo}</b>
+        )}
+      </div>
       {mexendo && caMuda && (
         <p className="mb-2 text-xs text-emerald-300">
           Classe de Armadura vai de {character.armorClass} para {caAtual} — {armorClassBreakdown(character, armor)}.
@@ -874,7 +921,7 @@ function InventoryCard({
                 >
                   −
                 </button>
-                <span className="min-w-4 text-center text-xs text-orange-200">{w.quantity ?? 1}</span>
+                <Quantidade valor={w.quantity ?? 1} digitavel={asGM} disabled={blocked} onMudar={(q) => mexer({ weapons: weapons.map((x) => (x.id === w.id ? { ...x, quantity: q } : x)) })} />
                 <button
                   className="controle-mini"
                   disabled={blocked}
@@ -1000,7 +1047,7 @@ function InventoryCard({
               >
                 −
               </button>
-              <span className="min-w-4 text-center text-xs text-orange-200">{i.quantity}</span>
+              <Quantidade valor={i.quantity} digitavel={asGM} disabled={blocked} onMudar={(q) => mexer({ equipment: equipment.map((x) => (x.id === i.id ? { ...x, quantity: q } : x)) })} />
               <button
                 className="controle-mini"
                 disabled={blocked}
@@ -1059,6 +1106,22 @@ function InventoryCard({
         </div>
       </div>
     </Card>
+  )
+}
+
+/** Quantidade de um item. O mestre digita (200 shuriken de uma vez); o jogador usa o − e o +. */
+function Quantidade({ valor, digitavel, disabled, onMudar }: { valor: number; digitavel: boolean; disabled: boolean; onMudar: (q: number) => void }) {
+  if (!digitavel) return <span className="min-w-4 text-center text-xs text-orange-200">{valor}</span>
+  return (
+    <input
+      type="number"
+      min={1}
+      value={valor}
+      disabled={disabled}
+      onChange={(e) => onMudar(Math.max(1, Math.round(Number(e.target.value) || 1)))}
+      className="w-12 rounded-sm border border-orange-900/50 bg-black/30 px-1 text-center text-xs text-orange-100"
+      data-quantidade-item
+    />
   )
 }
 
@@ -1308,33 +1371,26 @@ function XpCard({
   onSubmit: (patch: Record<string, unknown>, summary: string) => Promise<void>
   asGM: boolean
 }) {
-  const [xpDraft, setXpDraft] = useState(character.xp)
+  const [quanto, setQuanto] = useState(0)
+  const [total, setTotal] = useState<number | null>(null)
   const nextLevelXp = useMemo(() => getXpForNextLevel(character.level), [character.level])
 
-  async function apply() {
-    if (!charClass) return
-    const newLevel = getLevelFromXp(xpDraft)
-    if (newLevel === character.level) {
-      await onSubmit({ xp: xpDraft }, `XP alterado para ${xpDraft}`)
-      return
-    }
-    const derived = calculateDerivedStats(character.attributes, charClass, newLevel)
-    await onSubmit(
-      {
-        xp: xpDraft,
-        level: newLevel,
-        proficiencyBonus: derived.proficiencyBonus,
-        armorClass: derived.armorClass,
-        resistancePoints: derived.resistancePoints,
-        hp: { current: Math.min(character.hp.current, derived.hp), max: derived.hp },
-        chakra: { current: Math.min(character.chakra.current, derived.chakra), max: derived.chakra },
-      },
-      `Subiu para o nível ${newLevel} (XP ${xpDraft})`,
-    )
+  /** Ganho, perda ou acerto do total: a mesma conta (lib/characterMath). */
+  async function aplicar(novoXp: number) {
+    const m = mudancaDeXp(character, charClass, novoXp)
+    if (m.patch.xp === character.xp) return
+    // Limpa antes de gravar: o que o mestre digitar enquanto grava não se perde.
+    setQuanto(0)
+    setTotal(null)
+    await onSubmit(m.patch, m.resumo)
+  }
+  const previa = (novoXp: number) => {
+    const m = mudancaDeXp(character, charClass, novoXp)
+    return m.nivelDepois !== m.nivelAntes ? `→ nível ${m.nivelDepois}` : ''
   }
 
   return (
-    <Card className="p-4">
+    <Card className="p-4" data-cartao-xp>
       <span className="mb-2 flex items-center gap-2">
         <SectionTitle>Experiência</SectionTitle>
         <Help title="Pontos de Resistência">
@@ -1343,17 +1399,49 @@ function XpCard({
         </Help>
       </span>
       <div className="mt-2 flex items-baseline gap-3">
-        <p className="font-display text-2xl text-white">Nível {character.level}</p>
-        <p className="text-sm text-orange-300/60">
+        <p className="font-display text-2xl text-white" data-nivel-ficha={character.level}>Nível {character.level}</p>
+        <p className="text-sm text-orange-300/60" data-xp-ficha={character.xp}>
           {character.xp} XP · próximo em {nextLevelXp}
         </p>
       </div>
       {asGM ? (
-        <div className="mt-3 flex items-center gap-2">
-          <Input type="number" value={xpDraft} onChange={(e) => setXpDraft(Number(e.target.value))} className="w-28" />
-          <Button variant="primary" disabled={xpDraft === character.xp} onClick={apply}>
-            Dar XP
-          </Button>
+        <div className="mt-3 flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              type="number"
+              min={0}
+              value={quanto || ''}
+              placeholder="XP"
+              onChange={(e) => setQuanto(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+              className="w-24"
+              data-xp-quanto
+            />
+            <Button variant="good" disabled={quanto <= 0} onClick={() => aplicar(character.xp + quanto)} data-xp-dar>
+              + dar
+            </Button>
+            <Button variant="danger" disabled={quanto <= 0 || character.xp === 0} onClick={() => aplicar(character.xp - quanto)} data-xp-tirar>
+              − tirar
+            </Button>
+            {quanto > 0 && <span className="text-xs text-emerald-300">{previa(character.xp + quanto)}</span>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-orange-400/70">
+            acertar o total em
+            <Input
+              type="number"
+              min={0}
+              value={total ?? character.xp}
+              onChange={(e) => setTotal(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+              className="w-24"
+              data-xp-total
+            />
+            <Button variant="secondary" disabled={total === null || total === character.xp} onClick={() => total !== null && aplicar(total)} data-xp-acertar>
+              acertar
+            </Button>
+            {total !== null && total !== character.xp && <span className="text-amber-200">{previa(total)}</span>}
+          </div>
+          <p className="text-[11px] text-orange-400/50">
+            Mudando de nível, PV, chakra, CA e PR mudam só pela diferença do nível: armadura e bônus que a ficha já tem ficam.
+          </p>
         </div>
       ) : (
         <p className="mt-2 text-xs text-orange-400/60">Quem concede XP é o mestre.</p>

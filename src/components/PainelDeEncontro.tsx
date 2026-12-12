@@ -26,6 +26,8 @@ import {
   nomeDoTipo,
   resumoDoGrupo,
   sortearEncontroDeGente,
+  cabeNoHumor,
+  NOME_DO_HUMOR,
   tipoDeGente,
 } from '../lib/genteComum'
 import type { EncontroDeGente, ParticipanteDoEncontro } from '../lib/genteComum'
@@ -84,7 +86,8 @@ export function PainelDeEncontro({
 
   const quem = prefs.quem ?? 'ambos'
   const foraGente = prefs.foraGente ?? []
-  const grupos = gruposPossiveis(regiao, prefs.pais)
+  const humor = prefs.humorGente
+  const grupos = gruposPossiveis(regiao, prefs.pais).filter((g) => cabeNoHumor(g.postura, humor))
   const alvoDaGente = Math.max(1, nivel + 2 * prefs.ajuste)
 
   /**
@@ -100,7 +103,7 @@ export function PainelDeEncontro({
       return
     }
     const pedido = { regiao, pais: prefs.pais, nivelDoGrupo: nivel, ajuste: prefs.ajuste, forcar: true }
-    const deGente = () => (quem === 'bichos' ? null : sortearEncontroDeGente({ ...pedido, fora: foraGente }))
+    const deGente = () => (quem === 'bichos' ? null : sortearEncontroDeGente({ ...pedido, fora: foraGente, humor }))
     const deBicho = () => (quem === 'gente' ? null : sortearEncontro({ ...pedido, fora }))
     const primeiroGente = quem === 'gente' || (quem === 'ambos' && Math.random() < CHANCE_DE_GENTE[regiao])
     const g = primeiroGente ? deGente() : null
@@ -268,6 +271,21 @@ export function PainelDeEncontro({
 
       {quem !== 'bichos' && (
         <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs text-orange-400/60">que gente</span>
+            {(['todos', 'inimigos', 'paz'] as const).map((h) => (
+              <TabChip
+                key={h}
+                active={(humor ?? 'todos') === h}
+                className="px-2.5 py-1 text-xs"
+                onClick={() => onPrefs({ ...prefs, humorGente: h === 'todos' ? undefined : h })}
+                data-humor-gente={h}
+                title={h === 'paz' ? 'Amigáveis e neutros: comerciante, caravana, monges, barqueiro, patrulha...' : h === 'inimigos' ? 'Só os hostis: salteadores, ladrões, renegados...' : undefined}
+              >
+                {NOME_DO_HUMOR[h]}
+              </TabChip>
+            ))}
+          </div>
           <p className="text-[11px] text-orange-400/60">Gente que pode aparecer (toque para tirar ou pôr de volta):</p>
           <div className="flex flex-wrap gap-1.5">
             {grupos.map((g) => {

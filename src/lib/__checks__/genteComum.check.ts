@@ -7,6 +7,7 @@ import {
   CULTURAS,
   GRUPOS_DE_GENTE,
   IMAGENS_DA_GENTE,
+  NOMES,
   TIPOS_DE_GENTE,
 } from '../../data/genteComum'
 import { CLANS } from '../../data/clans'
@@ -20,6 +21,9 @@ import { npcDaCriatura } from '../bestiario'
 import { rngComSemente } from '../npcRapido'
 import {
   CHANCE_DE_GENTE,
+  cabeNoHumor,
+  escolherImagem,
+  FAMILIAS_DE_IMAGEM,
   ficaPertoDaVila,
   gerarPessoa,
   gruposPossiveis,
@@ -30,6 +34,7 @@ import {
   nivelDoPatamar,
   nomeDoGrupo,
   nomeDoTipo,
+  parentesDeImagem,
   PASTA_DAS_IMAGENS,
   pastaDaGente,
   resumoDoGrupo,
@@ -224,5 +229,51 @@ if (IMAGENS_DA_GENTE['vendedor-ambulante@fogo']) {
   }
 }
 ok(imagemDaPessoa('ninja-aposentado', 'fogo', 'm') === undefined || imagensDoTipo('ninja-aposentado') > 0, 'link de imagem que não existe')
+
+// 8. Rosto sem repetir: no mesmo bando e com quem já está no mapa.
+for (const fam of FAMILIAS_DE_IMAGEM) for (const t of fam) ok(Boolean(tipoDeGente(t)), `família de imagem com tipo desconhecido: ${t}`)
+ok(parentesDeImagem('salteador').includes('brutamontes') && !parentesDeImagem('salteador').includes('salteador'), 'vizinhos do salteador')
+for (let s = 1; s <= 30; s++) {
+  // Cinco salteadores do Fogo: 3 imagens próprias, o resto de vizinhos do Fogo.
+  const usadas = new Set<string>()
+  const urls: string[] = []
+  for (let i = 0; i < 5; i++) {
+    const f = gerarPessoa({ tipoId: 'salteador', pais: 'fogo', nivel: 2, evitarImagens: usadas, rng: rngComSemente(s * 31 + i) })!
+    urls.push(f.imageUrl!)
+    usadas.add(f.imageUrl!)
+    // O sexo da ficha acompanha a imagem.
+    const m = f.imageUrl!.match(/\/gente\/(.+)-(\d+)\.webp$/)!
+    const chave = m[1].replace(/-(fogo)$/, '@$1')
+    const sx = IMAGENS_DA_GENTE[chave][Number(m[2]) - 1]
+    const proprio = f.name.split(' (')[0].split(' ')[0]
+    const doNome = NOMES.f.includes(proprio) ? 'f' : NOMES.m.includes(proprio) ? 'm' : '?'
+    ok(sx === 'x' || doNome === '?' || doNome === sx, `sexo da ficha diferente do rosto: ${f.name} ${f.imageUrl} (${sx})`)
+  }
+  ok(new Set(urls).size === 5, `bando com rosto repetido (semente ${s}): ${urls.join(' ')}`)
+  ok(urls.filter((u) => /salteador-fogo-/.test(u)).length === 3, `não usou as 3 do próprio salteador primeiro: ${urls.join(' ')}`)
+  ok(urls.every((u) => /-fogo-\d\.webp$/.test(u)), `fugiu do Fogo cedo demais: ${urls.join(' ')}`)
+}
+{
+  // Sexo fixo pelo mestre não troca; tudo usado repete do próprio tipo.
+  const todas = new Set(imagensDaPessoa('anfitria', 'fogo').map((x) => x.url))
+  const x = escolherImagem('anfitria', 'fogo', 'f', rngComSemente(1), new Set(['/gente/anfitria-fogo-2.webp']))!
+  ok(x.sexo === 'f' && x.url !== '/gente/anfitria-fogo-2.webp', `anfitriã: vizinha mulher esperada, veio ${x.url}`)
+  const tudo = new Set(Object.entries(IMAGENS_DA_GENTE).flatMap(([k, v]) => {
+    const [t, p] = k.split('@')
+    return v.map((_, i) => `${PASTA_DAS_IMAGENS}${t}${p ? `-${p}` : ''}-${i + 1}.webp`)
+  }))
+  const r = escolherImagem('anfitria', 'fogo', 'm', rngComSemente(2), tudo)!
+  ok(todas.has(r.url) && r.sexo === 'm', `tudo usado: repete o próprio tipo e sexo (${r.url})`)
+}
+// Gente de paz: nunca hostil; só inimigos: sempre hostil.
+for (let s = 1; s <= 60; s++) {
+  const regiao = REGIOES[s % REGIOES.length].id
+  const paz = sortearEncontroDeGente({ regiao, pais: 'fogo', nivelDoGrupo: 3, forcar: true, humor: 'paz', rng: rngComSemente(s) })
+  ok(!paz || paz.postura !== 'hostil', `gente de paz veio hostil: ${paz?.grupoId}`)
+  const inim = sortearEncontroDeGente({ regiao, pais: 'fogo', nivelDoGrupo: 3, forcar: true, humor: 'inimigos', rng: rngComSemente(s) })
+  ok(!inim || inim.postura === 'hostil', `só inimigos veio de paz: ${inim?.grupoId}`)
+}
+ok(cabeNoHumor('neutro', 'paz') && !cabeNoHumor('neutro', 'inimigos') && cabeNoHumor('hostil', undefined), 'humor da gente')
+ok(gruposPossiveis('floresta', 'fogo').some((g) => g.id === 'vendedor'), 'comerciante na floresta')
 
 console.log(`gente comum: tudo certo (${TIPOS_DE_GENTE.length} tipos, ${GRUPOS_DE_GENTE.length} grupos, ${fichas} fichas)`)

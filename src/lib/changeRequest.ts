@@ -24,10 +24,10 @@ export interface SubmitChangeResult {
 export async function submitCharacterChange(params: SubmitChangeParams): Promise<SubmitChangeResult> {
   const { table, character, actorUid, actorName, actorIsGM, patch, summary } = params
 
-  const fields = Object.keys(patch).filter((k) => (REQUESTABLE_FIELDS as readonly string[]).includes(k)) as RequestableField[]
-  if (fields.length === 0) return { applied: false }
-
+  // O mestre não pede nada a ninguém: vale a alteração inteira, inclusive
+  // campos que jogador nem pode pedir (XP, nível).
   if (actorIsGM) {
+    if (Object.keys(patch).length === 0) return { applied: false }
     await updateCharacterDirect(table.id, character.id, patch)
     await addLogEntry(table.id, {
       actorName: table.gmName,
@@ -38,6 +38,9 @@ export async function submitCharacterChange(params: SubmitChangeParams): Promise
     })
     return { applied: true }
   }
+
+  const fields = Object.keys(patch).filter((k) => (REQUESTABLE_FIELDS as readonly string[]).includes(k)) as RequestableField[]
+  if (fields.length === 0) return { applied: false }
 
   const allAutoApproved = fields.every((f) => table.autoApproveFields.includes(f))
   if (allAutoApproved) {

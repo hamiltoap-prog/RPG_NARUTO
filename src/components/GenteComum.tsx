@@ -58,15 +58,16 @@ export function CriacaoRapidaDeGente({
   const cabe = tipoCabeNoPais(tipo, pais || undefined)
   const traje = culturaDoPais(pais || undefined).traje
 
-  const fichas = useMemo(
-    () =>
-      cabe
-        ? Array.from({ length: quantos }, (_, i) =>
-            gerarPessoa({ tipoId: tipo.id, pais: pais || undefined, nivel: nivelFinal, clas, rng: rngComSemente(semente + 7919 * i) }),
-          ).filter((f): f is FichaDePessoa => Boolean(f))
-        : [],
-    [tipo.id, pais, nivelFinal, quantos, semente, clas, cabe],
-  )
+  const fichas = useMemo(() => {
+    if (!cabe) return []
+    // Várias de uma vez: cada uma com um rosto diferente enquanto houver.
+    const usadas = new Set<string>()
+    return Array.from({ length: quantos }, (_, i) => {
+      const f = gerarPessoa({ tipoId: tipo.id, pais: pais || undefined, nivel: nivelFinal, clas, evitarImagens: usadas, rng: rngComSemente(semente + 7919 * i) })
+      if (f?.imageUrl) usadas.add(f.imageUrl)
+      return f
+    }).filter((f): f is FichaDePessoa => Boolean(f))
+  }, [tipo.id, pais, nivelFinal, quantos, semente, clas, cabe])
   const primeira = fichas[0]
 
   return (

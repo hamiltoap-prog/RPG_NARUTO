@@ -840,9 +840,21 @@ Assim como o Bestiário é dos bichos, o painel do mestre tem a aba **Gente comu
 - **Criação rápida:** escolhe o tipo, o país e a força (fraco, comum, forte ou o nível exato) e quantos (1 a 8). Com 1, a ficha abre para revisar; com mais, guarda todos de uma vez, cada um com nome e sorteio próprios. As fichas vão para a pasta **Gente comum / País X**.
 - **Catálogo:** mostra todos os tipos, filtra por grupo, e "ver como é em" mostra o tipo com o jeito de um país. "Criar ficha" já abre a criação rápida com o tipo e o país escolhidos.
 - **Nos encontros:** o sorteio escolhe um grupo que combina com a região (bando de salteadores na estrada, piratas no mar, patrulha da guarda na cidade, monges no País do Fogo, samurais no País do Ferro). O líder vem no nível do perigo e os outros um pouco abaixo; ninguém sai do nível que o tipo permite. Antes de pôr no mapa, o mestre sobe ou desce o nível de cada um, tira ou põe mais um. Gente hostil entra no mapa como adversário; amigável e neutra, como NPC.
+- **Que gente:** no sorteio, **Todos**, **Só inimigos** (os hostis) ou **Só gente de paz** (amigáveis e neutros: comerciante, caravana, monges, barqueiro, colhedores de ervas, romaria, patrulha...). A cena lembra a escolha. Comerciante também aparece na floresta e na montanha, não só na estrada.
+- **Rosto sem repetir:** cada pessoa do encontro sai com um rosto diferente, e diferente de quem já está no mapa. Quando acabam as imagens do tipo naquele país, o rosto vem de um tipo parecido do mesmo país (um brutamontes ou gatuno passa por salteador; patrulha e genin se emprestam); depois, das neutras. Se o sexo sorteado não tem rosto livre, a pessoa vira do outro sexo (o nome acompanha). Só repete quando não sobra nenhum. Vale também na criação rápida de várias fichas.
 - **Fichas temporárias:** como os bichos, a gente do encontro some a 0 PV e some ao **dispensar o encontro**.
 - **Quem mora ali fica:** marcando **Perto de uma vila**, quem mora no lugar (comerciante, ferreiro, estalajadeiro, guarda, monge...) e não chegou hostil fica na mesa quando o encontro acaba, na pasta Gente comum do país. No encontro em andamento, o botão de cada pessoa troca entre "fica na mesa quando acabar" e "vai embora quando acabar". Ladrão, bandido e criminoso nunca ficam.
 - **Imagens:** moram no próprio site, em `public/gente/`, num círculo com o fundo do país. Os países principais têm imagens próprias de cada tipo, com o jeito de lá (5 por tipo no comércio, 3 nos guardas e autoridades e em todos os outros grupos, um homem e uma mulher nos ofícios e serviços); os outros usam as **neutras** ("Regiões diversas"). Cada imagem tem o sexo marcado, e o gerador combina a imagem com o nome sorteado. Fundo próprio só para Fogo, Vento, Terra, Água e Relâmpago; os demais usam o fundo neutro. Tipo sem imagem mostra as iniciais até a arte chegar. A convenção de nomes está no arquivo 13.
+
+## O mestre mexe na ficha
+
+Abrindo a ficha de um jogador (aba Personagens), tudo o que o mestre muda vale na hora, sem fila de aprovação, e fica no registro da mesa.
+
+- **XP:** "+ dar" e "− tirar" uma quantia, ou "acertar o total". Antes de gravar, mostra se o nível vai mudar. Mudando de nível, PV, chakra, proficiência, CA e Pontos de Resistência mudam **pela diferença** entre o nível antigo e o novo, somada ao que a ficha já tem: a armadura vestida continua na CA e o PV extra de um talento continua no máximo. Subindo, o PV e o chakra atuais sobem junto; descendo, só são cortados no máximo novo.
+- **Ryo:** aparece no inventário para todo mundo (mesmo com a loja fechada). O mestre digita o saldo novo e "acerta"; o registro diz o antes e o depois.
+- **Itens:** o mestre digita a quantidade (200 shuriken de uma vez); o jogador usa o − e o +. Tirar, equipar e pôr item do catálogo ou da mesa continuam como antes.
+- **Atributos:** mudar a Constituição muda PV e chakra só pela diferença que ela faz; a CA é refeita com a armadura vestida.
+- **Dar item ou ryo com motivo, sem passar pela loja:** aba **Loja → Entregar direto (sem loja)**. O item entra igual ao comprado, e o ryo pode ser dado ou cobrado com o motivo no registro.
 
 ## Imagem na tela
 

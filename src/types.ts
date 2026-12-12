@@ -854,6 +854,8 @@ export interface PreferenciasDeEncontro {
   quem?: 'bichos' | 'gente' | 'ambos'
   /** Grupos de gente tirados do sorteio (id do grupo). */
   foraGente?: string[]
+  /** Que gente pode vir: inimigos (hostis), de paz (amigáveis e neutros) ou todos (padrão). */
+  humorGente?: 'inimigos' | 'paz'
   /** O grupo está perto de uma vila: quem mora ali fica na mesa depois. */
   pertoDaVila?: boolean
 }

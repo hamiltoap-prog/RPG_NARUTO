@@ -18,6 +18,8 @@ Assim como o Bestiário é dos bichos, o painel do mestre tem a aba **Gente comu
 - **Criação rápida:** escolhe o tipo, o país e a força (fraco, comum, forte ou o nível exato) e quantos (1 a 8). Com 1, a ficha abre para revisar; com mais, guarda todos de uma vez, cada um com nome e sorteio próprios. As fichas vão para a pasta **Gente comum / País X**.
 - **Catálogo:** mostra todos os tipos, filtra por grupo, e "ver como é em" mostra o tipo com o jeito de um país. "Criar ficha" já abre a criação rápida com o tipo e o país escolhidos.
 - **Nos encontros:** o sorteio escolhe um grupo que combina com a região (bando de salteadores na estrada, piratas no mar, patrulha da guarda na cidade, monges no País do Fogo, samurais no País do Ferro). O líder vem no nível do perigo e os outros um pouco abaixo; ninguém sai do nível que o tipo permite. Antes de pôr no mapa, o mestre sobe ou desce o nível de cada um, tira ou põe mais um. Gente hostil entra no mapa como adversário; amigável e neutra, como NPC.
+- **Que gente:** no sorteio, **Todos**, **Só inimigos** (os hostis) ou **Só gente de paz** (amigáveis e neutros: comerciante, caravana, monges, barqueiro, colhedores de ervas, romaria, patrulha...). A cena lembra a escolha. Comerciante também aparece na floresta e na montanha, não só na estrada.
+- **Rosto sem repetir:** cada pessoa do encontro sai com um rosto diferente, e diferente de quem já está no mapa. Quando acabam as imagens do tipo naquele país, o rosto vem de um tipo parecido do mesmo país (um brutamontes ou gatuno passa por salteador; patrulha e genin se emprestam); depois, das neutras. Se o sexo sorteado não tem rosto livre, a pessoa vira do outro sexo (o nome acompanha). Só repete quando não sobra nenhum. Vale também na criação rápida de várias fichas.
 - **Fichas temporárias:** como os bichos, a gente do encontro some a 0 PV e some ao **dispensar o encontro**.
 - **Quem mora ali fica:** marcando **Perto de uma vila**, quem mora no lugar (comerciante, ferreiro, estalajadeiro, guarda, monge...) e não chegou hostil fica na mesa quando o encontro acaba, na pasta Gente comum do país. No encontro em andamento, o botão de cada pessoa troca entre "fica na mesa quando acabar" e "vai embora quando acabar". Ladrão, bandido e criminoso nunca ficam.
 - **Imagens:** moram no próprio site, em `public/gente/`, num círculo com o fundo do país. Os países principais têm imagens próprias de cada tipo, com o jeito de lá (5 por tipo no comércio, 3 nos guardas e autoridades e em todos os outros grupos, um homem e uma mulher nos ofícios e serviços); os outros usam as **neutras** ("Regiões diversas"). Cada imagem tem o sexo marcado, e o gerador combina a imagem com o nome sorteado. Fundo próprio só para Fogo, Vento, Terra, Água e Relâmpago; os demais usam o fundo neutro. Tipo sem imagem mostra as iniciais até a arte chegar. A convenção de nomes está no arquivo 13.
@@ -703,7 +705,7 @@ Chance de o encontro ser de gente quando o mestre deixa "Os dois": Floresta 35%,
 | Golpe de rua | Neutro | líder: Golpista; 0–1 Brutamontes | Cidade e vilarejo, Estrada e trilha | — |
 | Capangas de mercador rico | Neutro | líder: Mercador rico; 2–3 Brutamontes; 0–1 Mercenário ninja | Cidade e vilarejo, Estrada e trilha, Mar e costa | — |
 | Caravana de mercadores | Neutro | líder: Mercador de caravana; 1–3 Guarda-costas; 0–1 Vendedor ambulante | Estrada e trilha, Deserto, Campos e plantações, Montanha | mais comum em País do Vento |
-| Vendedor na estrada | Amigável | 1 Vendedor ambulante | Estrada e trilha, Cidade e vilarejo, Campos e plantações | — |
+| Vendedor na estrada | Amigável | 1 Vendedor ambulante | Estrada e trilha, Cidade e vilarejo, Campos e plantações, Floresta, Montanha | — |
 | Patrulha da guarda | Neutro | líder: Capitão da guarda; 2–4 Guarda da cidade | Cidade e vilarejo, Estrada e trilha | — |
 | Samurais em patrulha | Neutro | líder: Samurai; 1–3 Samurai | Neve e tundra, Montanha, Estrada e trilha | mais comum em País do Ferro |
 | Monges do templo | Amigável | 1–3 Monge guerreiro | Montanha, Floresta, Estrada e trilha | mais comum em País do Fogo |
@@ -724,6 +726,13 @@ Chance de o encontro ser de gente quando o mestre deixa "Os dois": Floresta 35%,
 | Nobre em viagem | Neutro | líder: Nobre da corte; 2–3 Guarda-costas; 0–1 Guarda do senhor feudal | Estrada e trilha, Cidade e vilarejo | — |
 | Espião | Neutro | líder: Espião de outra vila | Cidade e vilarejo, Estrada e trilha | — |
 | Artistas de rua | Amigável | 1–3 Artista de rua | Cidade e vilarejo, Estrada e trilha | — |
+| Colhedores de ervas | Amigável | 1 Curandeiro do povoado; 0–1 Boticário | Floresta, Montanha, Campos e plantações, Rios, lagos e pântanos | — |
+| Barqueiro | Amigável | 1 Barqueiro | Rios, lagos e pântanos, Mar e costa | — |
+| Romaria ao santuário | Amigável | líder: Sacerdotisa ou sacerdote de santuário; 1–3 Peregrino | Estrada e trilha, Montanha, Floresta | — |
+| Crianças de rua | Amigável | 2–4 Órfão de rua | Cidade e vilarejo, Estrada e trilha | — |
+| Ninja aposentado | Amigável | líder: Ninja aposentado | Montanha, Floresta, Campos e plantações, Neve e tundra, Cidade e vilarejo | — |
+| Informante | Neutro | líder: Informante | Cidade e vilarejo, Estrada e trilha, Mar e costa | — |
+| Artesãos a caminho da feira | Amigável | 1–2 Artesão | Estrada e trilha, Campos e plantações, Cidade e vilarejo | — |
 
 # Imagens
 
@@ -732,6 +741,7 @@ As imagens ficam no próprio site, na pasta `public/gente/`, em `.webp` 512×512
 - **Do país:** `<tipo>-<país>-<n>.webp` — ex.: `vendedor-ambulante-fogo-1.webp`. Usadas pelas pessoas daquele país.
 - **Neutras:** `<tipo>-<n>.webp` — ex.: `vendedor-ambulante-1.webp`. Usadas por todo país que não tem as próprias, e por quem não tem país.
 - **Sexo de cada imagem:** marcado em `src/data/imagensDaGente.ts`; o gerador combina a imagem com o nome sorteado.
+- **Sem repetir rosto:** num encontro (e com quem já está no mapa), cada pessoa ganha um rosto diferente. Acabando as imagens do tipo no país, vem de um tipo parecido do mesmo país, depois das neutras; só repete se não sobrar nenhum.
 - **Fundos:** Fogo, Vento, Terra, Água e Relâmpago têm fundo próprio; os outros países usam o fundo neutro.
 - **Como chegam:** boards por país, com fundo transparente: comércio com 8 funções × 5 bustos; ofícios e serviços com 12 funções × 2 bustos (homem e mulher); guardas e autoridades com 6 funções × 3 bustos; os demais grupos (povo, ladrões, bandidos e ninjas) com 26 funções × 3 bustos, duas funções por linha. Recortados por `scripts/gente/recortar.py` (ver `scripts/gente/README.md`).
 - Tipo sem imagem mostra as iniciais na peça até a arte chegar.
