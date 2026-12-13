@@ -556,6 +556,7 @@ export function buildPuppet(input: {
     imageUrl: spec.imageUrl,
     tokenUrl: spec.tokenUrl,
     tokenMode: spec.tokenMode,
+    tokenVistas: spec.tokenVistas,
     halfDamage: false,
     duration: 'Fica em campo até ser guardada ou quebrar',
     usesOwnerChakra: true,

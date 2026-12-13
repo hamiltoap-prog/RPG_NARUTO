@@ -5,6 +5,7 @@ import { CONDITIONS } from '../data/conditions'
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS } from '../types'
 import type { AttributeKey, NpcAttack, PuppetJutsu, PuppetSpec } from '../types'
 import { Icone } from './Icone'
+import { VistasDaPeca } from './TokenArtEditor'
 
 /**
  * A bancada da marionete.
@@ -391,9 +392,15 @@ export function PuppetForge({ spec, onChange }: { spec: PuppetSpec; onChange: (s
         {spec.imageUrl && <Avatar url={spec.imageUrl} name="marionete" size={44} />}
       </div>
       {spec.tokenUrl && (
-        <p className="text-[11px] text-orange-300/50">
-          A peça dela no mapa vai usar o PNG. Dá para voltar para o retrato na aba Peças da tela de jogo.
-        </p>
+        <>
+          <p className="text-[11px] text-orange-300/50">
+            A peça dela no mapa vai usar o PNG. Dá para voltar para o retrato na aba Peças da tela de jogo.
+          </p>
+          {/* As outras três direções; vale para a marionete que entrar em
+              campo a partir de agora (a que já está na mesa se ajusta em
+              Peças → Arte das peças). */}
+          <VistasDaPeca ficha={spec} onGravar={(patch) => mexer(patch)} />
+        </>
       )}
     </div>
   )
