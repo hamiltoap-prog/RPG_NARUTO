@@ -32,6 +32,8 @@ import { PainelDePecas, type AlvoDeColocar, type PedidoDePeca } from '../compone
 import { PainelDeEncontro, PREFERENCIAS_PADRAO } from '../components/PainelDeEncontro'
 import { EncontroEmAndamento } from '../components/EncontroEmAndamento'
 import { resolverCast } from '../components/JutsuCastPanel'
+import { CombateFlutuante } from '../components/CombateFlutuante'
+import { entrarNoCombate, rolarIniciativa } from '../components/CombatTracker'
 import { useFaxinaDosEncontros } from '../hooks/useFaxinaDosEncontros'
 import { gerarCriatura } from '../lib/criaturaRapida'
 import type { EncontroSorteado } from '../lib/encontros'
@@ -167,6 +169,10 @@ export function ScenePage() {
   const [tool, setTool] = useState<Tool>('mover')
   const [brush, setBrush] = useState(4)
   const [panel, setPanel] = useState<'mapa' | 'pecas' | 'biblioteca' | 'som' | 'testes' | 'encontro' | 'imagem' | null>(null)
+  // Janela flutuante de combate: o mestre escolhe quem luta clicando nas peças.
+  const [combateAberto, setCombateAberto] = useState(false)
+  const [escolhendoCombate, setEscolhendoCombate] = useState(false)
+  const [escolhidosCombate, setEscolhidosCombate] = useState<string[]>([])
   // Imagem na tela: o mestre arrasta ou cola, todos veem; fechou, apagou.
   const imagemNaTela = useImagemNaTela(tableId)
   const envioDeImagem = useEnvioDeImagem(tableId)
@@ -397,7 +403,27 @@ export function ScenePage() {
     return false
   }
 
+  /** Com a janela de combate escolhendo, clicar na peça põe (ou tira) da luta
+   * em vez de arrastar. Durante a luta, a peça clicada entra com a iniciativa
+   * rolada na hora. */
+  function cliqueDeCombate(token: SceneToken): boolean {
+    if (!isGM || !table || !combateAberto || !escolhendoCombate || !token.refType || !token.refId) return false
+    const ref = `${token.refType}:${token.refId}`
+    if (!table.combatActive) {
+      setEscolhidosCombate((atual) => (atual.includes(ref) ? atual.filter((r) => r !== ref) : [...atual, ref]))
+      return true
+    }
+    if (table.combatOrder.some((p) => p.ref === ref)) return true
+    const ficha = fichaDaPeca(token)
+    if (ficha) void entrarNoCombate(table, ref, ficha.name, rolarIniciativa(ficha))
+    return true
+  }
+
   function onTokenPointerDown(e: React.PointerEvent, token: SceneToken) {
+    if (cliqueDeCombate(token)) {
+      e.stopPropagation()
+      return
+    }
     if (!canDrag(token)) return
     e.stopPropagation()
     draggingToken.current = token.id
@@ -723,6 +749,14 @@ export function ScenePage() {
     for (const id of ids) void updateNPC(tableId, id, { visible: true })
   }
 
+  // Esc também para de escolher peças para o combate.
+  useEffect(() => {
+    if (!escolhendoCombate) return
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && setEscolhendoCombate(false)
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [escolhendoCombate])
+
   // Esc cancela o "clique para colocar".
   useEffect(() => {
     if (!colocando) return
@@ -867,6 +901,23 @@ export function ScenePage() {
       {!isGM && <BingoBook tableId={tableId} uid={uid} personagem={myCharacter} />}
       {arrastandoImagem && <AvisoDeSoltar />}
       <SoundHost table={table} tracks={tracks} sceneAudio={sceneAudio} isGM={isGM} />
+      {isGM && combateAberto && (
+        <CombateFlutuante
+          table={table}
+          characters={characters}
+          npcs={npcs}
+          companions={companions}
+          pecas={scene.tokens.filter((t) => t.onBoard !== false)}
+          escolhidos={escolhidosCombate}
+          setEscolhidos={setEscolhidosCombate}
+          escolhendo={escolhendoCombate}
+          setEscolhendo={setEscolhendoCombate}
+          onFechar={() => {
+            setCombateAberto(false)
+            setEscolhendoCombate(false)
+          }}
+        />
+      )}
 
       {/* Barra de comando */}
       <div className="plaque z-20 flex flex-wrap items-center gap-2 rounded-none border-x-0 border-t-0 px-3 py-2">
@@ -975,6 +1026,19 @@ export function ScenePage() {
               jogadores movem a própria peça
             </label>
             <div className="ml-auto flex flex-wrap gap-1.5">
+              <TabChip
+                active={combateAberto}
+                className="px-2.5 py-1 text-xs"
+                onClick={() => {
+                  setCombateAberto(!combateAberto)
+                  // Abrindo sem luta, já entra escolhendo: é para isso que se abre.
+                  if (!combateAberto && !table.combatActive) setEscolhendoCombate(true)
+                  if (combateAberto) setEscolhendoCombate(false)
+                }}
+                data-abrir-combate
+              >
+                <Icone nome="espadas" /> Combate{table.combatActive ? ' •' : ''}
+              </TabChip>
               {(['mapa', 'pecas', 'biblioteca', 'som', 'testes', 'encontro', 'imagem'] as const).map((p) => (
                 <TabChip
                   key={p}
@@ -1182,11 +1246,17 @@ export function ScenePage() {
               const enxame = Boolean(ref && 'enxame' in ref && ref.enxame)
               // Call de voz: a peça de quem está falando ganha um anel que pulsa.
               const falandoAgora = t.refType === 'character' && Boolean(t.refId && voz.personagensFalando.has(t.refId))
+              // Janela de combate escolhendo: anel azul em quem vai lutar (ou já luta).
+              const clicavelNoCombate = isGM && combateAberto && escolhendoCombate && Boolean(combatRef)
+              const escolhidoNoCombate =
+                clicavelNoCombate && Boolean(combatRef && (table.combatActive ? naLuta : escolhidosCombate.includes(combatRef)))
               return (
                 <div
                   key={t.id}
                   onPointerDown={(e) => onTokenPointerDown(e, t)}
-                  className={`absolute z-[3] -translate-x-1/2 -translate-y-1/2 select-none ${canDrag(t) ? 'cursor-grab active:cursor-grabbing' : ''} ${
+                  className={`absolute z-[3] -translate-x-1/2 -translate-y-1/2 select-none ${
+                    clicavelNoCombate ? 'cursor-pointer' : canDrag(t) ? 'cursor-grab active:cursor-grabbing' : ''
+                  } ${
                     t.oculta ? 'opacity-45' : ''
                   }`}
                   style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, width: `${width * 100}%` }}
@@ -1194,7 +1264,11 @@ export function ScenePage() {
                   data-peca={rotuloDe(t)}
                   data-falando={falandoAgora ? 'sim' : undefined}
                   data-peca-enxame={enxame || undefined}
+                  data-escolhido-combate={escolhidoNoCombate ? 'sim' : undefined}
                 >
+                  {escolhidoNoCombate && (
+                    <span className="pointer-events-none absolute -inset-1 z-[1] aspect-square rounded-full ring-4 ring-sky-400 shadow-[0_0_14px_rgba(56,189,248,0.8)]" />
+                  )}
                   {enxame && <EnxameAtras url={arte.recortado ? undefined : arte.url} />}
                   {falandoAgora && <span className="voz-falando-anel pointer-events-none absolute left-0 top-0 z-[1] aspect-square w-full rounded-full" />}
                   {/* Só o mestre recebe peças ocultas: a etiqueta é para ele. */}

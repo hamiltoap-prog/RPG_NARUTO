@@ -13,6 +13,30 @@
 - **Jogadores:** veem a própria ficha, pedem mudanças (o mestre aprova), rolam testes e jutsus, e usam o Bingo Book.
 - **Fichas:** toda mudança de ficha feita pelo jogador passa pela aprovação do mestre; nível, XP e patente só o mestre muda.
 
+## Janela de combate na tela de jogo
+
+O mestre controla o combate sem sair do mapa: o botão **Combate** da barra
+abre uma janela flutuante, que pode ser minimizada (vira uma faixa com a
+rodada e de quem é a vez) e fechada sem encerrar a luta.
+
+- **Escolher pelo mapa.** Com a janela aberta e "escolher clicando no mapa"
+  ligado, clicar numa peça põe ou tira da luta — a peça ganha um anel azul e
+  não sai do lugar. Atalhos: todos do mapa, jogadores do mapa (com clones,
+  invocações e marionetes deles), NPCs e inimigos do mapa. Esc para de
+  escolher.
+- **Iniciativa.** Dá para digitar, rolar uma a uma ou rolar todas; quem fica
+  sem iniciativa rola na hora de começar — ninguém entra com zero por
+  esquecimento. Surpreso e chefe se marcam na mesma linha.
+- **Durante a luta** a janela mostra a mesma ordem do painel (próximo turno,
+  dano, cura, condições, sair da luta) e, com o clique no mapa ligado, a peça
+  clicada que ainda não luta entra já com a iniciativa rolada.
+
+No painel do mestre, o rastreador ganhou filtros (**na cena**, jogadores,
+NPCs, todos) e busca por nome; ele abre em "na cena" sempre que há peça no
+mapa.
+
+---
+
 ## As duas imagens de cada ficha
 
 Toda ficha que vira peça carrega duas imagens:

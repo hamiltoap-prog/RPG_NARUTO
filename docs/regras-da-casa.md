@@ -56,15 +56,50 @@ Três regras, nesta ordem:
    está no alcance, está.
 2. **Com combate em andamento, só quem está na luta.** Quem não entrou na
    ordem de iniciativa não está lá para ser acertado.
-3. **Sem combate, só quem tem peça na tela de jogo.** A peça no tabuleiro é o
-   que diz onde cada um está; quem não tem peça não é alvo para o jogador.
+3. **Sem combate, só quem tem peça à vista na tela de jogo.** A peça no
+   tabuleiro é o que diz onde cada um está; quem não tem peça, está com a
+   peça oculta ou debaixo da névoa não é alvo para o jogador. Cena que o
+   mestre ainda não pôs no ar não tem alvo nenhum.
+
+A lista de alvos **não é um catálogo da mesa**: personagem, NPC ou criatura
+que o grupo ainda não encontrou não aparece nela, nem como nome. Por isso
+"Rolar iniciativa" no rastreador rola só para quem está marcado — antes ele
+marcava a mesa inteira, todo mundo entrava na luta e virava alvo.
 
 Marionete quebrada nunca entra na lista, e ninguém é alvo de si mesmo.
+Clone, invocação e marionete aparecem **só pelo nome** para o jogador:
+"Karasu (de Kankuro)" entregaria um dono que está escondido. O mesmo vale
+para a ordem de combate e para o registro da mesa — o dono só aparece, em
+letra miúda, nas telas do mestre.
 
 **Sem peça no tabuleiro não há alvo nenhum** — nem quando a mesa ainda não
 montou cena. A tela de jogo é o que diz quem está no alcance de quem, e "a
 cena ainda não foi montada" não vira licença para mirar em todo mundo. Quando
 a lista sai vazia, a tela explica por quê em vez de só ficar curta.
+
+---
+
+## Janela de combate na tela de jogo
+
+O mestre controla o combate sem sair do mapa: o botão **Combate** da barra
+abre uma janela flutuante, que pode ser minimizada (vira uma faixa com a
+rodada e de quem é a vez) e fechada sem encerrar a luta.
+
+- **Escolher pelo mapa.** Com a janela aberta e "escolher clicando no mapa"
+  ligado, clicar numa peça põe ou tira da luta — a peça ganha um anel azul e
+  não sai do lugar. Atalhos: todos do mapa, jogadores do mapa (com clones,
+  invocações e marionetes deles), NPCs e inimigos do mapa. Esc para de
+  escolher.
+- **Iniciativa.** Dá para digitar, rolar uma a uma ou rolar todas; quem fica
+  sem iniciativa rola na hora de começar — ninguém entra com zero por
+  esquecimento. Surpreso e chefe se marcam na mesma linha.
+- **Durante a luta** a janela mostra a mesma ordem do painel (próximo turno,
+  dano, cura, condições, sair da luta) e, com o clique no mapa ligado, a peça
+  clicada que ainda não luta entra já com a iniciativa rolada.
+
+No painel do mestre, o rastreador ganhou filtros (**na cena**, jogadores,
+NPCs, todos) e busca por nome; ele abre em "na cena" sempre que há peça no
+mapa.
 
 ---
 

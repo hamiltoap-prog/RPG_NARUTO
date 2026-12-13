@@ -28,6 +28,7 @@ import {
 } from '../lib/jutsuCast'
 import { clanElements, elementAdvantage, jutsuElement } from '../lib/jutsuAccess'
 import { ATTRIBUTE_LABELS } from '../types'
+import { isRevealed } from '../lib/fog'
 import type { AttributeKey, Character, Clan, Companion, GameTable, JutsuCast, NPC, Scene } from '../types'
 
 /** Tudo que pode ser alvo ou agir: ficha, NPC e ficha temporária. */
@@ -55,10 +56,15 @@ export function acharAlvo(ref: string | undefined, mesa: MesaViva) {
  *     alguém está no alcance, está.
  *  2. **Com combate em andamento, só quem está na luta.** Quem não entrou na
  *     ordem de iniciativa não está lá para ser acertado.
- *  3. **Sem combate, só quem está na tela de jogo.** Peça no tabuleiro é o que
- *     diz onde cada um está; quem não tem peça não é alvo para o jogador.
+ *  3. **Sem combate, só quem está na tela de jogo e à vista.** Peça no
+ *     tabuleiro é o que diz onde cada um está; quem não tem peça, está oculto
+ *     ou debaixo da névoa não é alvo para o jogador — e nem aparece na
+ *     lista, para a lista não entregar quem o grupo ainda não encontrou.
+ *     Cena que o mestre ainda não pôs no ar não tem alvo nenhum.
  *
- * Marionete quebrada nunca entra, e ninguém é alvo de si mesmo.
+ * Marionete quebrada nunca entra, e ninguém é alvo de si mesmo. Para o
+ * jogador, clone, invocação e marionete aparecem só pelo nome: "(de Fulano)"
+ * entregaria o dono escondido.
  */
 export function alvosDaMesa(
   mesa: MesaViva,
@@ -73,7 +79,7 @@ export function alvosDaMesa(
     ...mesa.npcs.filter((n) => n.visible || asGM).map((n) => ({ ref: `npc:${n.id}`, name: n.name })),
     ...mesa.companions
       .filter((c) => c.status !== 'broken')
-      .map((c) => ({ ref: `companion:${c.id}`, name: `${c.name} (de ${c.ownerName})` })),
+      .map((c) => ({ ref: `companion:${c.id}`, name: asGM ? `${c.name} (de ${c.ownerName})` : c.name })),
   ].filter((a) => a.ref !== semRef)
 
   if (asGM) return todos
@@ -88,9 +94,11 @@ export function alvosDaMesa(
   // mesa decidiu que a tela de jogo é o que diz quem está no alcance, e "não
   // abriu a tela ainda" não vira permissão para mirar em todo mundo.
   const scene = contexto?.scene
+  if (!scene?.revealed) return []
+  const fog = scene.fog?.enabled ? scene.fog : null
   const noTabuleiro = new Set(
-    (scene?.tokens ?? [])
-      .filter((t) => t.onBoard !== false && t.refType && t.refId)
+    (scene.tokens ?? [])
+      .filter((t) => t.onBoard !== false && !t.oculta && t.refType && t.refId && (!fog || isRevealed(fog, t.x, t.y)))
       .map((t) => `${t.refType}:${t.refId}`),
   )
   return todos.filter((a) => noTabuleiro.has(a.ref))
@@ -100,10 +108,11 @@ export function alvosDaMesa(
 export function motivoDaListaDeAlvos(asGM: boolean, table?: GameTable | null, scene?: Scene | null): string {
   if (asGM) return ''
   if (table?.combatActive) return 'Em combate, só quem está na ordem de iniciativa pode ser alvo.'
-  if (!scene || (scene.tokens ?? []).filter((t) => t.onBoard !== false).length === 0) {
+  if (!scene?.revealed) return 'A cena ainda não está no ar, então não há alvo.'
+  if ((scene.tokens ?? []).filter((t) => t.onBoard !== false).length === 0) {
     return 'Ninguém tem peça na tela de jogo, então não há alvo — peça ao mestre para pôr as peças no mapa.'
   }
-  return 'Fora de combate, só quem tem peça na tela de jogo pode ser alvo.'
+  return 'Fora de combate, só quem tem peça à vista na tela de jogo pode ser alvo.'
 }
 
 /** Afinidades de quem vai levar o golpe: as da ficha mais as do clã. */

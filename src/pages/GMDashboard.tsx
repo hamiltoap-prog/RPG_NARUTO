@@ -37,6 +37,7 @@ import {
   listenCustomClans,
   listenPendingRollRequests,
   listenScene,
+  listenSceneOcultas,
   rememberGMTable,
   updateTable,
 } from '../lib/store'
@@ -44,7 +45,7 @@ import { allClans } from '../lib/clans'
 import { useTableJutsus } from '../hooks/useTableJutsus'
 import { useTribosDaMesa } from '../hooks/useTribosDaMesa'
 import { REQUESTABLE_FIELDS, REQUESTABLE_FIELD_LABELS } from '../types'
-import type { Character, Clan, Companion, GameTable, Mission, NPC, RequestableField, Scene } from '../types'
+import type { Character, Clan, Companion, GameTable, Mission, NPC, RequestableField, Scene, SceneToken } from '../types'
 import { PlayerView } from './PlayerView'
 import { PainelDeTestes } from '../components/chamadas/PainelDeTestes'
 import { AtalhosDaMesa } from '../components/AtalhosDaMesa'
@@ -88,6 +89,12 @@ export function GMDashboard({ table }: { table: GameTable }) {
   const emJogo = npcs.find((n) => n.id === emJogoId)
   const [scene, setScene] = useState<Scene | null>(null)
   useEffect(() => listenScene(table.id, setScene), [table.id])
+  // Quem tem peça na cena (visível ou oculta): o filtro "na cena" do combate.
+  const [pecasOcultas, setPecasOcultas] = useState<SceneToken[]>([])
+  useEffect(() => listenSceneOcultas(table.id, setPecasOcultas), [table.id])
+  const naCena = new Set(
+    [...(scene?.tokens ?? []), ...pecasOcultas].filter((t) => t.refType && t.refId && t.onBoard !== false).map((t) => `${t.refType}:${t.refId}`),
+  )
   const [customClans, setCustomClans] = useState<Clan[]>([])
   useEffect(() => listenCustomClans(table.id, setCustomClans), [table.id])
   useEffect(() => listenCharacters(table.id, setCharacters), [table.id])
@@ -252,7 +259,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
         </div>
       )}
 
-      {tab === 'combate' && <CombatTracker table={table} characters={characters} npcs={npcs} companions={companions} />}
+      {tab === 'combate' && <CombatTracker table={table} characters={characters} npcs={npcs} companions={companions} naCena={naCena} />}
 
       {tab === 'encontros' && <EncontrosDaMesa table={table} npcs={npcs} characters={characters} companions={companions} scene={scene} />}
 

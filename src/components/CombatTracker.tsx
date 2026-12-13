@@ -20,7 +20,57 @@ import { condicoesDe } from '../lib/conditions'
 import type { ActiveCondition, Character, CombatParticipant, Companion, GameTable, NPC } from '../types'
 
 /** Quem pode entrar na ordem de combate: ficha, NPC ou ficha temporária. */
-type Combatente = Character | NPC | Companion
+export type Combatente = Character | NPC | Companion
+
+/** Iniciativa: personagem pela regra da classe; NPC e ficha temporária, d20 seco. */
+export function rolarIniciativa(entity: Combatente): number {
+  return 'classId' in entity ? rollInitiative(entity) : 1 + Math.floor(Math.random() * 20)
+}
+
+/**
+ * Começa o combate com quem foi escolhido, na ordem da iniciativa: maior
+ * primeiro; surpreso vai para o fim, como manda o manual.
+ *
+ * O nome gravado na ordem é só o da ficha: "Karasu", nunca "Karasu (de
+ * Kankuro)" — a ordem e o registro são lidos pelos jogadores, e o dono pode
+ * estar escondido.
+ */
+export async function iniciarCombate(
+  table: GameTable,
+  escolhidos: { ref: string; name: string; initiative: number; surprised?: boolean; boss?: boolean }[],
+) {
+  const order: CombatParticipant[] = escolhidos
+    .map((p) => ({
+      ref: p.ref,
+      name: p.name,
+      initiative: p.initiative,
+      surprised: Boolean(p.surprised),
+      boss: Boolean(p.boss),
+      conditions: [] as ActiveCondition[],
+    }))
+    .sort((a, b) => Number(a.surprised) - Number(b.surprised) || b.initiative - a.initiative)
+  if (order.length === 0) return
+  await startCombat(table.id, order)
+  await addLogEntry(table.id, {
+    actorName: table.gmName,
+    actorType: 'gm',
+    kind: 'combat',
+    summary: `Combate iniciado — ordem: ${order.map((o) => `${o.name} (${o.initiative}${o.surprised ? ', surpreso' : ''})`).join(', ')}`,
+  })
+}
+
+/** Entra no meio da luta: cai no lugar dele na ordem, e a vez de quem age não se mexe. */
+export async function entrarNoCombate(table: GameTable, ref: string, name: string, iniciativa: number, surpreso = false) {
+  await addCombatants(table.id, table, [{ ref, name, initiative: iniciativa, surprised: surpreso, boss: false, conditions: [] }])
+  await addLogEntry(table.id, {
+    actorName: table.gmName,
+    actorType: 'gm',
+    kind: 'combat',
+    summary: `${name} entrou no combate com iniciativa ${iniciativa}${surpreso ? ' (surpreso)' : ''}.`,
+  })
+}
+
+type FiltroDeCombate = 'cena' | 'jogadores' | 'npcs' | 'todos'
 
 /**
  * Rastreador de combate.
@@ -38,12 +88,15 @@ export function CombatTracker({
   characters,
   npcs,
   companions,
+  naCena,
 }: {
   table: GameTable
   characters: Character[]
   npcs: NPC[]
   /** Clones e invocações também entram na ordem: eles agem no combate. */
   companions: Companion[]
+  /** Refs ("npc:id") de quem tem peça na cena: o filtro "na cena" usa isto. */
+  naCena?: ReadonlySet<string>
 }) {
   const [selected, setSelected] = useState<Record<string, boolean>>({})
   const [initiatives, setInitiatives] = useState<Record<string, number>>({})
@@ -52,15 +105,22 @@ export function CombatTracker({
   const [starting, setStarting] = useState(false)
   const [dano, setDano] = useState<Record<string, number>>({})
   const [condRef, setCondRef] = useState<string | null>(null)
+  // Mesa com muita gente: a lista começa só com quem está na cena.
+  // Sem escolha do mestre (null), segue a cena: ela chega depois da 1ª
+  // renderização, e o filtro não pode ficar preso em "todos" por isso.
+  const [filtroEscolhido, setFiltro] = useState<FiltroDeCombate | null>(null)
+  const filtro: FiltroDeCombate = filtroEscolhido ?? (naCena && naCena.size > 0 ? 'cena' : 'todos')
+  const [busca, setBusca] = useState('')
 
   const participants = [
-    ...characters.map((c) => ({ ref: `character:${c.id}`, name: c.name, entity: c as Combatente })),
-    ...npcs.map((n) => ({ ref: `npc:${n.id}`, name: n.name, entity: n as Combatente })),
+    ...characters.map((c) => ({ ref: `character:${c.id}`, name: c.name, dono: undefined as string | undefined, entity: c as Combatente })),
+    ...npcs.map((n) => ({ ref: `npc:${n.id}`, name: n.name, dono: undefined as string | undefined, entity: n as Combatente })),
     // O clone age no turno de quem o criou, mas na prática a mesa quer ver a
     // peça na lista para marcar dano e condição nela.
     ...companions.map((c) => ({
       ref: `companion:${c.id}`,
-      name: `${c.name} (de ${c.ownerName})`,
+      name: c.name,
+      dono: c.ownerName,
       entity: c as Combatente,
     })),
   ]
@@ -79,38 +139,21 @@ export function CombatTracker({
   }
 
   function rollFor(ref: string, entity: Combatente) {
-    // Personagem rola pela regra da classe; NPC e clone rolam o d20 seco —
-    // o clone é comandado no turno do dono, então a iniciativa dele é só
+    // O clone é comandado no turno do dono, então a iniciativa dele é só
     // para a mesa ter uma ordem.
-    const value = 'classId' in entity ? rollInitiative(entity) : 1 + Math.floor(Math.random() * 20)
+    const value = rolarIniciativa(entity)
     setInitiatives((prev) => ({ ...prev, [ref]: value }))
     setSelected((prev) => ({ ...prev, [ref]: true }))
   }
 
   async function handleStart() {
     const escolhidos = participants.filter((p) => selected[p.ref])
-    const order: CombatParticipant[] = escolhidos
-      .map((p) => ({
-        ref: p.ref,
-        name: p.name,
-        initiative: initiatives[p.ref] ?? 0,
-        surprised: Boolean(surprised[p.ref]),
-        boss: Boolean(bosses[p.ref]),
-        conditions: [] as ActiveCondition[],
-      }))
-      // Maior iniciativa primeiro; surpreso vai para o fim da lista, como
-      // manda o manual, seja qual for o valor que ele tirou.
-      .sort((a, b) => Number(a.surprised) - Number(b.surprised) || b.initiative - a.initiative)
-    if (order.length === 0) return
     setStarting(true)
     try {
-      await startCombat(table.id, order)
-      await addLogEntry(table.id, {
-        actorName: table.gmName,
-        actorType: 'gm',
-        kind: 'combat',
-        summary: `Combate iniciado — ordem: ${order.map((o) => `${o.name} (${o.initiative}${o.surprised ? ', surpreso' : ''})`).join(', ')}`,
-      })
+      await iniciarCombate(
+        table,
+        escolhidos.map((p) => ({ ref: p.ref, name: p.name, initiative: initiatives[p.ref] ?? 0, surprised: surprised[p.ref], boss: bosses[p.ref] })),
+      )
     } finally {
       setStarting(false)
     }
@@ -130,8 +173,8 @@ export function CombatTracker({
       actorType: 'gm',
       kind: 'combat',
       summary: fechaRodada
-        ? `Fim da rodada ${table.combatRound ?? 1}. Começa a rodada ${(table.combatRound ?? 1) + 1} — vez de ${proximo?.name ?? '?'}.`
-        : `Turno de ${atual?.name ?? '?'} encerrado. Agora é a vez de ${proximo?.name ?? '?'}.`,
+        ? `Fim da rodada ${table.combatRound ?? 1}. Começa a rodada ${(table.combatRound ?? 1) + 1} — vez de ${proximo ? nomeDe(proximo) : '?'}.`
+        : `Turno de ${atual ? nomeDe(atual) : '?'} encerrado. Agora é a vez de ${proximo ? nomeDe(proximo) : '?'}.`,
     })
   }
 
@@ -208,15 +251,7 @@ export function CombatTracker({
   async function entrarNaLuta(ref: string, iniciativa: number, surpreso: boolean) {
     const p = participants.find((x) => x.ref === ref)
     if (!p) return
-    await addCombatants(table.id, table, [
-      { ref: p.ref, name: p.name, initiative: iniciativa, surprised: surpreso, boss: false, conditions: [] },
-    ])
-    await addLogEntry(table.id, {
-      actorName: table.gmName,
-      actorType: 'gm',
-      kind: 'combat',
-      summary: `${nomeDe(p)} entrou no combate com iniciativa ${iniciativa}${surpreso ? ' (surpreso)' : ''}.`,
-    })
+    await entrarNoCombate(table, p.ref, nomeDe(p), iniciativa, surpreso)
   }
 
   /** Sai da luta: morreu, fugiu, ou entrou por engano. */
@@ -290,6 +325,8 @@ export function CombatTracker({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-display text-xs text-orange-400/60">{p.initiative}</span>
                   <span className={atual ? 'font-semibold text-white' : 'text-orange-100'}>{nomeDe(p)}</span>
+                  {/* O dono só aparece para o mestre, aqui: a ordem gravada leva só o nome. */}
+                  {alvo && 'ownerName' in alvo && <span className="text-[10px] text-orange-400/50">de {alvo.ownerName}</span>}
                   {p.boss && <Badge tone="bad">chefe</Badge>}
                   {p.surprised && <Badge tone="warn">surpreso</Badge>}
                   {atual && <Badge tone="good">é a vez</Badge>}
@@ -431,9 +468,45 @@ export function CombatTracker({
     )
   }
 
+  const termo = busca.trim().toLowerCase()
+  const visiveis = participants.filter((p) => {
+    if (termo && !`${p.name} ${p.dono ?? ''}`.toLowerCase().includes(termo)) return false
+    if (filtro === 'cena') return Boolean(naCena?.has(p.ref))
+    if (filtro === 'jogadores') return p.ref.startsWith('character:') && !(p.entity as Character).isNPC
+    if (filtro === 'npcs') return p.ref.startsWith('npc:') || (p.ref.startsWith('character:') && Boolean((p.entity as Character).isNPC))
+    return true
+  })
+  const marcados = participants.filter((p) => selected[p.ref])
+
   return (
     <Card className="flex flex-col gap-3 p-4">
       <SectionTitle>Iniciar combate</SectionTitle>
+      <p className="text-xs text-orange-300/60">
+        Dica: na tela de jogo, o botão <b className="text-orange-200">Combate</b> abre uma janela flutuante em que você escolhe quem
+        luta clicando nas peças do mapa.
+      </p>
+      <div className="flex flex-wrap items-center gap-1.5" data-filtro-combate>
+        {(
+          [
+            ['cena', `Na cena (${participants.filter((p) => naCena?.has(p.ref)).length})`],
+            ['jogadores', 'Jogadores'],
+            ['npcs', 'NPCs'],
+            ['todos', 'Todos'],
+          ] as [FiltroDeCombate, string][]
+        ).map(([k, r]) => (
+          <button
+            key={k}
+            onClick={() => setFiltro(k)}
+            className={`rounded-sm border px-2 py-0.5 text-[11px] ${filtro === k ? 'border-[color:var(--orange)] bg-[color:var(--orange)]/15 text-white' : 'border-[color:var(--line)] text-orange-300'}`}
+            data-filtro={k}
+            data-ativo={filtro === k || undefined}
+          >
+            {r}
+          </button>
+        ))}
+        <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="procurar" className="w-36 px-2 py-0.5 text-xs" />
+        <span className="ml-auto text-[11px] text-orange-300/70">{marcados.length} marcado(s)</span>
+      </div>
       <p className="text-xs leading-relaxed text-orange-300/60">
         Marque quem entra, role ou digite a iniciativa (1d20 + Destreza; Estrategista usa Inteligência e o Caçador soma
         a proficiência). Quem estiver <b className="text-orange-200">surpreso</b> vai para o fim da ordem e não age na
@@ -441,14 +514,17 @@ export function CombatTracker({
         condições.
       </p>
       <div className="flex flex-col gap-1.5">
-        {participants.map((p) => (
+        {visiveis.map((p) => (
           <div key={p.ref} className="flex flex-wrap items-center gap-2 rounded-sm border border-[color:var(--line)] bg-black/20 p-2 text-sm">
             <input
               type="checkbox"
               checked={Boolean(selected[p.ref])}
               onChange={(e) => setSelected((prev) => ({ ...prev, [p.ref]: e.target.checked }))}
             />
-            <span className="min-w-0 flex-1 break-words text-orange-100">{p.name}</span>
+            <span className="min-w-0 flex-1 break-words text-orange-100">
+              {p.name}
+              {p.dono && <span className="ml-1 text-[10px] text-orange-400/50">de {p.dono}</span>}
+            </span>
             <label className="flex items-center gap-1 text-[11px] text-orange-400/60">
               <input
                 type="checkbox"
@@ -476,18 +552,24 @@ export function CombatTracker({
             </Button>
           </div>
         ))}
-        {participants.length === 0 && <p className="text-sm text-orange-300/50">Nenhum personagem ou NPC na mesa ainda.</p>}
+        {visiveis.length === 0 && (
+          <p className="text-sm text-orange-300/50">
+            {participants.length === 0 ? 'Nenhum personagem ou NPC na mesa ainda.' : 'Ninguém neste filtro.'}
+          </p>
+        )}
       </div>
       {/* Os dois botões não cabem lado a lado no celular: "Iniciar combate"
           saía 34px para fora do cartão. */}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"
+          disabled={marcados.length === 0}
+          title="Rola só para quem está marcado (antes rolava para a mesa inteira e marcava todo mundo)"
           onClick={() => {
-            for (const p of participants) rollFor(p.ref, p.entity)
+            for (const p of marcados) rollFor(p.ref, p.entity)
           }}
         >
-          Rolar iniciativa de todos
+          Rolar iniciativa dos marcados
         </Button>
         <Button variant="primary" disabled={starting || participants.every((p) => !selected[p.ref])} onClick={handleStart}>
           Iniciar combate
