@@ -18,10 +18,10 @@ import {
   updateNPC,
 } from '../lib/store'
 import { condicoesDe, mesclarCondicoes } from '../lib/conditions'
-import { acharAlvo, alvosDaMesa } from './JutsuCastPanel'
+import { acharAlvo, alvosDaMesa, motivoDaListaDeAlvos } from './JutsuCastPanel'
 import { CondicoesDoGolpe } from './CondicoesDoGolpe'
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, FREE_DICE } from '../types'
-import type { AttributeKey, Character, Clan, Companion, GMRoll, GameTable, NPC } from '../types'
+import type { AttributeKey, Character, Clan, Companion, GMRoll, GameTable, NPC, Scene } from '../types'
 
 type Aba = 'livre' | 'teste' | 'npc' | 'invocacao'
 
@@ -39,11 +39,14 @@ export function GMRoller({
   gmName,
   npcs,
   characters,
+  scene,
 }: {
   table: GameTable
   gmName: string
   npcs: NPC[]
   characters: Character[]
+  /** A cena com as peças ocultas: diz quem pode ser alvo. */
+  scene: Scene | null
 }) {
   const [aba, setAba] = useState<Aba>('livre')
   const [secreta, setSecreta] = useState(false)
@@ -158,7 +161,7 @@ export function GMRoller({
         </div>
       )}
 
-      {aba === 'npc' && <CriaturaAge table={table} npcs={npcs} characters={characters} secreta={secreta} onFeito={setUltima} />}
+      {aba === 'npc' && <CriaturaAge table={table} npcs={npcs} characters={characters} scene={scene} secreta={secreta} onFeito={setUltima} />}
       {aba === 'invocacao' && <TesteDeInvocacao table={table} npcs={npcs} secreta={secreta} onFeito={setUltima} />}
 
       {ultima && (
@@ -203,12 +206,14 @@ function CriaturaAge({
   table,
   npcs,
   characters,
+  scene,
   secreta,
   onFeito,
 }: {
   table: GameTable
   npcs: NPC[]
   characters: Character[]
+  scene: Scene | null
   secreta: boolean
   onFeito: (s: string) => void
 }) {
@@ -235,7 +240,8 @@ function CriaturaAge({
   // com o dado da arma e o bônus de ataque da criatura.
   const armas = (npc?.weapons ?? []).filter((w) => (w.quantity ?? 1) > 0)
   // Clone, invocação e marionete também levam golpe da criatura do mestre.
-  const alvos = alvosDaMesa({ characters, npcs, companions }, `npc:${npcId}`, true)
+  const alvos = alvosDaMesa({ characters, npcs, companions }, `npc:${npcId}`, true, { table, scene })
+  const motivoAlvos = motivoDaListaDeAlvos(true, table, scene)
   const alvo = alvoRef ? acharAlvo(alvoRef, { characters, npcs, companions }) : undefined
 
   const ataqueEscolhido = ataques.find((a) => a.id === acaoId)
@@ -439,6 +445,7 @@ function CriaturaAge({
           </Select>
         </label>
       </div>
+      {motivoAlvos && <p className="text-[11px] text-orange-400/50">{motivoAlvos}</p>}
 
       {npc && (
         <label className="flex flex-col gap-1 text-xs text-orange-400/60">

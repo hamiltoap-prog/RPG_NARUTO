@@ -33,6 +33,8 @@ import { PainelDeEncontro, PREFERENCIAS_PADRAO } from '../components/PainelDeEnc
 import { EncontroEmAndamento } from '../components/EncontroEmAndamento'
 import { resolverCast } from '../components/JutsuCastPanel'
 import { CombateFlutuante } from '../components/CombateFlutuante'
+import { PedidosEmPopup } from '../components/PedidosEmPopup'
+import { FichaFlutuante } from '../components/FichaFlutuante'
 import { entrarNoCombate, rolarIniciativa } from '../components/CombatTracker'
 import { useFaxinaDosEncontros } from '../hooks/useFaxinaDosEncontros'
 import { gerarCriatura } from '../lib/criaturaRapida'
@@ -173,6 +175,10 @@ export function ScenePage() {
   const [combateAberto, setCombateAberto] = useState(false)
   const [escolhendoCombate, setEscolhendoCombate] = useState(false)
   const [escolhidosCombate, setEscolhidosCombate] = useState<string[]>([])
+  // Clique (sem arrastar) numa peça: menu com "Ficha"; a ficha abre flutuando.
+  const cliqueNaPeca = useRef<{ id: string; x: number; y: number } | null>(null)
+  const [menuPeca, setMenuPeca] = useState<{ tokenId: string; x: number; y: number } | null>(null)
+  const [fichaAberta, setFichaAberta] = useState<string | null>(null)
   // Imagem na tela: o mestre arrasta ou cola, todos veem; fechou, apagou.
   const imagemNaTela = useImagemNaTela(tableId)
   const envioDeImagem = useEnvioDeImagem(tableId)
@@ -426,6 +432,8 @@ export function ScenePage() {
     }
     if (!canDrag(token)) return
     e.stopPropagation()
+    if (isGM && token.refType && token.refId) cliqueNaPeca.current = { id: token.id, x: e.clientX, y: e.clientY }
+    setMenuPeca(null)
     draggingToken.current = token.id
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
   }
@@ -457,6 +465,7 @@ export function ScenePage() {
   }
 
   function onStagePointerDown(e: React.PointerEvent) {
+    setMenuPeca(null)
     const point = pointToStage(e)
     if (!point) return
 
@@ -490,7 +499,13 @@ export function ScenePage() {
     }
   }
 
-  function onStagePointerUp() {
+  function onStagePointerUp(e?: React.PointerEvent) {
+    // Soltou quase onde apertou: foi um clique, não um arraste — abre o menu.
+    const clique = cliqueNaPeca.current
+    cliqueNaPeca.current = null
+    if (clique && e?.type === 'pointerup' && Math.hypot(e.clientX - clique.x, e.clientY - clique.y) < 6) {
+      setMenuPeca({ tokenId: clique.id, x: e.clientX, y: e.clientY })
+    }
     // A escrita no Firestore acontece ao soltar: durante o arraste/pintura o
     // estado local já dá o retorno imediato, sem martelar o banco.
     if (draggingToken.current) {
@@ -901,6 +916,47 @@ export function ScenePage() {
       {!isGM && <BingoBook tableId={tableId} uid={uid} personagem={myCharacter} />}
       {arrastandoImagem && <AvisoDeSoltar />}
       <SoundHost table={table} tracks={tracks} sceneAudio={sceneAudio} isGM={isGM} />
+      {/* Pedido de rolagem e de jutsu aparece aqui, sem ir até o painel. */}
+      {isGM && <PedidosEmPopup table={table} mesa={{ characters, npcs, companions }} className="right-16 top-[9.5rem]" />}
+      {isGM && menuPeca && (() => {
+        const t = scene.tokens.find((x) => x.id === menuPeca.tokenId)
+        if (!t?.refType || !t.refId) return null
+        const ref = `${t.refType}:${t.refId}`
+        return (
+          <div
+            className="plaque fixed z-50 flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-xs shadow-xl"
+            style={{ left: Math.min(menuPeca.x + 12, window.innerWidth - 220), top: Math.min(menuPeca.y + 12, window.innerHeight - 60) }}
+            data-menu-peca={rotuloDe(t)}
+          >
+            <span className="max-w-32 truncate text-orange-100">{rotuloDe(t)}</span>
+            <Button
+              variant="primary"
+              className="px-2 py-0.5 text-[11px]"
+              onClick={() => {
+                setFichaAberta(ref)
+                setMenuPeca(null)
+              }}
+              data-abrir-ficha
+            >
+              <Icone nome="pergaminho" /> Ficha
+            </Button>
+            <button className="px-1 text-orange-300 hover:text-white" title="Fechar" onClick={() => setMenuPeca(null)}>
+              <Icone nome="fechar" tamanho={12} />
+            </button>
+          </div>
+        )
+      })()}
+      {isGM && fichaAberta && (
+        <FichaFlutuante
+          table={table}
+          refDaFicha={fichaAberta}
+          characters={characters}
+          npcs={npcs}
+          companions={companions}
+          scene={scene}
+          onFechar={() => setFichaAberta(null)}
+        />
+      )}
       {isGM && combateAberto && (
         <CombateFlutuante
           table={table}

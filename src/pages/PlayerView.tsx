@@ -51,7 +51,6 @@ import {
   listenMissions,
   listenNPCs,
   listenRequestsForCharacter,
-  listenScene,
   listenShop,
   updateCharacterDirect,
 } from '../lib/store'
@@ -72,7 +71,6 @@ import type {
   Mission,
   NPC,
   RequestableField,
-  Scene,
   ShopItem,
   Weapon,
   WeaponCatalogEntry,
@@ -80,22 +78,25 @@ import type {
 import { newId } from '../lib/id'
 import { getXpForNextLevel } from '../data/xpTable'
 import { AtalhosDaMesa } from '../components/AtalhosDaMesa'
+import { useCenaDosAlvos } from '../hooks/useCenaDosAlvos'
 import { Icone, type NomeDoIcone } from '../components/Icone'
 
 export function PlayerView({
   table,
   characterId,
   asGM = false,
+  naJanela = false,
 }: {
   table: GameTable
   characterId: string
   asGM?: boolean
+  /** Na janela flutuante da tela de jogo: só o que se usa na luta, numa coluna. */
+  naJanela?: boolean
 }) {
   const [character, setCharacter] = useState<Character | null | undefined>(undefined)
   const [allCharacters, setAllCharacters] = useState<Character[]>([])
   const [npcs, setNpcs] = useState<NPC[]>([])
   const [companions, setCompanions] = useState<Companion[]>([])
-  const [scene, setScene] = useState<Scene | null>(null)
   const [missions, setMissions] = useState<Mission[]>([])
   const [pendingFields, setPendingFields] = useState<Set<RequestableField>>(new Set())
   const [customClans, setCustomClans] = useState<Clan[]>([])
@@ -104,9 +105,10 @@ export function PlayerView({
   // A barra de abas fica presa embaixo; avisos fixos (call, pedido do mestre)
   // sobem para não ficar por baixo dela.
   useEffect(() => {
+    if (naJanela) return
     document.documentElement.classList.add('com-barra-da-ficha')
     return () => document.documentElement.classList.remove('com-barra-da-ficha')
-  }, [])
+  }, [naJanela])
 
   useEffect(() => {
     setCharacter(undefined)
@@ -124,7 +126,8 @@ export function PlayerView({
   useEffect(() => listenCompanions(table.id, setCompanions), [table.id])
   // A tela de jogo diz quem está no tabuleiro — é o que limita os alvos
   // fora de combate.
-  useEffect(() => listenScene(table.id, setScene), [table.id])
+  // Para o mestre (ficha aberta por ele), as peças ocultas contam também.
+  const scene = useCenaDosAlvos(table.id, asGM)
   useEffect(() => listenMissions(table.id, setMissions), [table.id])
 
   useEffect(() => {
@@ -168,6 +171,28 @@ export function PlayerView({
     setAba(a)
     guardarAba(table.id, a)
     window.scrollTo({ top: 0 })
+  }
+
+  // Janela flutuante do mestre: PV e chakra, rolar, lançar jutsu e as
+  // temporárias — o resto da ficha fica na página dela.
+  if (naJanela) {
+    return (
+      <div className="flex flex-col gap-3" data-ficha-na-janela>
+        <VitalsCard character={character} party={allCharacters} onSubmit={submit} pendingFields={pendingFields} />
+        <ActionRoller table={table} character={character} actorName={actorName} actorIsGM={asGM} requesterUid={actorUid} />
+        <JutsuCastCard table={table} character={character} mesa={mesa} clans={clans} scene={scene} requesterUid={actorUid} asGM={asGM} />
+        <CompanionCard
+          table={table}
+          character={character}
+          mesa={mesa}
+          scene={scene}
+          shopItems={shopItems}
+          requesterUid={actorUid}
+          asGM={asGM}
+          onResolveNow={(cast) => resolverCast(table, cast, mesa, table.gmName).then(() => undefined)}
+        />
+      </div>
+    )
   }
 
   return (

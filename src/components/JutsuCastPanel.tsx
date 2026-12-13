@@ -50,17 +50,15 @@ export function acharAlvo(ref: string | undefined, mesa: MesaViva) {
 /**
  * A lista de alvos que quem age pode escolher.
  *
- * Três regras, nesta ordem:
+ * Regra da mesa: **só é alvo quem tem peça na cena que está no ar** — com ou
+ * sem combate, para o jogador e para a criatura do mestre. Cena fora do ar
+ * (ou sem cena) não tem alvo nenhum. A lista não é um catálogo da mesa: quem
+ * o grupo ainda não encontrou não aparece nela, nem como nome.
  *
- *  1. **O mestre alcança todo mundo.** Ele conduz a cena; se decidiu que
- *     alguém está no alcance, está.
- *  2. **Com combate em andamento, só quem está na luta.** Quem não entrou na
- *     ordem de iniciativa não está lá para ser acertado.
- *  3. **Sem combate, só quem está na tela de jogo e à vista.** Peça no
- *     tabuleiro é o que diz onde cada um está; quem não tem peça, está oculto
- *     ou debaixo da névoa não é alvo para o jogador — e nem aparece na
- *     lista, para a lista não entregar quem o grupo ainda não encontrou.
- *     Cena que o mestre ainda não pôs no ar não tem alvo nenhum.
+ *  - O **jogador** vê só as peças à vista: oculta ou debaixo da névoa não
+ *    entra.
+ *  - O **mestre** vê também as peças ocultas (ele as recebe na cena), porque
+ *    a criatura escondida está lá.
  *
  * Marionete quebrada nunca entra, e ninguém é alvo de si mesmo. Para o
  * jogador, clone, invocação e marionete aparecem só pelo nome: "(de Fulano)"
@@ -72,7 +70,15 @@ export function alvosDaMesa(
   asGM: boolean,
   contexto?: { table?: GameTable | null; scene?: Scene | null },
 ) {
-  const todos = [
+  const scene = contexto?.scene
+  if (!scene?.revealed) return []
+  const fog = !asGM && scene.fog?.enabled ? scene.fog : null
+  const naCena = new Set(
+    (scene.tokens ?? [])
+      .filter((t) => t.onBoard !== false && (asGM || !t.oculta) && t.refType && t.refId && (!fog || isRevealed(fog, t.x, t.y)))
+      .map((t) => `${t.refType}:${t.refId}`),
+  )
+  return [
     ...mesa.characters
       .filter((c) => !c.isNPC || c.visible || asGM)
       .map((c) => ({ ref: `character:${c.id}`, name: c.name })),
@@ -80,39 +86,18 @@ export function alvosDaMesa(
     ...mesa.companions
       .filter((c) => c.status !== 'broken')
       .map((c) => ({ ref: `companion:${c.id}`, name: asGM ? `${c.name} (de ${c.ownerName})` : c.name })),
-  ].filter((a) => a.ref !== semRef)
-
-  if (asGM) return todos
-
-  const table = contexto?.table
-  if (table?.combatActive) {
-    const naLuta = new Set(table.combatOrder.map((p) => p.ref))
-    return todos.filter((a) => naLuta.has(a.ref))
-  }
-
-  // Sem cena montada não há peça nenhuma no tabuleiro, então não há alvo: a
-  // mesa decidiu que a tela de jogo é o que diz quem está no alcance, e "não
-  // abriu a tela ainda" não vira permissão para mirar em todo mundo.
-  const scene = contexto?.scene
-  if (!scene?.revealed) return []
-  const fog = scene.fog?.enabled ? scene.fog : null
-  const noTabuleiro = new Set(
-    (scene.tokens ?? [])
-      .filter((t) => t.onBoard !== false && !t.oculta && t.refType && t.refId && (!fog || isRevealed(fog, t.x, t.y)))
-      .map((t) => `${t.refType}:${t.refId}`),
-  )
-  return todos.filter((a) => noTabuleiro.has(a.ref))
+  ].filter((a) => a.ref !== semRef && naCena.has(a.ref))
 }
 
 /** Por que a lista de alvos está curta — a pessoa merece saber. */
-export function motivoDaListaDeAlvos(asGM: boolean, table?: GameTable | null, scene?: Scene | null): string {
-  if (asGM) return ''
-  if (table?.combatActive) return 'Em combate, só quem está na ordem de iniciativa pode ser alvo.'
-  if (!scene?.revealed) return 'A cena ainda não está no ar, então não há alvo.'
+export function motivoDaListaDeAlvos(asGM: boolean, _table?: GameTable | null, scene?: Scene | null): string {
+  if (!scene?.revealed) return 'A cena não está no ar: sem cena aparecendo, não há alvo.'
   if ((scene.tokens ?? []).filter((t) => t.onBoard !== false).length === 0) {
-    return 'Ninguém tem peça na tela de jogo, então não há alvo — peça ao mestre para pôr as peças no mapa.'
+    return 'Ninguém tem peça na tela de jogo, então não há alvo.'
   }
-  return 'Fora de combate, só quem tem peça à vista na tela de jogo pode ser alvo.'
+  return asGM
+    ? 'Só quem tem peça na cena (as ocultas também) pode ser alvo — em combate ou fora dele.'
+    : 'Só quem tem peça à vista na cena pode ser alvo — em combate ou fora dele.'
 }
 
 /** Afinidades de quem vai levar o golpe: as da ficha mais as do clã. */
@@ -661,6 +646,17 @@ export async function resolverCast(table: GameTable, cast: JutsuCast, mesa: Mesa
   return { fora, gmName }
 }
 
+/** O mestre nega o jutsu (ou golpe) pedido, com o motivo no registro. */
+export async function negarCast(table: GameTable, c: JutsuCast, motivo: string) {
+  await denyJutsuCast(table.id, c.id, table.gmName, motivo)
+  await addLogEntry(table.id, {
+    actorName: table.gmName,
+    actorType: 'gm',
+    kind: 'system',
+    summary: `Negou ${c.jutsuName} de ${c.casterName}${motivo ? `: ${motivo}` : ''}.`,
+  })
+}
+
 /** Fila de jutsus esperando o mestre. */
 export function JutsuCastQueue({ table, mesa }: { table: GameTable; mesa: MesaViva }) {
   const [casts, setCasts] = useState<JutsuCast[]>([])
@@ -718,15 +714,7 @@ export function JutsuCastQueue({ table, mesa }: { table: GameTable; mesa: MesaVi
               <Button
                 variant="danger"
                 className="px-2 py-0.5 text-[11px]"
-                onClick={async () => {
-                  await denyJutsuCast(table.id, c.id, table.gmName, reason[c.id] ?? '')
-                  await addLogEntry(table.id, {
-                    actorName: table.gmName,
-                    actorType: 'gm',
-                    kind: 'system',
-                    summary: `Negou ${c.jutsuName} de ${c.casterName}${reason[c.id] ? `: ${reason[c.id]}` : ''}.`,
-                  })
-                }}
+                onClick={() => negarCast(table, c, reason[c.id] ?? '')}
               >
                 negar
               </Button>

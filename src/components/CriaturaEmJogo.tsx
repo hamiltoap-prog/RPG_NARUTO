@@ -61,7 +61,7 @@ export function CriaturaEmJogo({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [acaoId, npc.id])
 
-  // O mestre alcança todo mundo; a cena entra só para a tela poder explicar.
+  // Só quem tem peça na cena no ar (as ocultas também, para o mestre).
   const alvos = alvosDaMesa(mesa, `npc:${npc.id}`, true, { table, scene })
   const motivoAlvos = motivoDaListaDeAlvos(true, table, scene)
   const condicoesDela = condicoesDe(npc, table)

@@ -732,3 +732,62 @@ function FichaEmCampo({
     </div>
   )
 }
+
+/**
+ * A ficha de uma temporária aberta direto pelo mestre (janela flutuante da
+ * tela de jogo): a mesma de "Em campo agora" na ficha do dono, com o
+ * desfazer devolvendo o chakra na hora, como o mestre faz.
+ */
+export function TemporariaDoMestre({
+  companion,
+  table,
+  mesa,
+  scene,
+  onResolveNow,
+}: {
+  companion: Companion
+  table: GameTable
+  mesa: MesaViva
+  scene: Scene | null
+  onResolveNow: (cast: JutsuCast) => Promise<void>
+}) {
+  const dono = mesa.characters.find((c) => c.id === companion.ownerCharacterId)
+  if (!dono) return <p className="text-xs text-orange-300/60">O dono desta ficha não está mais na mesa.</p>
+
+  async function desfazer() {
+    const volta = refundOnDismiss(companion)
+    await deleteCompanion(table.id, companion.id)
+    await removeCompanionTokens(table.id, [companion.id]).catch(() => undefined)
+    if (volta <= 0 || !dono) return
+    const { updateCharacterDirect, addLogEntry } = await import('../lib/store')
+    await updateCharacterDirect(table.id, dono.id, { chakra: { current: Math.min(dono.chakra.max, dono.chakra.current + volta), max: dono.chakra.max } })
+    await addLogEntry(table.id, {
+      actorName: table.gmName,
+      actorType: 'gm',
+      characterId: dono.id,
+      kind: 'system',
+      summary: `${companion.name} foi desfeita: ${dono.name} recuperou ${volta} de chakra`,
+    })
+  }
+
+  async function mexerPv(delta: number) {
+    const { applyCompanionHp } = await import('../lib/store')
+    await applyCompanionHp(table.id, companion, companion.hp.current + delta)
+    if (companion.hp.current + delta <= 0) await removeCompanionTokens(table.id, [companion.id]).catch(() => undefined)
+  }
+
+  return (
+    <FichaEmCampo
+      companion={companion}
+      table={table}
+      mesa={mesa}
+      scene={scene}
+      dono={dono}
+      requesterUid={table.gmUid}
+      asGM
+      onResolveNow={onResolveNow}
+      onDesfazer={() => void desfazer()}
+      onMexerPv={(d) => void mexerPv(d)}
+    />
+  )
+}

@@ -50,21 +50,20 @@ separada da do dono:
 
 ## Quem pode ser alvo
 
-Três regras, nesta ordem:
+Uma regra só: **é alvo quem tem peça na cena que está no ar** — com ou sem
+combate, para o jogador e para a criatura do mestre.
 
-1. **O mestre alcança todo mundo.** Ele conduz a cena; se decidiu que alguém
-   está no alcance, está.
-2. **Com combate em andamento, só quem está na luta.** Quem não entrou na
-   ordem de iniciativa não está lá para ser acertado.
-3. **Sem combate, só quem tem peça à vista na tela de jogo.** A peça no
-   tabuleiro é o que diz onde cada um está; quem não tem peça, está com a
-   peça oculta ou debaixo da névoa não é alvo para o jogador. Cena que o
-   mestre ainda não pôs no ar não tem alvo nenhum.
+- **Cena fora do ar (ou sem cena) não tem alvo nenhum**, nem para o mestre.
+- **Combate não muda a lista:** quem está na cena pode ser alvo mesmo sem ter
+  entrado na ordem de iniciativa; quem não está na cena não aparece, mesmo
+  que esteja na ordem.
+- O **jogador** vê só as peças à vista: peça oculta ou debaixo da névoa não
+  entra. O **mestre** vê também as ocultas, porque a criatura escondida está
+  lá.
 
 A lista de alvos **não é um catálogo da mesa**: personagem, NPC ou criatura
-que o grupo ainda não encontrou não aparece nela, nem como nome. Por isso
-"Rolar iniciativa" no rastreador rola só para quem está marcado — antes ele
-marcava a mesa inteira, todo mundo entrava na luta e virava alvo.
+que o grupo ainda não encontrou não aparece nela, nem como nome. Quando a
+lista sai vazia, a tela explica por quê em vez de só ficar curta.
 
 Marionete quebrada nunca entra na lista, e ninguém é alvo de si mesmo.
 Clone, invocação e marionete aparecem **só pelo nome** para o jogador:
@@ -72,10 +71,34 @@ Clone, invocação e marionete aparecem **só pelo nome** para o jogador:
 para a ordem de combate e para o registro da mesa — o dono só aparece, em
 letra miúda, nas telas do mestre.
 
-**Sem peça no tabuleiro não há alvo nenhum** — nem quando a mesa ainda não
-montou cena. A tela de jogo é o que diz quem está no alcance de quem, e "a
-cena ainda não foi montada" não vira licença para mirar em todo mundo. Quando
-a lista sai vazia, a tela explica por quê em vez de só ficar curta.
+---
+
+## Pedidos em pop-up
+
+Pedido de rolagem (teste, ataque, dano, dados livres) e jutsu ou golpe à
+espera do mestre aparecem **num pop-up na tela do mestre** — na tela de jogo
+e no painel —, com **aceitar e rolar** e **negar** (com motivo opcional) ali
+mesmo. Minimizado, vira uma faixa com a contagem e **reabre sozinho quando
+chega pedido novo**. Pedidos de mudança de ficha e de chakra doado só são
+contados no pop-up: decidir sobre eles pede a ficha aberta, na aba Pedidos.
+
+---
+
+## Ficha flutuante
+
+Na tela de jogo, com a ferramenta **Mover**, o mestre **clica numa peça**
+(sem arrastar) e aparece o botão **Ficha**. A ficha abre numa janela
+flutuante, que minimiza e fecha sem tirar o mestre do mapa:
+
+- **personagem** (de jogador ou NPC de ficha completa): PV e chakra, ações
+  (teste, ataque, dano), atacar ou lançar jutsu, e clones, invocações e
+  marionetes dele — e um atalho para a ficha completa no painel;
+- **criatura ou NPC simples:** a ficha jogável da criatura, com os golpes;
+- **clone, invocação e marionete:** a ficha dela em campo, com golpes, PV e
+  desfazer (o chakra que volta cai na hora, como o mestre faz).
+
+Tudo que sai dali segue o mesmo caminho de sempre: dados na tela de todo
+mundo, linha no registro, dano e condição na ficha do alvo.
 
 ---
 
@@ -96,6 +119,8 @@ rodada e de quem é a vez) e fechada sem encerrar a luta.
 - **Durante a luta** a janela mostra a mesma ordem do painel (próximo turno,
   dano, cura, condições, sair da luta) e, com o clique no mapa ligado, a peça
   clicada que ainda não luta entra já com a iniciativa rolada.
+- Estar na ordem de combate **não** muda quem pode ser alvo: isso é da cena
+  (ver "Quem pode ser alvo").
 
 No painel do mestre, o rastreador ganhou filtros (**na cena**, jogadores,
 NPCs, todos) e busca por nome; ele abre em "na cena" sempre que há peça no

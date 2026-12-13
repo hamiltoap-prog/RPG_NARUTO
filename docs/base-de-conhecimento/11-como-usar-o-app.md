@@ -13,6 +13,35 @@
 - **Jogadores:** veem a própria ficha, pedem mudanças (o mestre aprova), rolam testes e jutsus, e usam o Bingo Book.
 - **Fichas:** toda mudança de ficha feita pelo jogador passa pela aprovação do mestre; nível, XP e patente só o mestre muda.
 
+## Pedidos em pop-up
+
+Pedido de rolagem (teste, ataque, dano, dados livres) e jutsu ou golpe à
+espera do mestre aparecem **num pop-up na tela do mestre** — na tela de jogo
+e no painel —, com **aceitar e rolar** e **negar** (com motivo opcional) ali
+mesmo. Minimizado, vira uma faixa com a contagem e **reabre sozinho quando
+chega pedido novo**. Pedidos de mudança de ficha e de chakra doado só são
+contados no pop-up: decidir sobre eles pede a ficha aberta, na aba Pedidos.
+
+---
+
+## Ficha flutuante
+
+Na tela de jogo, com a ferramenta **Mover**, o mestre **clica numa peça**
+(sem arrastar) e aparece o botão **Ficha**. A ficha abre numa janela
+flutuante, que minimiza e fecha sem tirar o mestre do mapa:
+
+- **personagem** (de jogador ou NPC de ficha completa): PV e chakra, ações
+  (teste, ataque, dano), atacar ou lançar jutsu, e clones, invocações e
+  marionetes dele — e um atalho para a ficha completa no painel;
+- **criatura ou NPC simples:** a ficha jogável da criatura, com os golpes;
+- **clone, invocação e marionete:** a ficha dela em campo, com golpes, PV e
+  desfazer (o chakra que volta cai na hora, como o mestre faz).
+
+Tudo que sai dali segue o mesmo caminho de sempre: dados na tela de todo
+mundo, linha no registro, dano e condição na ficha do alvo.
+
+---
+
 ## Janela de combate na tela de jogo
 
 O mestre controla o combate sem sair do mapa: o botão **Combate** da barra
@@ -30,6 +59,8 @@ rodada e de quem é a vez) e fechada sem encerrar a luta.
 - **Durante a luta** a janela mostra a mesma ordem do painel (próximo turno,
   dano, cura, condições, sair da luta) e, com o clique no mapa ligado, a peça
   clicada que ainda não luta entra já com a iniciativa rolada.
+- Estar na ordem de combate **não** muda quem pode ser alvo: isso é da cena
+  (ver "Quem pode ser alvo").
 
 No painel do mestre, o rastreador ganhou filtros (**na cena**, jogadores,
 NPCs, todos) e busca por nome; ele abre em "na cena" sempre que há peça no

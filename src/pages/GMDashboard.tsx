@@ -50,6 +50,8 @@ import { PlayerView } from './PlayerView'
 import { PainelDeTestes } from '../components/chamadas/PainelDeTestes'
 import { AtalhosDaMesa } from '../components/AtalhosDaMesa'
 import { Icone } from '../components/Icone'
+import { juntarOcultas } from '../hooks/useCenaDosAlvos'
+import { PedidosEmPopup } from '../components/PedidosEmPopup'
 
 type Tab = 'personagens' | 'combate' | 'npcs' | 'encontros' | 'ia' | 'bestiario' | 'gente' | 'bingo' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'testes' | 'pedidos' | 'config'
 
@@ -95,6 +97,8 @@ export function GMDashboard({ table }: { table: GameTable }) {
   const naCena = new Set(
     [...(scene?.tokens ?? []), ...pecasOcultas].filter((t) => t.refType && t.refId && t.onBoard !== false).map((t) => `${t.refType}:${t.refId}`),
   )
+  // O mestre mira também em quem está oculto na cena.
+  const cenaDosAlvos = juntarOcultas(scene, pecasOcultas)
   const [customClans, setCustomClans] = useState<Clan[]>([])
   useEffect(() => listenCustomClans(table.id, setCustomClans), [table.id])
   useEffect(() => listenCharacters(table.id, setCharacters), [table.id])
@@ -290,7 +294,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
                   table={table}
                   npc={emJogo}
                   mesa={{ characters, npcs, companions }}
-                  scene={scene}
+                  scene={cenaDosAlvos}
                   onResolveNow={(cast) =>
                     resolverCast(table, cast, { characters, npcs, companions }, table.gmName).then(() => undefined)
                   }
@@ -417,9 +421,12 @@ export function GMDashboard({ table }: { table: GameTable }) {
 
       {tab === 'sobrevivencia' && <SurvivalPanel table={table} characters={characters} />}
 
-      {tab === 'rolagens' && <GMRoller table={table} gmName={table.gmName} npcs={npcs} characters={characters} />}
+      {tab === 'rolagens' && <GMRoller table={table} gmName={table.gmName} npcs={npcs} characters={characters} scene={cenaDosAlvos} />}
 
       {tab === 'testes' && <PainelDeTestes tableId={table.id} />}
+
+      {/* Fora da aba Pedidos, os pedidos de rolagem chegam em pop-up. */}
+      {tab !== 'pedidos' && <PedidosEmPopup table={table} mesa={{ characters, npcs, companions }} className="right-3 top-3" />}
 
       {tab === 'pedidos' && (
         <div className="flex flex-col gap-3">
