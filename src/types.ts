@@ -1420,6 +1420,10 @@ export interface AudioTrack {
   source: 'youtube' | 'direct'
   provider?: AudioProvider
   youtubeId?: string
+  /** O sentimento da cena em que a faixa cabe: "tenso", "festivo"... */
+  clima?: string
+  /** Trilha da casa: vem em todas as mesas e não pode ser removida. */
+  padrao?: boolean
   createdAt: number
 }
 

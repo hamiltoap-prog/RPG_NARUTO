@@ -9,6 +9,7 @@ import { normalizeAudioLink } from '../lib/audioLinks'
 import { resolveAudioPlan, type AudioPlan } from '../lib/audioPlan'
 import { deleteSoundTrack, listenSceneAudio, listenSoundTracks, saveSoundTrack, updateSceneAudio } from '../lib/store'
 import { AUDIO_KIND_LABELS } from '../types'
+import { trilhasDaCasa } from '../data/trilhasDaCasa'
 import type { AudioKind, AudioProvider, AudioTrack, GameTable, SceneAudio } from '../types'
 
 /**
@@ -32,7 +33,9 @@ export function useMesaDeSom(tableId: string) {
   const [sceneAudio, setSceneAudio] = useState<SceneAudio | null>(null)
   useEffect(() => listenSoundTracks(tableId, setTracks), [tableId])
   useEffect(() => listenSceneAudio(tableId, setSceneAudio), [tableId])
-  return { tracks, sceneAudio }
+  // As trilhas da casa entram em toda mesa, depois das que a mesa cadastrou.
+  const comAsDaCasa = useMemo(() => [...tracks, ...trilhasDaCasa(tableId)], [tracks, tableId])
+  return { tracks: comAsDaCasa, sceneAudio }
 }
 
 type Canal = 'ambience' | 'mood' | 'combat'
@@ -605,6 +608,7 @@ function ControlesDoMestre({
                 {lista.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.label}
+                    {t.clima ? ` — ${t.clima}` : ''}
                   </option>
                 ))}
               </Select>
@@ -767,9 +771,15 @@ export function SoundBoard({
               data-faixa={t.label}
             >
               <span className={escolhida ? 'text-white' : 'text-orange-100'}>{t.label}</span>
+              {t.clima && (
+                <span className="text-[11px] text-sky-300/90" data-clima>
+                  {t.clima}
+                </span>
+              )}
               <span className="text-[10px] uppercase tracking-wide text-orange-400/50">
                 {NOME_DO_PROVEDOR[t.provider ?? 'other']}
               </span>
+              {t.padrao && <Badge>da casa</Badge>}
               {noAr && <Badge tone="good">no ar</Badge>}
               {escolhida && !noAr && <Badge>{automatica ? 'vale nas lutas' : 'escolhida'}</Badge>}
               <span className="ml-auto flex items-center gap-1.5">
@@ -786,9 +796,11 @@ export function SoundBoard({
                 >
                   abrir
                 </a>
-                <button className="text-[11px] text-red-400 hover:text-red-200" onClick={() => remover(t)}>
-                  remover
-                </button>
+                {!t.padrao && (
+                  <button className="text-[11px] text-red-400 hover:text-red-200" onClick={() => remover(t)}>
+                    remover
+                  </button>
+                )}
               </span>
             </div>
           )

@@ -303,6 +303,14 @@ com categoria ambiente/clima/combate) são lidas e convertidas na hora, sem
 migração no banco. O "tocando agora" antigo não é aproveitado: o mestre
 escolhe de novo o que toca.
 
+### Trilhas da casa
+
+Toda mesa já nasce com algumas faixas de **Clima** prontas, da trilha sonora
+original de Naruto, cada uma com o clima em que cabe (alegre, triste,
+melancólico…). Elas valem para todas as mesas, não ficam no banco de
+nenhuma e não podem ser removidas; a mesa continua cadastrando as suas.
+Ficam em `src/data/trilhasDaCasa.ts`.
+
 ---
 
 ## Campos de número no celular
