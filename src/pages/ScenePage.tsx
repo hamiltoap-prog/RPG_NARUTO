@@ -27,6 +27,7 @@ import { useTribosDaMesa } from '../hooks/useTribosDaMesa'
 import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
 import { AvisoDoDrive } from '../components/AvisoDoDrive'
 import { VistasDaPeca } from '../components/TokenArtEditor'
+import { GiroDaPeca } from '../components/GiroDaPeca'
 import { SceneLibraryPanel, trocarDeCenaComEncontros } from '../components/SceneLibraryPanel'
 import { SoundBoard, SoundHost, useMesaDeSom } from '../components/TableSound'
 import { PainelDePecas, type AlvoDeColocar, type PedidoDePeca } from '../components/PainelDePecas'
@@ -440,7 +441,7 @@ export function ScenePage() {
     }
     if (!canDrag(token)) return
     e.stopPropagation()
-    if (isGM && token.refType && token.refId) cliqueNaPeca.current = { id: token.id, x: e.clientX, y: e.clientY }
+    if (isGM) cliqueNaPeca.current = { id: token.id, x: e.clientX, y: e.clientY }
     setMenuPeca(null)
     draggingToken.current = token.id
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
@@ -793,6 +794,11 @@ export function ScenePage() {
     persist({ ...atual, tokens: atual.tokens.map((t) => (t.id === id ? { ...t, ...patch, ...(patch.oculta === false ? { oculta: undefined } : {}) } : t)) })
   }
 
+  /** A régua do giro: mostra na hora, só na tela de quem gira; grava ao soltar. */
+  function girarAoVivo(id: string, rotation: number) {
+    setSceneState((prev) => prev && { ...prev, tokens: prev.tokens.map((t) => (t.id === id ? { ...t, rotation } : t)) })
+  }
+
   function removeToken(id: string) {
     persist({ ...scene, tokens: scene.tokens.filter((t) => t.id !== id) })
   }
@@ -931,29 +937,39 @@ export function ScenePage() {
       {isGM && <PedidosEmPopup table={table} mesa={{ characters, npcs, companions }} className="right-16 top-[9.5rem]" />}
       {isGM && menuPeca && (() => {
         const t = scene.tokens.find((x) => x.id === menuPeca.tokenId)
-        if (!t?.refType || !t.refId) return null
-        const ref = `${t.refType}:${t.refId}`
+        if (!t) return null
+        const ref = t.refType && t.refId ? `${t.refType}:${t.refId}` : undefined
         return (
           <div
-            className="plaque fixed z-50 flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-xs shadow-xl"
-            style={{ left: Math.min(menuPeca.x + 12, window.innerWidth - 220), top: Math.min(menuPeca.y + 12, window.innerHeight - 60) }}
+            className="plaque fixed z-50 flex flex-col gap-1.5 rounded-sm px-2 py-1.5 text-xs shadow-xl"
+            style={{ left: Math.max(8, Math.min(menuPeca.x + 12, window.innerWidth - 330)), top: Math.min(menuPeca.y + 12, window.innerHeight - 90) }}
             data-menu-peca={rotuloDe(t)}
           >
-            <span className="max-w-32 truncate text-orange-100">{rotuloDe(t)}</span>
-            <Button
-              variant="primary"
-              className="px-2 py-0.5 text-[11px]"
-              onClick={() => {
-                setFichaAberta(ref)
-                setMenuPeca(null)
-              }}
-              data-abrir-ficha
-            >
-              <Icone nome="pergaminho" /> Ficha
-            </Button>
-            <button className="px-1 text-orange-300 hover:text-white" title="Fechar" onClick={() => setMenuPeca(null)}>
-              <Icone nome="fechar" tamanho={12} />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <span className="max-w-40 truncate text-orange-100">{rotuloDe(t)}</span>
+              {ref && (
+                <Button
+                  variant="primary"
+                  className="px-2 py-0.5 text-[11px]"
+                  onClick={() => {
+                    setFichaAberta(ref)
+                    setMenuPeca(null)
+                  }}
+                  data-abrir-ficha
+                >
+                  <Icone nome="pergaminho" /> Ficha
+                </Button>
+              )}
+              <button className="ml-auto px-1 text-orange-300 hover:text-white" title="Fechar" onClick={() => setMenuPeca(null)}>
+                <Icone nome="fechar" tamanho={12} />
+              </button>
+            </div>
+            {/* Giro livre: a imagem da direção mais próxima, girada pela diferença. */}
+            <GiroDaPeca
+              rotation={t.rotation}
+              onPreview={(r) => girarAoVivo(t.id, r)}
+              onCommit={(r) => updateToken(t.id, { rotation: r })}
+            />
           </div>
         )
       })()}
@@ -1189,6 +1205,7 @@ export function ScenePage() {
           viewportAspect={viewport.width > 0 && viewport.height > 0 ? viewport.width / viewport.height : DEFAULT_STAGE_ASPECT}
           addToken={addToken}
           updateToken={updateToken}
+          girarAoVivo={girarAoVivo}
           removeToken={removeToken}
           toggleTorch={toggleTorch}
           now={now}
@@ -1495,6 +1512,7 @@ function GMPanel({
   viewportAspect,
   addToken,
   updateToken,
+  girarAoVivo,
   removeToken,
   toggleTorch,
   now,
@@ -1515,6 +1533,7 @@ function GMPanel({
   viewportAspect: number
   addToken: (t: Partial<SceneToken> & { label: string; kind: SceneTokenKind }) => void
   updateToken: (id: string, patch: Partial<SceneToken>) => void
+  girarAoVivo: (id: string, rotation: number) => void
   removeToken: (id: string) => void
   toggleTorch: (c: Character) => void
   now: number
@@ -1919,6 +1938,7 @@ function GMPanel({
           colocar={colocar}
           bandeja={bandeja}
           updateToken={updateToken}
+          girarAoVivo={girarAoVivo}
           removeToken={removeToken}
           toggleTorch={toggleTorch}
           localizar={localizar}

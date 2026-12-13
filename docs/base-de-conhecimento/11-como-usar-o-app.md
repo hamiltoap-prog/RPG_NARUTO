@@ -107,11 +107,28 @@ isso o PNG pode ter **até quatro imagens**, uma por direção:
 | 180° | para baixo | `tokenVistas.baixo` |
 | 270° | para a esquerda | `tokenVistas.esquerda` |
 
-O botão **girar** da peça continua o mesmo (+90° por clique). O que muda é o
-desenho: se a direção para onde a peça ficou virada tem imagem própria, a tela
-mostra essa imagem **sem girar nada**; se não tem, mostra o PNG principal
-girado, como sempre foi. Dá para preencher só a direita, por exemplo, e deixar
-o resto girando.
+O **giro é livre, de 0° a 359°**, e as imagens continuam quatro: a tela usa a
+imagem da direção **mais próxima** do ângulo e gira só a diferença. A troca
+acontece no meio do caminho, a cada 45°:
+
+| Giro da peça | Imagem usada | Quanto ela gira |
+|---|---|---|
+| 30° | cima | 30° |
+| 80° | direita | −10° |
+| 100° | direita | +10° |
+| 145° | baixo | −35° |
+| 350° | cima | −10° |
+
+Se a direção mais próxima não tem imagem própria, a tela gira o PNG principal
+pelo ângulo inteiro, como sempre foi. Dá para preencher só a direita, por
+exemplo, e deixar o resto girando.
+
+O mestre gira de dois lugares: **clicando na peça no mapa** (o menu dela, o
+mesmo do botão *Ficha*, agora vale para qualquer peça) e na linha da peça em
+*Peças → Mapa*. Nos dois há a mesma régua: ↺ e ↻ giram 15°, a barra vai a
+qualquer ângulo e **girar 90°** é o pulo de antes. A barra mostra o giro na
+hora, só na tela do mestre, e grava ao soltar — o mesmo combinado do arraste
+das peças, para não escrever no banco a cada pixel.
 
 O mestre coloca as três imagens extras em **"+ imagens por direção"**, logo
 abaixo do link do PNG — na ficha ou em *Peças → Arte das peças*. As imagens

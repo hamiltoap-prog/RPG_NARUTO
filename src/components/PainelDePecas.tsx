@@ -9,6 +9,7 @@ import { todasAsPastas } from '../lib/pastas'
 import { CREATURE_KIND_LABELS, CREATURE_SIZES, SCENE_TOKEN_LABELS } from '../types'
 import type { BestiaryEntry, Character, Companion, CreatureKind, NPC, SceneLibraryItem, SceneToken, SceneTokenKind } from '../types'
 import { Icone } from './Icone'
+import { GiroDaPeca } from './GiroDaPeca'
 
 /**
  * Painel de peças do mestre, organizado.
@@ -54,6 +55,7 @@ export function PainelDePecas({
   colocar,
   bandeja,
   updateToken,
+  girarAoVivo,
   removeToken,
   toggleTorch,
   localizar,
@@ -73,6 +75,8 @@ export function PainelDePecas({
   /** Prepara na bandeja, fora do mapa. */
   bandeja: (alvo: AlvoDeColocar) => void
   updateToken: (id: string, patch: Partial<SceneToken>) => void
+  /** Mostra o giro no mapa enquanto a régua anda, sem gravar. */
+  girarAoVivo?: (id: string, rotation: number) => void
   removeToken: (id: string) => void
   toggleTorch: (c: Character) => void
   localizar: (tokenId: string) => void
@@ -394,9 +398,11 @@ export function PainelDePecas({
                     </option>
                   ))}
                 </Select>
-                <Button variant="ghost" className="px-1.5 py-0.5 text-[10px]" title="Gira 90°" onClick={() => updateToken(t.id, { rotation: ((t.rotation ?? 0) + 90) % 360 })}>
-                  girar
-                </Button>
+                <GiroDaPeca
+                  rotation={t.rotation}
+                  onPreview={(r) => girarAoVivo?.(t.id, r)}
+                  onCommit={(r) => updateToken(t.id, { rotation: r })}
+                />
                 {t.onBoard !== false && (
                   <Button variant="ghost" className="px-1.5 py-0.5 text-[10px]" onClick={() => updateToken(t.id, { onBoard: false })}>
                     recolher

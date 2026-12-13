@@ -19,14 +19,22 @@ export interface ArteDaPeca {
   url?: string
   /** PNG sem fundo: desenha inteiro, sem recorte redondo nem moldura. */
   recortado: boolean
-  /** Quanto girar a imagem na tela (graus). Zero quando a direção tem imagem própria. */
+  /** Quanto girar a imagem na tela (graus). Com imagem própria da direção, só a sobra até ela (−45° a 45°). */
   giro: number
 }
 
 export type Direcao = 'cima' | 'direita' | 'baixo' | 'esquerda'
 const DIRECOES: Direcao[] = ['cima', 'direita', 'baixo', 'esquerda']
 
-/** Para onde a peça aponta com este giro (passos de 90° no sentido do relógio). */
+/** Giro levado para 0..359, em graus inteiros. */
+export function giroNormal(rotation: number | undefined): number {
+  return ((Math.round(rotation ?? 0) % 360) + 360) % 360
+}
+
+/**
+ * Para onde a peça aponta com este giro: a direção MAIS PRÓXIMA, em passos de
+ * 90° no sentido do relógio. 30° ainda é "cima"; 60° já é "direita".
+ */
 export function direcaoDoGiro(rotation: number | undefined): Direcao {
   const passos = Math.round((rotation ?? 0) / 90)
   return DIRECOES[((passos % 4) + 4) % 4]
@@ -54,8 +62,11 @@ export function arteDaPeca(ficha: ComArte | undefined, token?: Pick<SceneToken, 
   if (ficha?.tokenMode === 'png' && ficha.tokenUrl) {
     // Com imagem da direção para onde a peça aponta, troca a imagem e não
     // gira; sem ela, o PNG principal gira, como sempre foi.
+    // O giro é livre (0–359°): a imagem é a da direção mais próxima, girada
+    // só pela diferença — 100° usa a da direita girada 10°; 80°, a da
+    // direita girada −10°.
     const propria = vistaDe(ficha.tokenVistas, direcaoDoGiro(giro))
-    if (propria) return { url: normalizeImageUrl(propria), recortado: true, giro: 0 }
+    if (propria) return { url: normalizeImageUrl(propria), recortado: true, giro: giro - Math.round(giro / 90) * 90 }
     return { url: normalizeImageUrl(ficha.tokenUrl), recortado: true, giro }
   }
   const retrato = ficha?.imageUrl || token?.imageUrl

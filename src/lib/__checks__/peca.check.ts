@@ -1,4 +1,4 @@
-import { arteDaMarionete, arteDaPeca, direcaoDoGiro, modoDaPeca, podeUsarPng } from '../tokenArt'
+import { arteDaMarionete, arteDaPeca, direcaoDoGiro, giroNormal, modoDaPeca, podeUsarPng } from '../tokenArt'
 import { buildClones, buildPuppet, readClone } from '../companions'
 import { JUTSU_CATALOG } from '../../data/jutsus'
 import type { Character, PuppetSpec, SceneToken } from '../../types'
@@ -87,8 +87,17 @@ const PNG = 'http://x/peca.png'
   ok(em(90).url === 'http://x/d.png' && em(90).giro === 0, 'direita: a imagem da direita, sem girar')
   ok(em(180).url === 'http://x/b.png' && em(180).giro === 0, 'baixo: a imagem de baixo')
   ok(em(270).url === 'http://x/e.png' && em(270).giro === 0, 'esquerda: a imagem da esquerda')
+  // Giro livre: a imagem da direção mais próxima, girada só pela diferença.
+  ok(em(100).url === 'http://x/d.png' && em(100).giro === 10, '100°: imagem da direita girada 10°')
+  ok(em(80).url === 'http://x/d.png' && em(80).giro === -10, '80°: imagem da direita girada −10°')
+  ok(em(30).url === PNG && em(30).giro === 30, '30°: ainda o PNG de cima, girado 30°')
+  ok(em(350).url === PNG && em(350).giro === 350, '350°: PNG de cima (giro 350 = −10)')
+  ok(em(200).url === 'http://x/b.png' && em(200).giro === 20, '200°: imagem de baixo girada 20°')
+  ok(em(315).url === PNG && em(314).url === 'http://x/e.png' && em(314).giro === 44, 'a troca acontece no meio do caminho (45°)')
+  ok(giroNormal(-15) === 345 && giroNormal(370) === 10 && giroNormal(undefined) === 0, 'giro sempre entre 0 e 359')
   const so = { tokenUrl: PNG, tokenMode: 'png' as const, tokenVistas: { baixo: 'http://x/b.png' } }
   ok(arteDaPeca(so, { rotation: 90 }).url === PNG && arteDaPeca(so, { rotation: 90 }).giro === 90, 'direção sem imagem: gira o PNG principal, como antes')
+  ok(arteDaPeca(so, { rotation: 110 }).url === PNG && arteDaPeca(so, { rotation: 110 }).giro === 110, 'giro livre sem imagem da direção: gira o PNG inteiro')
   ok(arteDaPeca({ imageUrl: RETRATO, tokenVistas: quatro.tokenVistas }, { rotation: 90 }).url === RETRATO, 'modo retrato ignora as direções')
   ok(arteDaPeca({ ...quatro, tokenMode: 'ficha', imageUrl: RETRATO }, { rotation: 180 }).giro === 180, 'retrato continua girando')
 }
