@@ -116,9 +116,11 @@ o resto girando.
 O mestre coloca as três imagens extras em **"+ imagens por direção"**, logo
 abaixo do link do PNG — na ficha ou em *Peças → Arte das peças*. As imagens
 de direção só valem com o PNG ligado: no modo retrato a peça gira o retrato.
-Marionete tem o mesmo campo na forja, abaixo do PNG dela, e leva as quatro
-imagens quando entra em campo; a que já está na mesa se ajusta em *Arte das
-peças*. Clone herda as quatro do dono, e criatura do bestiário leva as dela
+Marionete tem o mesmo campo na forja, abaixo do PNG dela. A marionete que
+**já está em campo** também acompanha: o mapa busca na forja, na hora de
+desenhar, as direções que ela não tem — desde que ela use o mesmo PNG
+principal da forja. O que o mestre mexer na própria marionete (em *Arte das
+peças*) continua valendo por cima da forja. Clone herda as quatro do dono, e criatura do bestiário leva as dela
 para o NPC que nasce dela.
 
 ### Link do Google Drive

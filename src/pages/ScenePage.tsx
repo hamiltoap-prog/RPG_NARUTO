@@ -19,7 +19,7 @@ import { useAuthUid } from '../hooks/useAuth'
 import { drawFog, emptyFog, fogRows, isRevealed, paintFog, remapFog, resampleFog, setAll } from '../lib/fog'
 import { newId } from '../lib/id'
 import { condicoesDe, efeitoDaCondicao, selo } from '../lib/conditions'
-import { arteDaPeca, modoDaPeca, podeUsarPng } from '../lib/tokenArt'
+import { arteDaMarionete, arteDaPeca, modoDaPeca, podeUsarPng } from '../lib/tokenArt'
 import { EnxameAtras, EnxameNaFrente } from '../components/Enxame'
 import { quadradosDoTamanho } from '../lib/summon'
 import { useTableJutsus } from '../hooks/useTableJutsus'
@@ -85,6 +85,7 @@ import {
   updateSceneLibraryItem,
   listenCharacters,
   listenCompanions,
+  listenShop,
   listenNPCs,
   listenScene,
   listenSceneOcultas,
@@ -104,6 +105,7 @@ import type {
   Character,
   GameTable,
   Companion,
+  ShopItem,
   TokenMode,
   TokenVistas,
   NPC,
@@ -267,6 +269,10 @@ export function ScenePage() {
     [tableId],
   )
   useEffect(() => listenScenePings(tableId, setPings), [tableId])
+  // A forja das marionetes: a arte acertada lá depois (direções da peça)
+  // chega na marionete que já está em campo.
+  const [forjadas, setForjadas] = useState<ShopItem[]>([])
+  useEffect(() => listenShop(tableId, (itens) => setForjadas(itens.filter((i) => i.puppet))), [tableId])
 
   const isGM = Boolean(uid && table && table.gmUid === uid)
   // Colar ou arrastar uma imagem em qualquer lugar da tela já a põe no ar.
@@ -812,7 +818,10 @@ export function ScenePage() {
   function fichaDaPeca(t: SceneToken): Ficha | undefined {
     if (t.refType === 'character') return characters.find((c) => c.id === t.refId)
     if (t.refType === 'npc') return npcs.find((n) => n.id === t.refId)
-    if (t.refType === 'companion') return companions.find((c) => c.id === t.refId)
+    if (t.refType === 'companion') {
+      const c = companions.find((x) => x.id === t.refId)
+      return c && arteDaMarionete(c, forjadas.find((i) => i.id === c.puppetItemId)?.puppet)
+    }
     return undefined
   }
 

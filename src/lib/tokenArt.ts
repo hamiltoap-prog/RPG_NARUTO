@@ -1,5 +1,5 @@
 import { normalizeImageUrl } from './imageUrl'
-import type { SceneToken, TokenArt, TokenMode, TokenVistas } from '../types'
+import type { Companion, PuppetSpec, SceneToken, TokenArt, TokenMode, TokenVistas } from '../types'
 
 /**
  * Qual imagem a peça mostra no mapa.
@@ -73,4 +73,28 @@ export function modoDaPeca(ficha: ComArte | undefined): TokenMode {
  */
 export function podeUsarPng(ficha: ComArte | undefined): boolean {
   return Boolean(ficha?.tokenUrl?.trim())
+}
+
+/**
+ * A arte de uma marionete em campo, completada pela forja.
+ *
+ * A marionete copia a arte da forja no instante em que entra em campo. Sem
+ * isto, o que o mestre acerta depois na forja (as imagens de cada direção,
+ * ou o PNG que ainda não existia) não chegava na marionete que já está na
+ * mesa — e ela seguia girando a mesma imagem.
+ *
+ * O que foi mexido na própria marionete (em *Arte das peças*) continua
+ * mandando: as direções da forja só entram se a marionete não tem nenhuma e
+ * usa o mesmo PNG principal; o PNG da forja só entra se a marionete nunca
+ * teve um nem o mestre desligou o dela.
+ */
+export function arteDaMarionete(c: Companion, forja: PuppetSpec | undefined): Companion {
+  if (c.kind !== 'puppet' || !forja) return c
+  const temVistas = Object.values(c.tokenVistas ?? {}).some((v) => v?.trim())
+  if (!c.tokenUrl) {
+    if (c.tokenMode || !forja.tokenUrl) return c
+    return { ...c, tokenUrl: forja.tokenUrl, tokenMode: forja.tokenMode, tokenVistas: temVistas ? c.tokenVistas : forja.tokenVistas }
+  }
+  if (temVistas || !forja.tokenVistas || forja.tokenUrl !== c.tokenUrl) return c
+  return { ...c, tokenVistas: forja.tokenVistas }
 }

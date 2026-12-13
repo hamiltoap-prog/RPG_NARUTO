@@ -1,4 +1,4 @@
-import { arteDaPeca, direcaoDoGiro, modoDaPeca, podeUsarPng } from '../tokenArt'
+import { arteDaMarionete, arteDaPeca, direcaoDoGiro, modoDaPeca, podeUsarPng } from '../tokenArt'
 import { buildClones, buildPuppet, readClone } from '../companions'
 import { JUTSU_CATALOG } from '../../data/jutsus'
 import type { Character, PuppetSpec, SceneToken } from '../../types'
@@ -91,6 +91,25 @@ const PNG = 'http://x/peca.png'
   ok(arteDaPeca(so, { rotation: 90 }).url === PNG && arteDaPeca(so, { rotation: 90 }).giro === 90, 'direção sem imagem: gira o PNG principal, como antes')
   ok(arteDaPeca({ imageUrl: RETRATO, tokenVistas: quatro.tokenVistas }, { rotation: 90 }).url === RETRATO, 'modo retrato ignora as direções')
   ok(arteDaPeca({ ...quatro, tokenMode: 'ficha', imageUrl: RETRATO }, { rotation: 180 }).giro === 180, 'retrato continua girando')
+}
+
+// --- Marionete já em campo acompanha as direções postas depois na forja
+{
+  const dono = { id: 'k', tableId: 'm', name: 'Kankuro', modifiers: {}, proficiencyBonus: 2 } as unknown as Character
+  const base: PuppetSpec = { hp: 20, armorClass: 13, resistancePoints: 13, activationCost: 3, attacks: [], jutsus: [], tokenUrl: PNG, tokenMode: 'png' }
+  const antiga = buildPuppet({ owner: dono, ownerUid: 'u', puppetItemId: 'i1', name: 'Karasu', spec: base })!
+  const vistas = { direita: 'http://x/d.png', baixo: 'http://x/b.png', esquerda: 'http://x/e.png' }
+  const forja = { ...base, tokenVistas: vistas }
+  ok(arteDaPeca(arteDaMarionete(antiga, forja), { rotation: 90 }).url === 'http://x/d.png', 'marionete antiga usa a direita posta depois na forja')
+  ok(arteDaPeca(arteDaMarionete(antiga, forja), { rotation: 90 }).giro === 0, 'e não gira')
+  const propria = { ...antiga, tokenVistas: { direita: 'http://x/minha.png' } }
+  ok(arteDaPeca(arteDaMarionete(propria, forja), { rotation: 90 }).url === 'http://x/minha.png', 'direção mexida na própria marionete manda')
+  const outroPng = { ...antiga, tokenUrl: 'http://x/outro.png' }
+  ok(arteDaPeca(arteDaMarionete(outroPng, forja), { rotation: 90 }).url === 'http://x/outro.png', 'PNG trocado na marionete não pega direções de outro PNG')
+  const semPng = buildPuppet({ owner: dono, ownerUid: 'u', puppetItemId: 'i1', name: 'Karasu', spec: { ...base, tokenUrl: undefined, tokenMode: undefined } })!
+  ok(arteDaPeca(arteDaMarionete(semPng, forja), { rotation: 180 }).url === 'http://x/b.png', 'marionete que nasceu sem PNG pega o da forja com as direções')
+  const desligada = { ...semPng, tokenMode: 'ficha' as const }
+  ok(arteDaPeca(arteDaMarionete(desligada, forja)).recortado === false, 'mestre desligou o PNG dela: a forja não religa')
 }
 
 console.log('OK: checagens de arte das peças passaram')
