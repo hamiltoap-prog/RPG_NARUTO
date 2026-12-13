@@ -94,6 +94,31 @@ recortar um PNG recortado jogaria fora justamente o que o torna bom no mapa.
 Colar um link vazio desliga o PNG junto, e o botão só liga com link colado:
 modo ligado sem imagem só produziria uma peça invisível.
 
+### Quatro direções
+
+Arte de peça vista de cima costuma ter a pessoa *andando para algum lado*, e
+girar a imagem inteira deixa sombra, luz e rosto de cabeça para baixo. Por
+isso o PNG pode ter **até quatro imagens**, uma por direção:
+
+| Giro | Direção | Imagem |
+|---|---|---|
+| 0° | para cima | o PNG principal (`tokenUrl`) |
+| 90° | para a direita | `tokenVistas.direita` |
+| 180° | para baixo | `tokenVistas.baixo` |
+| 270° | para a esquerda | `tokenVistas.esquerda` |
+
+O botão **girar** da peça continua o mesmo (+90° por clique). O que muda é o
+desenho: se a direção para onde a peça ficou virada tem imagem própria, a tela
+mostra essa imagem **sem girar nada**; se não tem, mostra o PNG principal
+girado, como sempre foi. Dá para preencher só a direita, por exemplo, e deixar
+o resto girando.
+
+O mestre coloca as três imagens extras em **"+ imagens por direção"**, logo
+abaixo do link do PNG — na ficha ou em *Peças → Arte das peças*. As imagens
+de direção só valem com o PNG ligado: no modo retrato a peça gira o retrato.
+Clone herda as quatro do dono, e criatura do bestiário leva as dela para o
+NPC que nasce dela.
+
 ### Link do Google Drive
 
 O caminho natural de quem joga é subir a arte no Drive, clicar em

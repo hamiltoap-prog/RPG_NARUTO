@@ -26,6 +26,7 @@ import { useTableJutsus } from '../hooks/useTableJutsus'
 import { useTribosDaMesa } from '../hooks/useTribosDaMesa'
 import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
 import { AvisoDoDrive } from '../components/AvisoDoDrive'
+import { VistasDaPeca } from '../components/TokenArtEditor'
 import { SceneLibraryPanel, trocarDeCenaComEncontros } from '../components/SceneLibraryPanel'
 import { SoundBoard, SoundHost, useMesaDeSom } from '../components/TableSound'
 import { PainelDePecas, type AlvoDeColocar, type PedidoDePeca } from '../components/PainelDePecas'
@@ -104,6 +105,7 @@ import type {
   GameTable,
   Companion,
   TokenMode,
+  TokenVistas,
   NPC,
   Scene,
   SceneFog,
@@ -1353,7 +1355,7 @@ export function ScenePage() {
                         className={`h-full w-full object-contain ${t.temporary ? 'opacity-80' : ''}`}
                         style={{
                           filter: 'drop-shadow(0 3px 5px rgba(0,0,0,0.85))',
-                          transform: t.rotation ? `rotate(${t.rotation}deg)` : undefined,
+                          transform: arte.giro ? `rotate(${arte.giro}deg)` : undefined,
                         }}
                       />
                     </div>
@@ -1375,7 +1377,7 @@ export function ScenePage() {
                           alt={rotuloDe(t)}
                           draggable={false}
                           className="h-full w-full object-cover"
-                          style={{ transform: t.rotation ? `rotate(${t.rotation}deg)` : undefined }}
+                          style={{ transform: arte.giro ? `rotate(${arte.giro}deg)` : undefined }}
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center bg-[color:var(--surface-raised)] font-display text-white">
@@ -1947,14 +1949,14 @@ function ArteDasPecas({
   const [aberto, setAberto] = useState(false)
   const [rascunho, setRascunho] = useState<Record<string, string>>({})
 
-  type Linha = { ref: string; nome: string; ficha: { imageUrl?: string; tokenUrl?: string; tokenMode?: TokenMode } }
+  type Linha = { ref: string; nome: string; ficha: { imageUrl?: string; tokenUrl?: string; tokenMode?: TokenMode; tokenVistas?: TokenVistas } }
   const linhas: Linha[] = [
     ...characters.map((c) => ({ ref: `character:${c.id}`, nome: c.name + (c.isNPC ? ' (NPC)' : ''), ficha: c })),
     ...npcs.map((n) => ({ ref: `npc:${n.id}`, nome: n.name, ficha: n })),
     ...companions.map((c) => ({ ref: `companion:${c.id}`, nome: `${c.name} (de ${c.ownerName})`, ficha: c })),
   ]
 
-  async function gravar(ref: string, patch: { tokenUrl?: string; tokenMode?: TokenMode }) {
+  async function gravar(ref: string, patch: { tokenUrl?: string; tokenMode?: TokenMode; tokenVistas?: TokenVistas }) {
     const [kind, id] = ref.split(':')
     if (kind === 'character') await updateCharacterDirect(tableId, id, patch)
     else if (kind === 'npc') await updateNPC(tableId, id, patch)
@@ -2017,6 +2019,9 @@ function ArteDasPecas({
                     PNG
                   </Button>
                 </span>
+                <div className="basis-full">
+                  <VistasDaPeca ficha={l.ficha} onGravar={(patch) => gravar(l.ref, patch)} />
+                </div>
               </div>
             )
           })}

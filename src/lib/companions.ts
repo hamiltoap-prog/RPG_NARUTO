@@ -230,6 +230,7 @@ export function buildClones(input: BuildCloneInput): Companion[] {
     imageUrl: owner.imageUrl || undefined,
     tokenUrl: owner.tokenUrl,
     tokenMode: owner.tokenMode,
+    tokenVistas: owner.tokenVistas,
     notes: '',
     createdAt: Date.now(),
   }))

@@ -3,7 +3,7 @@ import { Button, Input } from './ui'
 import { AvisoDoDrive } from './AvisoDoDrive'
 import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
 import { modoDaPeca, podeUsarPng } from '../lib/tokenArt'
-import type { TokenArt, TokenMode } from '../types'
+import type { TokenArt, TokenMode, TokenVistas } from '../types'
 
 /**
  * O PNG de peça de uma ficha — só para o mestre.
@@ -19,7 +19,7 @@ export function TokenArtEditor({
   compacto = false,
 }: {
   ficha: TokenArt & { imageUrl?: string }
-  onGravar: (patch: { tokenUrl?: string; tokenMode?: TokenMode }) => Promise<void> | void
+  onGravar: (patch: { tokenUrl?: string; tokenMode?: TokenMode; tokenVistas?: TokenVistas }) => Promise<void> | void
   /** Na ficha o espaço é curto; no painel do mestre cabe a explicação. */
   compacto?: boolean
 }) {
@@ -56,11 +56,12 @@ export function TokenArtEditor({
       )}
       <Input
         value={valor}
-        placeholder="link do PNG sem fundo"
+        placeholder="link do PNG sem fundo (virado para cima)"
         className="text-[11px]"
         onChange={(e) => setRascunho(e.target.value)}
         onBlur={gravarLink}
       />
+      <VistasDaPeca ficha={ficha} onGravar={onGravar} />
       <div className="flex flex-wrap gap-1">
         <Button
           variant={modo === 'ficha' ? 'primary' : 'ghost'}
@@ -83,6 +84,74 @@ export function TokenArtEditor({
         </Button>
       </div>
       {ehLinkDoDrive(ficha.tokenUrl) && <AvisoDoDrive />}
+    </div>
+  )
+}
+
+const LADOS: { chave: keyof TokenVistas; rotulo: string }[] = [
+  { chave: 'direita', rotulo: 'virado para a direita (90°)' },
+  { chave: 'baixo', rotulo: 'virado para baixo (180°)' },
+  { chave: 'esquerda', rotulo: 'virado para a esquerda (270°)' },
+]
+
+/**
+ * As outras três imagens da peça, uma por direção. O PNG principal é a peça
+ * virada para cima; o botão de girar (90° por clique) troca para a imagem da
+ * direção nova. Direção sem imagem continua girando o PNG principal.
+ */
+export function VistasDaPeca({
+  ficha,
+  onGravar,
+}: {
+  ficha: TokenArt
+  onGravar: (patch: { tokenVistas: TokenVistas }) => Promise<void> | void
+}) {
+  const [aberto, setAberto] = useState(false)
+  const [rascunho, setRascunho] = useState<TokenVistas>({})
+  const quantas = LADOS.filter((l) => ficha.tokenVistas?.[l.chave]).length
+
+  function gravar(chave: keyof TokenVistas) {
+    const digitado = rascunho[chave]
+    if (digitado === undefined) return
+    const limpo = normalizeImageUrl(digitado) ?? ''
+    if (limpo === (ficha.tokenVistas?.[chave] ?? '')) return
+    const proximas: TokenVistas = { ...ficha.tokenVistas }
+    if (limpo) proximas[chave] = limpo
+    else delete proximas[chave]
+    setRascunho((p) => ({ ...p, [chave]: limpo }))
+    void onGravar({ tokenVistas: proximas })
+  }
+
+  if (!aberto) {
+    return (
+      <button className="self-start text-[11px] text-orange-400 hover:text-orange-200" onClick={() => setAberto(true)} data-abrir-vistas>
+        + imagens por direção ({quantas + (ficha.tokenUrl ? 1 : 0)} de 4)
+      </button>
+    )
+  }
+
+  return (
+    <div className="flex w-full flex-col gap-1 rounded-sm border border-[color:var(--line)] p-1.5" data-vistas-da-peca>
+      <p className="text-[10px] leading-relaxed text-orange-300/60">
+        O PNG de cima é a peça virada para cima. Cada clique em girar (90°) troca para a imagem da direção nova; sem
+        imagem, o PNG principal gira.
+      </p>
+      {LADOS.map((l) => (
+        <label key={l.chave} className="flex flex-col gap-0.5 text-[10px] text-orange-400/70">
+          {l.rotulo}
+          <Input
+            value={rascunho[l.chave] ?? ficha.tokenVistas?.[l.chave] ?? ''}
+            placeholder="link do PNG sem fundo"
+            className="text-[11px]"
+            onChange={(e) => setRascunho((p) => ({ ...p, [l.chave]: e.target.value }))}
+            onBlur={() => gravar(l.chave)}
+            data-vista={l.chave}
+          />
+        </label>
+      ))}
+      <button className="self-start text-[10px] text-orange-400/70 hover:text-white" onClick={() => setAberto(false)}>
+        fechar direções
+      </button>
     </div>
   )
 }

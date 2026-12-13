@@ -1,5 +1,5 @@
 import { normalizeImageUrl } from './imageUrl'
-import type { SceneToken, TokenArt, TokenMode } from '../types'
+import type { SceneToken, TokenArt, TokenMode, TokenVistas } from '../types'
 
 /**
  * Qual imagem a peça mostra no mapa.
@@ -19,6 +19,23 @@ export interface ArteDaPeca {
   url?: string
   /** PNG sem fundo: desenha inteiro, sem recorte redondo nem moldura. */
   recortado: boolean
+  /** Quanto girar a imagem na tela (graus). Zero quando a direção tem imagem própria. */
+  giro: number
+}
+
+export type Direcao = 'cima' | 'direita' | 'baixo' | 'esquerda'
+const DIRECOES: Direcao[] = ['cima', 'direita', 'baixo', 'esquerda']
+
+/** Para onde a peça aponta com este giro (passos de 90° no sentido do relógio). */
+export function direcaoDoGiro(rotation: number | undefined): Direcao {
+  const passos = Math.round((rotation ?? 0) / 90)
+  return DIRECOES[((passos % 4) + 4) % 4]
+}
+
+/** A imagem própria daquela direção, se o mestre deu uma. */
+function vistaDe(vistas: TokenVistas | undefined, d: Direcao): string | undefined {
+  if (d === 'cima') return undefined
+  return vistas?.[d]?.trim() || undefined
 }
 
 /** Ficha que pode virar peça: tem retrato e, talvez, PNG de peça. */
@@ -29,13 +46,20 @@ type ComArte = TokenArt & { imageUrl?: string }
  * retrato da ficha; e, para peça solta (cenário, armadilha, um capanga sem
  * ficha), o link que foi digitado na própria peça.
  */
-export function arteDaPeca(ficha: ComArte | undefined, token?: Pick<SceneToken, 'imageUrl'>): ArteDaPeca {
+export function arteDaPeca(ficha: ComArte | undefined, token?: Pick<SceneToken, 'imageUrl' | 'rotation'>): ArteDaPeca {
+  const giro = token?.rotation ?? 0
   // O link do Drive é traduzido na hora de desenhar, e não só na hora de
   // digitar: assim vale para o que já estava gravado e para o que entrou por
   // fora do app.
-  if (ficha?.tokenMode === 'png' && ficha.tokenUrl) return { url: normalizeImageUrl(ficha.tokenUrl), recortado: true }
+  if (ficha?.tokenMode === 'png' && ficha.tokenUrl) {
+    // Com imagem da direção para onde a peça aponta, troca a imagem e não
+    // gira; sem ela, o PNG principal gira, como sempre foi.
+    const propria = vistaDe(ficha.tokenVistas, direcaoDoGiro(giro))
+    if (propria) return { url: normalizeImageUrl(propria), recortado: true, giro: 0 }
+    return { url: normalizeImageUrl(ficha.tokenUrl), recortado: true, giro }
+  }
   const retrato = ficha?.imageUrl || token?.imageUrl
-  return { url: normalizeImageUrl(retrato), recortado: false }
+  return { url: normalizeImageUrl(retrato), recortado: false, giro }
 }
 
 /** O modo que vale hoje, com o padrão explícito. */

@@ -269,6 +269,7 @@ export interface Character {
   /** Peça no mapa: PNG sem fundo e qual imagem está valendo (só o mestre). */
   tokenUrl?: string
   tokenMode?: TokenMode
+  tokenVistas?: TokenVistas
   /**
    * Condições pegando na criatura, com o prazo de cada uma.
    *
@@ -387,6 +388,7 @@ export interface NPC {
   /** Peça no mapa — ver TokenArt. */
   tokenUrl?: string
   tokenMode?: TokenMode
+  tokenVistas?: TokenVistas
   /** Condições pegando na criatura — ver Character.conditions. */
   conditions?: ActiveCondition[]
   /** Enxame (ex.: insetos): a peça no mapa ganha o visual de enxame. */
@@ -502,6 +504,7 @@ export interface PuppetSpec {
   /** Peça no mapa — ver TokenArt. */
   tokenUrl?: string
   tokenMode?: TokenMode
+  tokenVistas?: TokenVistas
 }
 
 export type CompanionKind = 'clone' | 'summon' | 'puppet'
@@ -574,6 +577,7 @@ export interface Companion {
    */
   tokenUrl?: string
   tokenMode?: TokenMode
+  tokenVistas?: TokenVistas
   /** Condições pegando na ficha — ver Character.conditions. */
   conditions?: ActiveCondition[]
 }
@@ -732,10 +736,24 @@ export type TokenMode = 'ficha' | 'png'
 
 /** O que toda ficha que vira peça no mapa carrega de imagem. */
 export interface TokenArt {
-  /** PNG sem fundo, por link, para usar em cima do mapa. */
+  /** PNG sem fundo, por link, para usar em cima do mapa. É a peça virada
+   * para CIMA (giro 0°) e a reserva de qualquer direção sem imagem própria. */
   tokenUrl?: string
   /** Qual imagem está valendo na peça. Ausente = o retrato da ficha. */
   tokenMode?: TokenMode
+  /** Imagens por direção, para o botão de girar trocar a imagem em vez de rodar. */
+  tokenVistas?: TokenVistas
+}
+
+/**
+ * O PNG da peça visto de cada lado. O giro do mapa soma 90° no sentido do
+ * relógio: 0° = para cima (o `tokenUrl`), 90° = direita, 180° = baixo,
+ * 270° = esquerda. Direção sem imagem usa o PNG principal girado, como antes.
+ */
+export interface TokenVistas {
+  direita?: string
+  baixo?: string
+  esquerda?: string
 }
 
 export interface SceneToken {
@@ -1210,6 +1228,7 @@ export interface BestiaryEntry {
   /** Peça no mapa — ver TokenArt. */
   tokenUrl?: string
   tokenMode?: TokenMode
+  tokenVistas?: TokenVistas
 
   createdAt: number
 }

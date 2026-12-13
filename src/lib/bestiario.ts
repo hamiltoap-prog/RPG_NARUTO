@@ -113,6 +113,7 @@ export function npcDaCriatura(e: BestiaryEntry, tableId: string): Omit<NPC, 'id'
     level: e.level,
     tokenUrl: e.tokenUrl,
     tokenMode: e.tokenMode,
+    tokenVistas: e.tokenVistas,
     folder: e.folder,
     enxame: e.enxame,
   }
