@@ -7,7 +7,7 @@ import { listenBestiary, moverPasta } from '../lib/store'
 import { normalizeImageUrl } from '../lib/imageUrl'
 import { todasAsPastas } from '../lib/pastas'
 import { CREATURE_KIND_LABELS, CREATURE_SIZES, SCENE_TOKEN_LABELS } from '../types'
-import type { BestiaryEntry, Character, CreatureKind, NPC, SceneLibraryItem, SceneToken, SceneTokenKind } from '../types'
+import type { BestiaryEntry, Character, Companion, CreatureKind, NPC, SceneLibraryItem, SceneToken, SceneTokenKind } from '../types'
 import { Icone } from './Icone'
 
 /**
@@ -48,6 +48,7 @@ export function PainelDePecas({
   tokens,
   characters,
   npcs,
+  companions = [],
   library,
   now,
   colocar,
@@ -63,6 +64,8 @@ export function PainelDePecas({
   tokens: SceneToken[]
   characters: Character[]
   npcs: NPC[]
+  /** Clones, invocações e marionetes em campo: cada um com peça própria. */
+  companions?: Companion[]
   library: SceneLibraryItem[]
   now: number
   /** Entra no modo "clique no mapa para colocar". */
@@ -88,7 +91,11 @@ export function PainelDePecas({
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
 
-  const jogadores = characters.filter((c) => !c.isNPC && contem(c.name, termo))
+  // Clone, invocação e marionete aparecem logo abaixo do dono, com peça
+  // própria: o mestre põe, oculta e revela cada um sem mexer no dono.
+  const doDono = (id: string) => companions.filter((x) => x.ownerCharacterId === id && (contem(x.name, termo) || contem(x.ownerName, termo)))
+  const jogadores = characters.filter((c) => !c.isNPC && (contem(c.name, termo) || doDono(c.id).length > 0))
+  const semDono = companions.filter((x) => !jogadores.some((c) => c.id === x.ownerCharacterId) && (contem(x.name, termo) || contem(x.ownerName, termo)))
   const fichasNpc = characters.filter((c) => c.isNPC)
   type NpcItem = { tipo: 'ficha'; c: Character } | { tipo: 'npc'; n: NPC }
   const npcsItens: NpcItem[] = [
@@ -102,6 +109,7 @@ export function PainelDePecas({
   function nomeDaPeca(t: SceneToken) {
     if (t.refType === 'character') return characters.find((c) => c.id === t.refId)?.name ?? t.label
     if (t.refType === 'npc') return npcs.find((n) => n.id === t.refId)?.name ?? t.label
+    if (t.refType === 'companion') return companions.find((x) => x.id === t.refId)?.name ?? t.label
     return t.label
   }
 
@@ -109,7 +117,7 @@ export function PainelDePecas({
   const pecasDe = (refType: SceneToken['refType'], refId: string) => tokens.filter((t) => t.refType === refType && t.refId === refId)
 
   const contagem: Record<Aba, number> = {
-    jogadores: jogadores.length,
+    jogadores: jogadores.length + semDono.length,
     npcs: npcsItens.length,
     bestiario: bichos.length,
     soltas: pecasProntas.length,
@@ -155,6 +163,36 @@ export function PainelDePecas({
         )}
         {extra}
       </span>
+    )
+  }
+
+  /** Clone, invocação ou marionete, recuado sob o dono. */
+  function linhaDoCompanheiro(x: Companion) {
+    const tipo = x.kind === 'puppet' ? 'marionete' : x.kind === 'summon' ? 'invocação' : 'clone'
+    return (
+      <div key={x.id} className="ml-6" data-companheiro={x.name}>
+        <Linha imagem={x.imageUrl} nome={x.name} sub={`${tipo} de ${x.ownerName} · PV ${x.hp.current}/${x.hp.max}`}>
+          <Acoes
+            refType="companion"
+            refId={x.id}
+            peca={{
+              label: x.name,
+              kind: 'companion',
+              imageUrl: x.imageUrl,
+              refType: 'companion',
+              refId: x.id,
+              squares: x.kind === 'summon' ? quadradosDoTamanho(x.summonSize) : 1,
+              // Clone e invocação são da cena de agora; a marionete fica no retrato.
+              temporary: x.kind === 'puppet' ? undefined : true,
+            }}
+            extra={
+              <Link to={`/t/${tableCode}?ficha=${x.ownerCharacterId}`} className="text-[10px] text-orange-300 hover:text-white">
+                ficha
+              </Link>
+            }
+          />
+        </Linha>
+      </div>
     )
   }
 
@@ -209,9 +247,10 @@ export function PainelDePecas({
 
       {aba === 'jogadores' && (
         <Lista vazio={termo ? 'Nenhum jogador com esse nome.' : 'Nenhum jogador na mesa ainda.'}>
-          {jogadores.map((c) => {
+          {[
+            ...jogadores.flatMap((c) => {
             const lit = Boolean(c.lightUntil && c.lightUntil > now)
-            return (
+            return [
               <Linha key={c.id} imagem={c.imageUrl} nome={c.name} sub={`Nível ${c.level} · PV ${c.hp.current}/${c.hp.max}`}>
                 <Acoes
                   refType="character"
@@ -228,9 +267,12 @@ export function PainelDePecas({
                     </>
                   }
                 />
-              </Linha>
-            )
-          })}
+              </Linha>,
+              ...doDono(c.id).map((x) => linhaDoCompanheiro(x)),
+            ]
+            }),
+            ...semDono.map((x) => linhaDoCompanheiro(x)),
+          ]}
         </Lista>
       )}
 

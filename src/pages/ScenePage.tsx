@@ -241,7 +241,17 @@ export function ScenePage() {
       }),
     [tableId],
   )
-  useEffect(() => listenCompanions(tableId, setCompanions), [tableId])
+  // Sem saber se a lista já chegou, a faxina das peças temporárias apagava a
+  // peça de toda marionete/invocação ao abrir a tela (a lista começa vazia).
+  const [companionsProntos, setCompanionsProntos] = useState(false)
+  useEffect(
+    () =>
+      listenCompanions(tableId, (lista) => {
+        setCompanions(lista)
+        setCompanionsProntos(true)
+      }),
+    [tableId],
+  )
   useEffect(() => listenScenePings(tableId, setPings), [tableId])
 
   const isGM = Boolean(uid && table && table.gmUid === uid)
@@ -567,6 +577,7 @@ export function ScenePage() {
       squares,
       refType: partial.refType,
       refId: partial.refId,
+      temporary: partial.temporary,
       onBoard: opcoes.noMapa ?? false,
       oculta: opcoes.oculta || undefined,
     }
@@ -766,7 +777,7 @@ export function ScenePage() {
    * outros clientes recebem pelo snapshot.
    */
   useEffect(() => {
-    if (!isGM || !sceneState) return
+    if (!isGM || !sceneState || !companionsProntos) return
     const vivas = new Set(companions.map((c) => c.id))
     const sobrando = (sceneState.tokens ?? []).filter(
       (t) => t.refType === 'companion' && t.refId && !vivas.has(t.refId),
@@ -775,7 +786,7 @@ export function ScenePage() {
     // Pelo `saveScene`, que separa as ocultas: gravar a lista inteira direto
     // na cena mandaria as peças ocultas para a tela dos jogadores.
     void saveScene(tableId, { ...sceneState, tokens: (sceneState.tokens ?? []).filter((t) => !sobrando.includes(t)) })
-  }, [isGM, companions, sceneState, tableId])
+  }, [isGM, companions, companionsProntos, sceneState, tableId])
 
   // Bicho de encontro: ficha que chega a 0 PV some junto com a peça.
   useFaxinaDosEncontros(tableId, isGM, npcs)
@@ -1761,6 +1772,7 @@ function GMPanel({
           tokens={scene.tokens}
           characters={characters}
           npcs={npcsDasPecas}
+          companions={companions}
           library={library}
           now={now}
           colocar={colocar}

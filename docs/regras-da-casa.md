@@ -31,6 +31,21 @@ controlada por quem os criou, com peça ao lado da peça do dono no mapa.
 O clone que o manual descreve como incapaz de agir (`noActions`) entra em
 campo sem nenhuma dessas ações — ele ocupa espaço no mapa e nada mais.
 
+**A peça no mapa.** Cada clone, invocação ou marionete tem peça própria,
+separada da do dono:
+
+- nasce ao lado da peça do dono — também quando o dono está **oculto** (aí
+  ela nasce oculta, como ele). Sem o dono no mapa, vai para a bandeja;
+- no painel **Peças → Jogadores**, aparece logo abaixo do dono ("marionete de
+  Kankuro"), com as mesmas ações de qualquer peça: pôr no mapa (visível ou
+  oculta), bandeja, localizar, ocultar e revelar. Revelar a marionete não
+  revela o dono, e vice-versa. Se a peça foi tirada do mapa, é por ali que ela
+  volta;
+- clone e invocação valem só para a cena de agora: o retrato guardado na
+  biblioteca não leva a peça deles. A **marionete** é um objeto do dono: a
+  peça dela vai no retrato da cena guardada, e volta quando a cena é aberta
+  (se a marionete ainda estiver em campo; se saiu, a peça some sozinha).
+
 ---
 
 ## Quem pode ser alvo

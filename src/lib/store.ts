@@ -687,10 +687,15 @@ export async function addCompanionTokens(
   companions: readonly Companion[],
 ): Promise<number> {
   if (companions.length === 0) return 0
-  const snap = await getDoc(sceneDoc(tableId))
+  const [snap, snapOcultas] = await Promise.all([getDoc(sceneDoc(tableId)), getDoc(sceneOcultasDoc(tableId))])
   if (!snap.exists()) return 0
   const scene = snap.data() as Scene
-  const tokens = scene.tokens ?? []
+  const visiveis = scene.tokens ?? []
+  // A peça do dono pode estar oculta (o mestre montando a cena): mora no
+  // documento só do mestre, e antes disto o app achava que ele não estava no
+  // mapa — a marionete ia parar na bandeja sem ninguém ver.
+  const ocultas = snapOcultas.exists() ? ((snapOcultas.data().tokens ?? []) as SceneToken[]).map((t) => ({ ...t, oculta: true })) : []
+  const tokens = [...visiveis, ...ocultas]
   const dono = tokens.find((t) => t.refType === 'character' && t.refId === ownerCharacterId && t.onBoard !== false)
 
   const colunas = gridColumns(scene)
@@ -741,23 +746,41 @@ export async function addCompanionTokens(
     squares: tamanhos[i],
     refType: 'companion',
     refId: c.id,
-    temporary: true,
+    // Clone e invocação valem só para a cena de agora. A marionete é um
+    // objeto do dono: a peça dela fica no retrato da cena guardada.
+    temporary: c.kind === 'puppet' ? undefined : true,
     onBoard: Boolean(dono),
+    // Nasce como o dono: oculta se ele está oculto. Depois cada um se revela
+    // por conta própria.
+    oculta: dono?.oculta || undefined,
   }))
-  await saveSceneTokens(tableId, [...tokens, ...novas])
+  await gravarPecasDaCena(tableId, [...tokens, ...novas])
   return dono ? novas.length : 0
 }
 
 /** Tira do mapa as peças das fichas temporárias que sumiram. */
 export async function removeCompanionTokens(tableId: string, companionIds: readonly string[]) {
   if (companionIds.length === 0) return
-  const snap = await getDoc(sceneDoc(tableId))
+  const [snap, snapOcultas] = await Promise.all([getDoc(sceneDoc(tableId)), getDoc(sceneOcultasDoc(tableId))])
   if (!snap.exists()) return
-  const scene = snap.data() as Scene
-  const tokens = scene.tokens ?? []
+  const ocultas = snapOcultas.exists() ? ((snapOcultas.data().tokens ?? []) as SceneToken[]).map((t) => ({ ...t, oculta: true })) : []
+  const tokens = [...((snap.data() as Scene).tokens ?? []), ...ocultas]
   const restantes = tokens.filter((t) => !(t.refType === 'companion' && t.refId && companionIds.includes(t.refId)))
   if (restantes.length === tokens.length) return
-  await saveSceneTokens(tableId, restantes)
+  await gravarPecasDaCena(tableId, restantes)
+}
+
+/**
+ * Grava só as peças da cena (a lista inteira, visíveis e ocultas), separando
+ * as ocultas no documento do mestre — como o `saveScene`, sem mexer no resto.
+ */
+async function gravarPecasDaCena(tableId: string, tokens: SceneToken[]) {
+  const ocultas = tokens.filter((t) => t.oculta)
+  const lote = writeBatch(requireDb())
+  lote.update(sceneDoc(tableId), { tokens: tokens.filter((t) => !t.oculta).map(stripUndefined), updatedAt: Date.now() })
+  ultimasOcultasGravadas.set(tableId, JSON.stringify(ocultas))
+  lote.set(sceneOcultasDoc(tableId), stripUndefined({ tokens: ocultas, updatedAt: Date.now() }))
+  await lote.commit()
 }
 
 export function listenCompanions(tableId: string, cb: (list: Companion[]) => void) {
