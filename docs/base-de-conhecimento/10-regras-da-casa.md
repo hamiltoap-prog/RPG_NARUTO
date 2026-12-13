@@ -1,7 +1,7 @@
 # Regras da casa
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Decisões da mesa que mudam ou completam o manual. Valem mais que o manual.
-> Gerado em 12/12/2026 a partir de: docs/regras-da-casa.md, docs/rules/00-observacoes.md.
+> Gerado em 13/12/2026 a partir de: docs/regras-da-casa.md, docs/rules/00-observacoes.md.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 O manual (`docs/rules/`) é o texto-fonte. Este arquivo guarda o que a mesa

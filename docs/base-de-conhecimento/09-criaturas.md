@@ -1,7 +1,7 @@
 # Criaturas, bestiário e encontros
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Bichos, tribos de invocação, ranks de criatura e como o app cria e sorteia encontros.
-> Gerado em 12/12/2026 a partir de: docs/regras-da-casa.md, src/data/faunaDaCasa.ts, src/data/progressaoDasTribos.ts.
+> Gerado em 13/12/2026 a partir de: docs/regras-da-casa.md, src/data/faunaDaCasa.ts, src/data/progressaoDasTribos.ts.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 # Regras da casa sobre criaturas
@@ -89,7 +89,8 @@ Na tela de jogo, o mestre tem a aba **Encontro**.
 - **Bando:** quanto mais forte o rank, menor o bando. Rank C vem com ¾ do bando, B com metade, A com um terço, e S é sempre um bicho só. A maioria vem no rank pedido. Alguns vêm um abaixo, e num bando de 3 ou mais às vezes há um **alfa** um rank acima.
 - **Antes de pôr no mapa**, o mestre pode subir ou descer o rank de cada bicho, tirar um ou pôr mais um.
 - **Pôr no mapa (oculto):** cada bicho vira uma ficha completa, feita pela criação rápida, com jutsus quando o rank permite. As peças entram ocultas a uns 3 quadrados do grupo, sem cobrir ninguém e no tamanho certo. Os jogadores não veem nada até o mestre revelar.
-- **Onde jogar com eles:** o bloco **Encontro em andamento** aparece na aba Encontro da tela de jogo e no topo da aba NPCs do painel. Tem uma aba por bicho, com PV, e a ficha jogável aberta. Os bichos do encontro não entram na lista geral nem nas pastas de NPCs.
+- **Onde jogar com eles:** o bloco **Encontro em andamento** aparece na aba Encontro da tela de jogo e na aba **Encontros** da página das fichas. Tem uma aba por bicho, com PV, e a ficha jogável aberta. Os bichos do encontro não entram na aba NPCs (nem na lista, nem nas pastas, nem na contagem).
+- **Aba Encontros (página das fichas):** em cima, o encontro da cena aberta na tela de jogo, com o nome dela. Embaixo, **Encontros guardados em outras cenas**, um bloco por cena, com quem está lá; "ver fichas" abre as fichas jogáveis e "dispensar" encerra aquele encontro. Ver *Encontros por cena*, na Biblioteca de cenas.
 - **Revelar:** "revelar este" e "revelar todos", na tela de jogo, mostram a peça e a ficha ao grupo de uma vez.
 - **Fichas temporárias:** o bicho que chega a 0 PV some junto com a peça. **Dispensar encontro** tira os que sobraram.
 

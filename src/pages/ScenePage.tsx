@@ -74,6 +74,7 @@ import {
 import {
   addScenePing,
   addSceneLibraryItem,
+  mudarCenaDosEncontros,
   cleanupOldPings,
   createNPC,
   updateSceneLibraryItem,
@@ -92,6 +93,7 @@ import {
   updateNPC,
   updateTable,
 } from '../lib/store'
+import { chaveDaCena, encontrosDaCena, pecasDoRetrato } from '../lib/cenasDosEncontros'
 import { DEFAULT_STAGE_ASPECT, PING_LIFETIME_MS } from '../types'
 import type {
   Character,
@@ -625,7 +627,7 @@ export function ScenePage() {
         const nome = varios ? f.name.replace(' (', ` ${i + 1} (`) : f.name
         const nomeFinal = ind.alfa ? nome.replace(' (', ' alfa (') : nome
         const entry = { ...f, name: nomeFinal, id: '', tableId, createdAt: Date.now() }
-        const npc = await createNPC(tableId, { ...npcDaCriatura(entry, tableId), visible: false, folder: 'Encontros', encontro: true })
+        const npc = await createNPC(tableId, { ...npcDaCriatura(entry, tableId), visible: false, folder: 'Encontros', encontro: true, cenaId: chaveDaCena(sceneRef.current) })
         return { npc, squares: quadradosDoTamanho(f.size), imageUrl: f.imageUrl }
       }),
     )
@@ -661,6 +663,7 @@ export function ScenePage() {
           visible: false,
           folder: 'Encontros',
           encontro: true,
+          cenaId: chaveDaCena(sceneRef.current),
           postura: enc.postura,
           ficaNaMesa: fica,
         })
@@ -1011,7 +1014,7 @@ export function ScenePage() {
         <Card className="z-10 flex max-h-[45vh] shrink-0 flex-col gap-3 overflow-y-auto rounded-none border-x-0 p-3 sm:max-h-[60vh]">
           <EncontroEmAndamento
             table={table}
-            bichos={npcs.filter((n) => n.encontro)}
+            bichos={encontrosDaCena(npcs, scene)}
             mesa={{ characters, npcs, companions }}
             scene={scene}
             onResolveNow={(cast) => resolverCast(table, cast, { characters, npcs, companions }, table.gmName).then(() => undefined)}
@@ -1022,7 +1025,7 @@ export function ScenePage() {
             prefs={{ ...PREFERENCIAS_PADRAO, ...scene.encontro }}
             onPrefs={(p) => persist({ ...sceneRef.current, encontro: p })}
             niveis={characters.filter((c) => !c.isNPC).map((c) => c.level)}
-            emAndamento={npcs.filter((n) => n.encontro).length}
+            emAndamento={encontrosDaCena(npcs, scene).length}
             onPorNoMapa={porEncontroNoMapa}
             onPorGenteNoMapa={porGenteNoMapa}
           />
@@ -1367,6 +1370,10 @@ function GMPanel({
   bandeja: (alvo: AlvoDeColocar) => void
   localizar: (id: string) => void
 }) {
+  // Encontro guardado em outra cena não aparece entre as peças: ele volta
+  // sozinho quando a cena dele for aberta (ver lib/cenasDosEncontros).
+  const encontrosDaqui = new Set(encontrosDaCena(npcs, scene).map((n) => n.id))
+  const npcsDasPecas = npcs.filter((n) => !n.encontro || encontrosDaqui.has(n.id))
   const [mapUrl, setMapUrl] = useState(scene.backgroundUrl)
   const [libLabel, setLibLabel] = useState('')
   const [libFolder, setLibFolder] = useState('')
@@ -1395,7 +1402,9 @@ function GMPanel({
       timeOfDay: scene.timeOfDay,
       locationLit: scene.locationLit,
       fog: scene.fog,
-      tokens: scene.tokens.filter((t) => !t.temporary),
+      // Sem as peças de encontro: quem guarda o encontro é a ficha (ver
+      // lib/cenasDosEncontros), senão o bicho morto voltava ao abrir a cena.
+      tokens: pecasDoRetrato(scene.tokens),
     }
   }
 
@@ -1534,6 +1543,8 @@ function GMPanel({
                     // Guardou: a cena em jogo passa a ser ESTA entrada, para o
                     // próximo ajuste já poder gravar por cima.
                     persist({ ...scene, fromLibraryId: item.id })
+                    // O encontro que está no mapa passa a ser desta cena nova.
+                    await mudarCenaDosEncontros(tableId, encontrosDaCena(npcs, scene).map((n) => n.id), item.id)
                     setLibLabel('')
                     avisar(`"${item.label}" guardada${item.folder ? ` em ${mostrarCaminho(item.folder)}` : ''}.`)
                   }}
@@ -1703,7 +1714,7 @@ function GMPanel({
           tableCode={tableId}
           tokens={scene.tokens}
           characters={characters}
-          npcs={npcs}
+          npcs={npcsDasPecas}
           library={library}
           now={now}
           colocar={colocar}
@@ -1716,7 +1727,7 @@ function GMPanel({
         />
       )}
       {panel === 'biblioteca' && (
-        <SceneLibraryPanel tableId={tableId} library={library} scene={scene} persist={persist} addToken={addToken} show={historiaNoAr} />
+        <SceneLibraryPanel tableId={tableId} library={library} scene={scene} npcs={npcs} persist={persist} addToken={addToken} show={historiaNoAr} />
       )}
     </Card>
   )

@@ -1,7 +1,7 @@
 # Leia primeiro: índice, prioridade das regras e glossário
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Comece por aqui.
-> Gerado em 12/12/2026 a partir de: todos os arquivos desta pasta.
+> Gerado em 13/12/2026 a partir de: todos os arquivos desta pasta.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ## O que é este jogo

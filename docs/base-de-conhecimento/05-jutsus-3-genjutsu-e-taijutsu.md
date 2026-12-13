@@ -1,7 +1,7 @@
 # Jutsus (parte 3): Genjutsu e Taijutsu
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Ilusões e técnicas corporais.
-> Gerado em 12/12/2026 a partir de: docs/rules/04-jutsus.md.
+> Gerado em 13/12/2026 a partir de: docs/rules/04-jutsus.md.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ### Genjutsu

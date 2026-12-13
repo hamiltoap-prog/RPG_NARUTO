@@ -1,7 +1,7 @@
 # Combate e condições
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Como uma luta funciona, do começo ao fim.
-> Gerado em 12/12/2026 a partir de: docs/rules/05-combate.md, src/data/conditions.ts.
+> Gerado em 13/12/2026 a partir de: docs/rules/05-combate.md, src/data/conditions.ts.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ## Combate

@@ -396,6 +396,14 @@ export interface NPC {
    * encontro.
    */
   encontro?: boolean
+  /**
+   * Cena a que o encontro pertence: o id do item da biblioteca, ou
+   * `'avulsa'` para a cena que ainda não foi guardada. Ver lib/cenasDosEncontros.
+   */
+  cenaId?: string
+  /** A peça do encontro, guardada quando o mestre troca de cena: volta igual
+   * (lugar, oculta ou revelada) quando a cena é aberta de novo. */
+  pecaGuardada?: SceneToken
   /** Gente do encontro: como chegou (amigável, neutra ou hostil). */
   postura?: 'amigavel' | 'neutro' | 'hostil'
   /** Gente do encontro que mora ali (perto de uma vila): quando o encontro

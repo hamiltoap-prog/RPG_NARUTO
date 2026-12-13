@@ -4,6 +4,7 @@ import { CriaturaEmJogo } from './CriaturaEmJogo'
 import type { MesaViva } from './JutsuCastPanel'
 import { arteDaPeca } from '../lib/tokenArt'
 import { encerrarBichosDoEncontro, marcarFicaNaMesa } from '../lib/store'
+import { quemFicaNaMesa } from '../lib/cenasDosEncontros'
 import { pastaPelaNota } from '../lib/genteComum'
 import { NOME_DA_POSTURA } from '../data/genteComum'
 import type { GameTable, JutsuCast, NPC, Scene } from '../types'
@@ -23,6 +24,7 @@ export function EncontroEmAndamento({
   onResolveNow,
   ocultos,
   onRevelar,
+  titulo = 'Encontro em andamento',
 }: {
   table: GameTable
   /** Os NPCs do encontro (`encontro: true`). */
@@ -34,6 +36,8 @@ export function EncontroEmAndamento({
   ocultos?: ReadonlySet<string>
   /** Revela a peça (e a ficha) desses bichos ao grupo. */
   onRevelar?: (npcIds: string[]) => void
+  /** O começo do título do bloco (o encontro guardado em outra cena não está "em andamento"). */
+  titulo?: string
 }) {
   const [abertoId, setAbertoId] = useState<string | null>(null)
   const [dispensando, setDispensando] = useState(false)
@@ -41,14 +45,14 @@ export function EncontroEmAndamento({
   const aberto = bichos.find((b) => b.id === abertoId) ?? bichos[0]
   const temGente = bichos.some((b) => b.postura)
   // Gente que mora ali (perto da vila) e está viva: a ficha fica quando o encontro acabar.
-  const ficam = Object.fromEntries(bichos.filter((b) => b.ficaNaMesa && b.hp.current > 0).map((b) => [b.id, b.ficaNaMesa!]))
+  const ficam = quemFicaNaMesa(bichos)
   const quemFica = bichos.filter((b) => ficam[b.id]).map((b) => b.name.replace(/\s*\(.*\)$/, ''))
 
   return (
     <div className="flex flex-col gap-2" data-encontro-ativo>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionTitle>
-          Encontro em andamento — {bichos.length} {temGente ? (bichos.length > 1 ? 'participantes' : 'participante') : 'bicho(s)'}
+          {titulo} — {bichos.length} {temGente ? (bichos.length > 1 ? 'participantes' : 'participante') : 'bicho(s)'}
         </SectionTitle>
         <div className="flex flex-wrap gap-1.5">
         {onRevelar && ocultos && bichos.some((b) => ocultos.has(b.id)) && (

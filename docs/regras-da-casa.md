@@ -252,7 +252,30 @@ giro.
 
 Guardar um encontro guarda a cena inteira, não só a imagem: enquadramento,
 grade, luz, névoa e as peças em jogo. Clone e invocação ficam de fora do
-retrato — carregar a cena depois não ressuscita ninguém.
+retrato — carregar a cena depois não ressuscita ninguém. As peças de encontro
+também ficam de fora: o encontro é guardado nas fichas dele (abaixo).
+
+**Encontros por cena.** Cada encontro pertence à cena em que foi sorteado
+(`NPC.cenaId`, o id do item da biblioteca; `lib/cenasDosEncontros.ts`). Assim o
+mestre prepara a caverna com os bichos escondidos e a estrada com o bando de
+salteadores, cada um na sua cena, e não se perde na hora de mestrar:
+
+- o botão **Encontro** da tela de jogo mostra só o encontro da cena aberta;
+- abrir outra cena pela biblioteca guarda o encontro da que sai (a peça vai
+  para a ficha, `NPC.pecaGuardada`, e a ficha fica oculta para os jogadores) e
+  traz de volta o encontro da que entra — no mesmo lugar, oculto ou revelado
+  como estava, com o PV de quando saiu;
+- bicho que morreu ou encontro dispensado não volta: quem diz o que existe é a
+  ficha, não o retrato da cena;
+- encontro guardado em outra cena não aparece entre as peças do mestre;
+- **Guardar como nova** leva o encontro que está no mapa para a cena nova; o
+  que está no mapa é sempre da cena aberta, mesmo depois de trocar o fundo;
+- cena **avulsa** (fora da biblioteca) não tem onde guardar: ao abrir outra
+  cena, o app avisa e o encontro é dispensado (quem mora ali fica na mesa).
+  Para voltar a ele depois, guarde a cena antes;
+- remover uma cena da biblioteca dispensa o encontro guardado nela (com aviso);
+- encontros de antes desta regra, sem cena marcada, valem para a cena aberta
+  e ganham a marca na primeira troca.
 
 **Gravar por cima.** A cena em jogo lembra de qual item da biblioteca veio
 (`Scene.fromLibraryId`), então mexer no enquadramento de um mapa guardado não
@@ -813,7 +836,8 @@ Na tela de jogo, o mestre tem a aba **Encontro**.
 - **Bando:** quanto mais forte o rank, menor o bando. Rank C vem com ¾ do bando, B com metade, A com um terço, e S é sempre um bicho só. A maioria vem no rank pedido. Alguns vêm um abaixo, e num bando de 3 ou mais às vezes há um **alfa** um rank acima.
 - **Antes de pôr no mapa**, o mestre pode subir ou descer o rank de cada bicho, tirar um ou pôr mais um.
 - **Pôr no mapa (oculto):** cada bicho vira uma ficha completa, feita pela criação rápida, com jutsus quando o rank permite. As peças entram ocultas a uns 3 quadrados do grupo, sem cobrir ninguém e no tamanho certo. Os jogadores não veem nada até o mestre revelar.
-- **Onde jogar com eles:** o bloco **Encontro em andamento** aparece na aba Encontro da tela de jogo e no topo da aba NPCs do painel. Tem uma aba por bicho, com PV, e a ficha jogável aberta. Os bichos do encontro não entram na lista geral nem nas pastas de NPCs.
+- **Onde jogar com eles:** o bloco **Encontro em andamento** aparece na aba Encontro da tela de jogo e na aba **Encontros** da página das fichas. Tem uma aba por bicho, com PV, e a ficha jogável aberta. Os bichos do encontro não entram na aba NPCs (nem na lista, nem nas pastas, nem na contagem).
+- **Aba Encontros (página das fichas):** em cima, o encontro da cena aberta na tela de jogo, com o nome dela. Embaixo, **Encontros guardados em outras cenas**, um bloco por cena, com quem está lá; "ver fichas" abre as fichas jogáveis e "dispensar" encerra aquele encontro. Ver *Encontros por cena*, na Biblioteca de cenas.
 - **Revelar:** "revelar este" e "revelar todos", na tela de jogo, mostram a peça e a ficha ao grupo de uma vez.
 - **Fichas temporárias:** o bicho que chega a 0 PV some junto com a peça. **Dispensar encontro** tira os que sobraram.
 

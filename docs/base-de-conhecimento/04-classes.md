@@ -1,7 +1,7 @@
 # Classes
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). As 8 classes, com a progressão nível a nível.
-> Gerado em 12/12/2026 a partir de: docs/rules/03-classes.md, src/data/classes.ts.
+> Gerado em 13/12/2026 a partir de: docs/rules/03-classes.md, src/data/classes.ts.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ## Classes

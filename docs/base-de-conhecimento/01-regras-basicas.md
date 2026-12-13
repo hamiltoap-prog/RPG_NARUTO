@@ -1,7 +1,7 @@
 # Regras básicas
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Atributos, testes, perícias, Pontos de Resistência, vantagem, condições, talentos e progressão.
-> Gerado em 12/12/2026 a partir de: docs/rules/01-atributos.md, 08-pericias.md, 09-outras-mecanicas.md, 06-progressao.md.
+> Gerado em 13/12/2026 a partir de: docs/rules/01-atributos.md, 08-pericias.md, 09-outras-mecanicas.md, 06-progressao.md.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ## Atributos

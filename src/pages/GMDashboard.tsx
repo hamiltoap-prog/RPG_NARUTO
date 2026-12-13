@@ -1,6 +1,6 @@
 import { PainelDoBingoBook } from '../components/bingo/PainelDoBingoBook'
 import { useFaxinaDosEncontros } from '../hooks/useFaxinaDosEncontros'
-import { EncontroEmAndamento } from '../components/EncontroEmAndamento'
+import { EncontrosDaMesa } from '../components/EncontrosDaMesa'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CombatTracker } from '../components/CombatTracker'
@@ -50,7 +50,7 @@ import { PainelDeTestes } from '../components/chamadas/PainelDeTestes'
 import { AtalhosDaMesa } from '../components/AtalhosDaMesa'
 import { Icone } from '../components/Icone'
 
-type Tab = 'personagens' | 'combate' | 'npcs' | 'ia' | 'bestiario' | 'gente' | 'bingo' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'testes' | 'pedidos' | 'config'
+type Tab = 'personagens' | 'combate' | 'npcs' | 'encontros' | 'ia' | 'bestiario' | 'gente' | 'bingo' | 'clas' | 'jutsus' | 'loja' | 'som' | 'sobrevivencia' | 'missoes' | 'rolagens' | 'testes' | 'pedidos' | 'config'
 
 export function GMDashboard({ table }: { table: GameTable }) {
   const [characters, setCharacters] = useState<Character[]>([])
@@ -106,7 +106,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
   // com os adversários.
   const jogadores = characters.filter((c) => !c.isNPC)
   const fichasDeNPC = characters.filter((c) => c.isNPC)
-  // Bichos de encontro são temporários: ficam no bloco do encontro, fora da
+  // Bichos de encontro são temporários: moram na aba Encontros, fora da
   // biblioteca de NPCs (e das pastas), para não bagunçar.
   const bichosDoEncontro = npcs.filter((n) => n.encontro)
   const npcsDaMesa = npcs.filter((n) => !n.encontro)
@@ -174,7 +174,8 @@ export function GMDashboard({ table }: { table: GameTable }) {
           [
             ['personagens', `Personagens (${jogadores.length})`],
             ['combate', 'Combate'],
-            ['npcs', `NPCs (${npcs.length + fichasDeNPC.length})`],
+            ['npcs', `NPCs (${npcsDaMesa.length + fichasDeNPC.length})`],
+            ['encontros', `Encontros (${bichosDoEncontro.length})`],
             ['ia', 'Criar com IA'],
             ['bestiario', 'Bestiário'],
             ['gente', 'Gente comum'],
@@ -253,25 +254,12 @@ export function GMDashboard({ table }: { table: GameTable }) {
 
       {tab === 'combate' && <CombatTracker table={table} characters={characters} npcs={npcs} companions={companions} />}
 
+      {tab === 'encontros' && <EncontrosDaMesa table={table} npcs={npcs} characters={characters} companions={companions} scene={scene} />}
+
       {tab === 'npcs' && (
         <div className="flex flex-col gap-3">
           {/* Jogar com a criatura vem antes de editá-la: no meio da cena o
               mestre quer agir com ela, não mexer nos números dela. */}
-          {/* Encontro sorteado: primeiro de tudo, com a ficha aberta. */}
-          {bichosDoEncontro.length > 0 && (
-            <div className="plaque flex flex-col gap-2 rounded-lg p-3">
-              <EncontroEmAndamento
-                table={table}
-                bichos={bichosDoEncontro}
-                mesa={{ characters, npcs, companions }}
-                scene={scene}
-                onResolveNow={(cast) =>
-                  resolverCast(table, cast, { characters, npcs, companions }, table.gmName).then(() => undefined)
-                }
-              />
-            </div>
-          )}
-
           {npcsDaMesa.length > 0 && (
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">

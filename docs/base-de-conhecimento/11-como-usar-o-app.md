@@ -1,7 +1,7 @@
 # Como usar o app (Mesa Ninja)
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Onde fica cada coisa e como funciona, para o mestre e para os jogadores.
-> Gerado em 12/12/2026 a partir de: docs/regras-da-casa.md.
+> Gerado em 13/12/2026 a partir de: docs/regras-da-casa.md.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ## Visão geral
@@ -111,7 +111,30 @@ giro.
 
 Guardar um encontro guarda a cena inteira, não só a imagem: enquadramento,
 grade, luz, névoa e as peças em jogo. Clone e invocação ficam de fora do
-retrato — carregar a cena depois não ressuscita ninguém.
+retrato — carregar a cena depois não ressuscita ninguém. As peças de encontro
+também ficam de fora: o encontro é guardado nas fichas dele (abaixo).
+
+**Encontros por cena.** Cada encontro pertence à cena em que foi sorteado
+(`NPC.cenaId`, o id do item da biblioteca; `lib/cenasDosEncontros.ts`). Assim o
+mestre prepara a caverna com os bichos escondidos e a estrada com o bando de
+salteadores, cada um na sua cena, e não se perde na hora de mestrar:
+
+- o botão **Encontro** da tela de jogo mostra só o encontro da cena aberta;
+- abrir outra cena pela biblioteca guarda o encontro da que sai (a peça vai
+  para a ficha, `NPC.pecaGuardada`, e a ficha fica oculta para os jogadores) e
+  traz de volta o encontro da que entra — no mesmo lugar, oculto ou revelado
+  como estava, com o PV de quando saiu;
+- bicho que morreu ou encontro dispensado não volta: quem diz o que existe é a
+  ficha, não o retrato da cena;
+- encontro guardado em outra cena não aparece entre as peças do mestre;
+- **Guardar como nova** leva o encontro que está no mapa para a cena nova; o
+  que está no mapa é sempre da cena aberta, mesmo depois de trocar o fundo;
+- cena **avulsa** (fora da biblioteca) não tem onde guardar: ao abrir outra
+  cena, o app avisa e o encontro é dispensado (quem mora ali fica na mesa).
+  Para voltar a ele depois, guarde a cena antes;
+- remover uma cena da biblioteca dispensa o encontro guardado nela (com aviso);
+- encontros de antes desta regra, sem cena marcada, valem para a cena aberta
+  e ganham a marca na primeira troca.
 
 **Gravar por cima.** A cena em jogo lembra de qual item da biblioteca veio
 (`Scene.fromLibraryId`), então mexer no enquadramento de um mapa guardado não

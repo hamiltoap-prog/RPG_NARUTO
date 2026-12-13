@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react'
 import { Badge, Button, Input, SectionTitle, TabChip } from './ui'
 import { ArvoreDePastas, SelectDePasta } from './Pastas'
 import { EditorDeHistoria, apresentarHistoria } from './ModoHistoria'
-import { deleteSceneLibraryItem, moverParaPasta, moverPasta, updateSceneAudio, updateSceneLibraryItem } from '../lib/store'
+import { deleteSceneLibraryItem, encerrarBichosDoEncontro, moverParaPasta, moverPasta, trocarEncontrosDeCena, updateSceneAudio, updateSceneLibraryItem } from '../lib/store'
+import { CENA_AVULSA, chaveDaCena, encontrosDaCena, quemFicaNaMesa, trocaDeCena } from '../lib/cenasDosEncontros'
 import { somAoAbrir } from '../lib/audioPlan'
 import { normalizeImageUrl } from '../lib/imageUrl'
 import { todasAsPastas } from '../lib/pastas'
-import type { Scene, SceneLibraryItem, SceneToken, SceneTokenKind, StoryShow } from '../types'
+import type { NPC, Scene, SceneLibraryItem, SceneToken, SceneTokenKind, StoryShow } from '../types'
 
 type Filtro = 'tudo' | 'map' | 'story' | 'token'
 const ROTULO_DO_TIPO: Record<SceneLibraryItem['kind'], string> = { map: 'cena', token: 'peça', story: 'história' }
@@ -28,6 +29,7 @@ export function SceneLibraryPanel({
   tableId,
   library,
   scene,
+  npcs,
   persist,
   addToken,
   show = null,
@@ -36,6 +38,8 @@ export function SceneLibraryPanel({
   tableId: string
   library: SceneLibraryItem[]
   scene: Scene
+  /** As fichas da mesa: os encontros de cada cena moram nelas (ver lib/cenasDosEncontros). */
+  npcs: NPC[]
   persist: (s: Scene) => void
   addToken: (t: Partial<SceneToken> & { label: string; kind: SceneTokenKind }) => void
 }) {
@@ -49,16 +53,37 @@ export function SceneLibraryPanel({
   const visiveis = filtro === 'tudo' ? library : library.filter((i) => i.kind === filtro)
   const contar = (k: Filtro) => (k === 'tudo' ? library.length : library.filter((i) => i.kind === k).length)
 
-  /** Abre a cena guardada e lembra de onde ela veio, para poder gravar por cima. */
-  function abrir(item: SceneLibraryItem) {
+  /**
+   * Abre a cena guardada e lembra de onde ela veio, para poder gravar por cima.
+   *
+   * Os encontros vão junto: os da cena que sai ficam guardados nela, e os
+   * que o mestre deixou preparados na cena que entra voltam ao mapa, no mesmo
+   * lugar e ocultos ou revelados como estavam.
+   */
+  async function abrir(item: SceneLibraryItem) {
+    const daqui = encontrosDaCena(npcs, scene)
+    let fichas = npcs
+    if (daqui.length > 0 && chaveDaCena(scene) === CENA_AVULSA) {
+      // Cena que não está na biblioteca não tem onde guardar o encontro.
+      const ok = window.confirm(
+        `A cena aberta não está guardada na biblioteca, então o encontro dela (${daqui.length} ${daqui.length > 1 ? 'fichas' : 'ficha'}) será dispensado ao trocar de cena. ` +
+          'Para voltar a ele depois, cancele e guarde a cena antes. Abrir mesmo assim?',
+      )
+      if (!ok) return
+      await encerrarBichosDoEncontro(tableId, daqui.map((n) => n.id), quemFicaNaMesa(daqui))
+      const foram = new Set(daqui.map((n) => n.id))
+      fichas = npcs.filter((n) => !foram.has(n.id))
+    }
     // A cena volta com o som que tinha quando foi guardada.
     const som = somAoAbrir(item.audio)
     if (som) void updateSceneAudio(tableId, som)
     const s = item.snapshot
+    // Item antigo, de quando a biblioteca só guardava a imagem: troca o mapa
+    // e deixa o resto da cena como está (menos os encontros, que são da cena).
+    const troca = trocaDeCena(scene, item.id, s ? s.tokens : scene.tokens, fichas)
+    await trocarEncontrosDeCena(tableId, troca)
     if (!s) {
-      // Item antigo, de quando a biblioteca só guardava a imagem: troca o mapa
-      // e deixa o resto da cena como está.
-      persist({ ...scene, backgroundUrl: item.imageUrl ?? '', fromLibraryId: item.id })
+      persist({ ...scene, backgroundUrl: item.imageUrl ?? '', tokens: troca.tokens, fromLibraryId: item.id })
       return
     }
     persist({
@@ -70,7 +95,7 @@ export function SceneLibraryPanel({
       timeOfDay: s.timeOfDay,
       locationLit: s.locationLit,
       fog: s.fog,
-      tokens: s.tokens,
+      tokens: troca.tokens,
       fromLibraryId: item.id,
     })
   }
@@ -135,7 +160,7 @@ export function SceneLibraryPanel({
         {noAr && <Badge tone="good">no ar</Badge>}
 
         {item.kind === 'map' && (
-          <Button variant="secondary" className="px-2 py-0.5 text-[11px]" onClick={() => abrir(item)}>
+          <Button variant="secondary" className="px-2 py-0.5 text-[11px]" onClick={() => void abrir(item)}>
             {item.snapshot ? 'abrir cena' : 'usar mapa'}
           </Button>
         )}
@@ -175,8 +200,13 @@ export function SceneLibraryPanel({
         <button
           className="shrink-0 text-[11px] text-red-400 hover:text-red-200"
           onClick={async () => {
-            if (!window.confirm(`Remover "${item.label}" da biblioteca?`)) return
+            // Encontro guardado nesta cena (e fora do mapa agora) não teria mais para onde voltar.
+            const noMapa = new Set(encontrosDaCena(npcs, scene).map((n) => n.id))
+            const guardados = npcs.filter((n) => n.encontro && n.cenaId === item.id && !noMapa.has(n.id))
+            const aviso = guardados.length > 0 ? ` O encontro guardado nela (${guardados.length} ${guardados.length > 1 ? 'fichas' : 'ficha'}) será dispensado.` : ''
+            if (!window.confirm(`Remover "${item.label}" da biblioteca?${aviso}`)) return
             await deleteSceneLibraryItem(tableId, item.id)
+            if (guardados.length > 0) await encerrarBichosDoEncontro(tableId, guardados.map((n) => n.id), quemFicaNaMesa(guardados))
             // A cena em jogo continua onde está; só deixa de ter
             // para onde gravar por cima.
             if (aberto) persist({ ...scene, fromLibraryId: undefined })

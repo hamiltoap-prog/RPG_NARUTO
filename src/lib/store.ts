@@ -37,6 +37,7 @@ import type { ConversaASos, ParticipanteDeVoz } from './voz'
 import type { AmbienteDeVoz } from './efeitosDeVoz'
 import type { Chamada, ResultadoDaBusca, ResultadoDoSaber, SegredosDaChamada } from './chamadas'
 import type { AjusteDoPais, AjustesDoMundo, VilaDoMundo } from './mundo'
+import type { TrocaDeCena } from './cenasDosEncontros'
 import type {
   ActiveCondition,
   AudioTrack,
@@ -582,6 +583,35 @@ export async function updateNPC(tableId: string, npcId: string, patch: Partial<N
   await updateDoc(doc(npcsCol(tableId), npcId), stripUndefined(patch))
 }
 
+/**
+ * Troca de cena: os encontros da cena que sai guardam a peça e ficam ocultos
+ * para os jogadores; os da que entra voltam (ver lib/cenasDosEncontros).
+ * Uma escrita só.
+ */
+export async function trocarEncontrosDeCena(tableId: string, troca: Pick<TrocaDeCena, 'saem' | 'voltam'>) {
+  if (troca.saem.length === 0 && troca.voltam.length === 0) return
+  const lote = writeBatch(requireDb())
+  const voltam = new Set(troca.voltam.map((v) => v.id))
+  for (const s of troca.saem) {
+    if (voltam.has(s.id)) continue
+    lote.update(doc(npcsCol(tableId), s.id), {
+      cenaId: s.cenaId,
+      pecaGuardada: s.peca ? stripUndefined(s.peca) : deleteField(),
+      visible: false,
+    })
+  }
+  for (const v of troca.voltam) lote.update(doc(npcsCol(tableId), v.id), { cenaId: v.cenaId, pecaGuardada: deleteField(), visible: v.visivel })
+  await lote.commit()
+}
+
+/** Os encontros passam para outra cena (a cena aberta foi guardada como nova). */
+export async function mudarCenaDosEncontros(tableId: string, npcIds: readonly string[], cenaId: string) {
+  if (npcIds.length === 0) return
+  const lote = writeBatch(requireDb())
+  for (const id of npcIds) lote.update(doc(npcsCol(tableId), id), { cenaId })
+  await lote.commit()
+}
+
 /** Gente do encontro: fica na mesa (nesta pasta) quando o encontro acabar, ou não. */
 export async function marcarFicaNaMesa(tableId: string, npcId: string, pasta: string | undefined) {
   await updateDoc(doc(npcsCol(tableId), npcId), { ficaNaMesa: pasta ?? deleteField() })
@@ -793,7 +823,7 @@ export async function encerrarBichosDoEncontro(
   const lote = writeBatch(requireDb())
   for (const id of ids) {
     if (ficam[id])
-      lote.update(doc(npcsCol(tableId), id), { encontro: deleteField(), ficaNaMesa: deleteField(), postura: deleteField(), folder: ficam[id] })
+      lote.update(doc(npcsCol(tableId), id), { encontro: deleteField(), ficaNaMesa: deleteField(), postura: deleteField(), cenaId: deleteField(), pecaGuardada: deleteField(), folder: ficam[id] })
     else lote.delete(doc(npcsCol(tableId), id))
   }
   const sai = (t: SceneToken) => t.refType === 'npc' && Boolean(t.refId && ids.has(t.refId))
