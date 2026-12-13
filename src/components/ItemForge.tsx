@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Badge, Button, Card, Input, SectionTitle, Select, Textarea } from './ui'
+import { Badge, Button, Card, Input, SectionTitle, Select, TabChip, Textarea } from './ui'
 import { newId } from '../lib/id'
 import { deleteShopItem, listenShop, saveShopItem, updateTable } from '../lib/store'
 import { PuppetForge, novaMarionete } from './PuppetForge'
 import { SHOP_ITEM_KIND_LABELS } from '../types'
 import type { GameTable, ShopItem, ShopItemKind } from '../types'
+import { LOJAS, lojaPorId, type TipoDeLoja } from '../data/lojas'
+import { vitrineDaLoja } from '../lib/lojas'
+import { TIPOS_DE_GENTE } from '../data/genteComum'
+
+const nomeDoTipoId = (id: string) => TIPOS_DE_GENTE.find((t) => t.id === id)?.nome ?? id
 
 /**
  * Forja e vitrine.
@@ -42,6 +47,12 @@ export function ItemForge({ table }: { table: GameTable }) {
 
   const aberta = table.shopOpen ?? true
   const usaManual = table.shopUsesManual ?? true
+  const lojaAberta = lojaPorId(table.shopTipo)
+  /** Quantas coisas do manual cada loja tem (para o mestre ter noção do tamanho). */
+  const tamanho = (t: TipoDeLoja) => {
+    const v = vitrineDaLoja(t)
+    return v.armas.length + v.armaduras.length + v.itens.length
+  }
   const marionetes = itens.filter((i) => i.kind === 'puppet')
   const outrosItens = itens.filter((i) => i.kind !== 'puppet')
 
@@ -65,6 +76,9 @@ export function ItemForge({ table }: { table: GameTable }) {
             `${i.puppet.hp} PV · CA ${i.puppet.armorClass} · PR ${i.puppet.resistancePoints} · ${i.puppet.attacks.length} golpe(s) · ${i.puppet.jutsus.length} jutsu(s)` +
               (i.puppet.activationCost ? ` · ${i.puppet.activationCost} de chakra para ativar` : '')}
           {i.description && <span className="block">{i.description}</span>}
+          <span className="block text-orange-400/50">
+            {i.lojas && i.lojas.length > 0 ? `só em: ${i.lojas.map((l) => lojaPorId(l).nome).join(', ')}` : 'em todas as lojas'}
+          </span>
         </p>
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-orange-400/60">
@@ -116,18 +130,41 @@ export function ItemForge({ table }: { table: GameTable }) {
         </div>
 
         <div className="flex flex-col gap-2">
-          <label className="flex items-start gap-2 text-sm text-orange-100">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={aberta}
-              onChange={(e) => updateTable(table.id, { shopOpen: e.target.checked })}
-            />
-            <span>
-              Loja aberta ao grupo
-              <span className="block text-xs text-orange-400/60">Fechada, a loja some da ficha dos jogadores.</span>
-            </span>
-          </label>
+          {/* Abrir a loja é escolher quem está vendendo (data/lojas.ts). */}
+          <div className="flex flex-col gap-1.5" data-abrir-loja>
+            <p className="text-sm text-orange-100">
+              {aberta ? (
+                <>
+                  Aberta ao grupo: <b className="text-white" data-loja-aberta={lojaAberta.id}>{lojaAberta.nome}</b>
+                  <span className="block text-xs text-orange-400/60">{lojaAberta.descricao}</span>
+                </>
+              ) : (
+                <>
+                  Loja fechada <span className="text-xs text-orange-400/60">— some da ficha dos jogadores.</span>
+                </>
+              )}
+            </p>
+            <p className="text-xs text-orange-400/60">Abrir a loja de:</p>
+            <div className="flex flex-wrap gap-1.5">
+              {LOJAS.map((l) => (
+                <TabChip
+                  key={l.id}
+                  active={aberta && lojaAberta.id === l.id}
+                  className="px-2.5 py-1 text-xs"
+                  title={`${l.descricao}${l.quem ? ` Quem atende: ${nomeDoTipoId(l.quem)}.` : ''} ${tamanho(l.id)} coisas do manual.`}
+                  onClick={() => updateTable(table.id, { shopOpen: true, shopTipo: l.id })}
+                  data-tipo-de-loja={l.id}
+                >
+                  {l.nome} <span className="text-orange-400/50">· {tamanho(l.id)}</span>
+                </TabChip>
+              ))}
+              {aberta && (
+                <Button variant="danger" className="px-2.5 py-1 text-xs" onClick={() => updateTable(table.id, { shopOpen: false })} data-fechar-loja>
+                  Fechar a loja
+                </Button>
+              )}
+            </div>
+          </div>
           <label className="flex items-start gap-2 text-sm text-orange-100">
             <input
               type="checkbox"
@@ -216,6 +253,26 @@ export function ItemForge({ table }: { table: GameTable }) {
           {d.kind === 'puppet' && (
             <PuppetForge spec={d.puppet ?? novaMarionete()} onChange={(puppet) => setD({ ...d, puppet })} />
           )}
+
+          <div className="flex flex-col gap-1 text-xs text-orange-400/60" data-lojas-do-item>
+            em quais lojas aparece {(!d.lojas || d.lojas.length === 0) && <span className="text-orange-200">— em todas</span>}
+            <div className="flex flex-wrap gap-1">
+              {LOJAS.filter((l) => l.id !== 'completa').map((l) => {
+                const marcada = d.lojas?.includes(l.id) ?? false
+                return (
+                  <TabChip
+                    key={l.id}
+                    active={marcada}
+                    className="px-2 py-0.5 text-[11px]"
+                    onClick={() => setD({ ...d, lojas: marcada ? (d.lojas ?? []).filter((x) => x !== l.id) : [...(d.lojas ?? []), l.id] })}
+                    data-loja-do-item={l.id}
+                  >
+                    {l.nome}
+                  </TabChip>
+                )
+              })}
+            </div>
+          </div>
 
           <label className="flex flex-col gap-1 text-xs text-orange-400/60">
             descrição

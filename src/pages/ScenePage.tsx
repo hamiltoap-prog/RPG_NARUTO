@@ -26,7 +26,7 @@ import { useTableJutsus } from '../hooks/useTableJutsus'
 import { useTribosDaMesa } from '../hooks/useTribosDaMesa'
 import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
 import { AvisoDoDrive } from '../components/AvisoDoDrive'
-import { SceneLibraryPanel } from '../components/SceneLibraryPanel'
+import { SceneLibraryPanel, trocarDeCenaComEncontros } from '../components/SceneLibraryPanel'
 import { SoundBoard, SoundHost, useMesaDeSom } from '../components/TableSound'
 import { PainelDePecas, type AlvoDeColocar, type PedidoDePeca } from '../components/PainelDePecas'
 import { PainelDeEncontro, PREFERENCIAS_PADRAO } from '../components/PainelDeEncontro'
@@ -93,7 +93,7 @@ import {
   updateNPC,
   updateTable,
 } from '../lib/store'
-import { chaveDaCena, encontrosDaCena, pecasDoRetrato } from '../lib/cenasDosEncontros'
+import { CENA_AVULSA, chaveDaCena, encontrosDaCena, pecasDoRetrato } from '../lib/cenasDosEncontros'
 import { DEFAULT_STAGE_ASPECT, PING_LIFETIME_MS } from '../types'
 import type {
   Character,
@@ -1480,13 +1480,59 @@ function GMPanel({
     img.src = clean
   }
 
+  /**
+   * Cena nova, vazia: sem mapa, sem peças (menos as do grupo, que vão junto)
+   * e fora da biblioteca. O mestre cola o link do mapa, usa e guarda — igual
+   * a antes, só que sem ter de apagar a cena anterior à mão.
+   *
+   * O encontro da cena que sai fica guardado nela (ver lib/cenasDosEncontros).
+   */
+  async function novaCena() {
+    const daqui = encontrosDaCena(npcs, scene)
+    const avulsa = chaveDaCena(scene) === CENA_AVULSA
+    const temAlgo = Boolean(scene.backgroundUrl) || scene.tokens.some((t) => t.kind !== 'pc')
+    let avisado = false
+    if (avulsa && temAlgo) {
+      const encontro = daqui.length > 0 ? `, junto com o encontro dela (${daqui.length} ${daqui.length > 1 ? 'fichas' : 'ficha'})` : ''
+      if (!window.confirm(`A cena aberta não está guardada na biblioteca e vai ser apagada${encontro}. Começar uma cena nova mesmo assim?`)) return
+      avisado = true
+    }
+    const doGrupo = scene.tokens.filter((t) => t.kind === 'pc')
+    const tokens = await trocarDeCenaComEncontros(tableId, scene, npcs, CENA_AVULSA, doGrupo, avisado)
+    if (!tokens) return
+    persist({
+      ...scene,
+      backgroundUrl: '',
+      map: EMPTY_MAP,
+      gridColumns: 20,
+      showGrid: true,
+      fog: undefined,
+      tokens,
+      fromLibraryId: undefined,
+    })
+    setTouchedUrl(false)
+    setMapUrl('')
+    setLibLabel('')
+    avisar('Cena nova. Cole o link do mapa, clique em "Usar mapa" e guarde na biblioteca.')
+    window.setTimeout(() => document.querySelector<HTMLInputElement>('[data-url-do-mapa]')?.focus(), 50)
+  }
+
   return (
     <Card className="z-10 flex max-h-[38vh] shrink-0 flex-col gap-3 overflow-y-auto rounded-none border-x-0 p-3">
       {panel === 'mapa' && (
         <div className="flex flex-col gap-2">
           <SectionTitle>Mapa</SectionTitle>
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              title="Começa uma cena vazia (o grupo vai junto). A cena de agora, se está na biblioteca, continua lá com o encontro dela."
+              onClick={() => void novaCena()}
+              data-nova-cena
+            >
+              + Nova cena
+            </Button>
             <Input
+              data-url-do-mapa
               placeholder="URL da imagem do mapa (link do Drive também serve)"
               value={mapUrl}
               onChange={(e) => {

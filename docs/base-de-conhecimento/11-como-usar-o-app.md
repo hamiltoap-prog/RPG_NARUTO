@@ -145,6 +145,13 @@ a apontar para ela, para o ajuste seguinte já poder gravar por cima.
 O vínculo cai quando a imagem de fundo muda — trocar o mapa é começar outra
 cena, e sem isso *Atualizar* gravaria um mapa por cima de outro.
 
+**Nova cena.** No painel Mapa, **+ Nova cena** começa uma cena vazia: sem
+mapa, sem peças (as do grupo vão junto), enquadramento e névoa zerados, fora
+da biblioteca. Depois é o de sempre: cola o link do mapa, **Usar mapa**, dá
+um nome e **Guardar cena na biblioteca**. A cena que sai, se está na
+biblioteca, continua lá com o encontro dela; se é avulsa (não guardada), o
+app avisa que ela vai ser apagada, com o encontro.
+
 **Pastas e subpastas.** Pasta aqui **não é documento**: é um *caminho*
 repetido nos itens — `folder: "Cena 01/Konoha"` põe o item dentro de Konoha,
 dentro de Cena 01 (`lib/pastas.ts`). Na tela aparece como "Cena 01 › Konoha".
@@ -542,6 +549,47 @@ Abrindo a ficha de um jogador (aba Personagens), tudo o que o mestre muda vale n
 - **Itens:** o mestre digita a quantidade (200 shuriken de uma vez); o jogador usa o − e o +. Tirar, equipar e pôr item do catálogo ou da mesa continuam como antes.
 - **Atributos:** mudar a Constituição muda PV e chakra só pela diferença que ela faz; a CA é refeita com a armadura vestida.
 - **Dar item ou ryo com motivo, sem passar pela loja:** aba **Loja → Entregar direto (sem loja)**. O item entra igual ao comprado, e o ryo pode ser dado ou cobrado com o motivo no registro.
+
+## Tipos de loja
+
+Abrir a loja é escolher **quem está vendendo** (aba **Loja** do painel do
+mestre, `data/lojas.ts`). Cada botão é um comerciante da Gente comum, com o
+número de coisas do manual que ele tem; o botão aceso é a loja aberta, e
+**Fechar a loja** tira a loja da ficha dos jogadores.
+
+- **Loja completa:** todo o equipamento do manual (é a de sempre; mesas
+  antigas continuam nela).
+- **Loja de armas ninja:** todas as armas, armaduras leves e médias, os
+  explosivos e as ferramentas de missão (selos, cortador de chakra, gancho,
+  bolsas, kit de armadilhas).
+- **Ferreiro:** armas de corpo a corpo, armaduras de todo peso e ferramentas
+  da forja. Nada de selos nem arma de longo alcance.
+- **Boticário:** pílulas, remédios e antídotos — e os venenos (veneno básico,
+  kit de veneno, gás venenoso, bomba de pimenta).
+- **Curandeiro do povoado:** o básico — kit médico, pílula de sangue e de
+  chakra, antídoto, tecido de contenção.
+- **Vendedor ambulante:** pouca coisa, o que cabe no carrinho: kunai,
+  shuriken, funda, comida de viagem, bolsas pequenas, corda.
+- **Mercador de caravana:** tudo para a estrada (bolsas, barraca, utilitários,
+  respiradores, rádio, kits de cozinha, artesão e rastreamento) e armas e
+  armaduras simples.
+- **Estalagem** e **Casa de chá:** comida e o que o viajante precisa para a
+  noite; a casa de chá tem só comida.
+- **Penhorista:** de segunda mão — armas simples e algumas marciais,
+  armaduras leves, relógio, binóculos, rádio, kit de disfarce.
+- **Mercador rico:** coisa fina e cara — armas nobres, armaduras médias e
+  pesadas, aparelhos de comunicação, pergaminhos de ninjutsu Rank-D e C.
+- **Artesão:** os kits de ferramentas, papel para selos, pergaminhos, bolsas
+  e barraca.
+- **Mercado negro** (contrabandista): explosivos, venenos, armas de
+  assassino, coletes militares, kits de falsificação e hackeamento e os
+  pergaminhos de jutsu de todo rank.
+
+Os preços são os do manual em toda loja. "Vender também o equipamento do
+manual", desligado, deixa só os itens forjados. Cada **item forjado** escolhe
+em quais lojas aparece (na forja, "em quais lojas aparece"); sem nenhuma
+marcada, aparece em todas. A loja completa mostra todos os forjados. Na ficha,
+a loja mostra o nome do comerciante e só as abas que ele tem.
 
 ## Imagem na tela
 

@@ -10,6 +10,44 @@ import { todasAsPastas } from '../lib/pastas'
 import type { NPC, Scene, SceneLibraryItem, SceneToken, SceneTokenKind, StoryShow } from '../types'
 
 type Filtro = 'tudo' | 'map' | 'story' | 'token'
+
+/**
+ * Troca a cena em jogo por outra levando os encontros junto (ver
+ * lib/cenasDosEncontros): o encontro da que sai fica guardado nela, e o da
+ * que entra volta. Devolve as peças da cena que entra, ou `null` quando o
+ * mestre desistiu.
+ *
+ * `destino` é o id do item da biblioteca, ou CENA_AVULSA para uma cena nova.
+ * Cena avulsa não tem onde guardar o encontro: avisa e dispensa (quem mora
+ * ali fica na mesa). Com `jaAvisado`, o chamador já perguntou.
+ */
+export async function trocarDeCenaComEncontros(
+  tableId: string,
+  scene: Scene,
+  npcs: NPC[],
+  destino: string,
+  tokensDoRetrato: SceneToken[],
+  jaAvisado = false,
+): Promise<SceneToken[] | null> {
+  const daqui = encontrosDaCena(npcs, scene)
+  let fichas = npcs
+  if (daqui.length > 0 && chaveDaCena(scene) === CENA_AVULSA) {
+    if (
+      !jaAvisado &&
+      !window.confirm(
+        `A cena aberta não está guardada na biblioteca, então o encontro dela (${daqui.length} ${daqui.length > 1 ? 'fichas' : 'ficha'}) será dispensado ao trocar de cena. ` +
+          'Para voltar a ele depois, cancele e guarde a cena antes. Continuar mesmo assim?',
+      )
+    )
+      return null
+    await encerrarBichosDoEncontro(tableId, daqui.map((n) => n.id), quemFicaNaMesa(daqui))
+    const foram = new Set(daqui.map((n) => n.id))
+    fichas = npcs.filter((n) => !foram.has(n.id))
+  }
+  const troca = trocaDeCena(scene, destino, tokensDoRetrato, fichas)
+  await trocarEncontrosDeCena(tableId, troca)
+  return troca.tokens
+}
 const ROTULO_DO_TIPO: Record<SceneLibraryItem['kind'], string> = { map: 'cena', token: 'peça', story: 'história' }
 
 /**
@@ -61,29 +99,16 @@ export function SceneLibraryPanel({
    * lugar e ocultos ou revelados como estavam.
    */
   async function abrir(item: SceneLibraryItem) {
-    const daqui = encontrosDaCena(npcs, scene)
-    let fichas = npcs
-    if (daqui.length > 0 && chaveDaCena(scene) === CENA_AVULSA) {
-      // Cena que não está na biblioteca não tem onde guardar o encontro.
-      const ok = window.confirm(
-        `A cena aberta não está guardada na biblioteca, então o encontro dela (${daqui.length} ${daqui.length > 1 ? 'fichas' : 'ficha'}) será dispensado ao trocar de cena. ` +
-          'Para voltar a ele depois, cancele e guarde a cena antes. Abrir mesmo assim?',
-      )
-      if (!ok) return
-      await encerrarBichosDoEncontro(tableId, daqui.map((n) => n.id), quemFicaNaMesa(daqui))
-      const foram = new Set(daqui.map((n) => n.id))
-      fichas = npcs.filter((n) => !foram.has(n.id))
-    }
-    // A cena volta com o som que tinha quando foi guardada.
-    const som = somAoAbrir(item.audio)
-    if (som) void updateSceneAudio(tableId, som)
     const s = item.snapshot
     // Item antigo, de quando a biblioteca só guardava a imagem: troca o mapa
     // e deixa o resto da cena como está (menos os encontros, que são da cena).
-    const troca = trocaDeCena(scene, item.id, s ? s.tokens : scene.tokens, fichas)
-    await trocarEncontrosDeCena(tableId, troca)
+    const tokens = await trocarDeCenaComEncontros(tableId, scene, npcs, item.id, s ? s.tokens : scene.tokens)
+    if (!tokens) return
+    // A cena volta com o som que tinha quando foi guardada.
+    const som = somAoAbrir(item.audio)
+    if (som) void updateSceneAudio(tableId, som)
     if (!s) {
-      persist({ ...scene, backgroundUrl: item.imageUrl ?? '', tokens: troca.tokens, fromLibraryId: item.id })
+      persist({ ...scene, backgroundUrl: item.imageUrl ?? '', tokens, fromLibraryId: item.id })
       return
     }
     persist({
@@ -95,7 +120,7 @@ export function SceneLibraryPanel({
       timeOfDay: s.timeOfDay,
       locationLit: s.locationLit,
       fog: s.fog,
-      tokens: troca.tokens,
+      tokens,
       fromLibraryId: item.id,
     })
   }

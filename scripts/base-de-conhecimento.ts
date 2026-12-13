@@ -20,7 +20,9 @@ import { fileURLToPath } from 'node:url'
 import { CLANS } from '../src/data/clans'
 import { CLASSES } from '../src/data/classes'
 import { CONDITIONS } from '../src/data/conditions'
-import { ARMORS, GEAR } from '../src/data/equipment'
+import { ARMORS, GEAR, WEAPONS } from '../src/data/equipment'
+import { LOJAS } from '../src/data/lojas'
+import { vitrineDaLoja } from '../src/lib/lojas'
 import { FAUNA_DA_CASA } from '../src/data/faunaDaCasa'
 import { CATEGORIAS_DE_GENTE, CULTURAS, GRUPOS_DE_GENTE, IMAGENS_DA_GENTE, NOME_DA_EXPERIENCIA, NOME_DA_POSTURA, NOME_DO_TRAJE, TIPOS_DE_GENTE } from '../src/data/genteComum'
 import type { Traje } from '../src/data/genteComum'
@@ -421,6 +423,16 @@ escrever(
       '# Itens da casa',
       'Itens citados pelo manual (equipamento inicial, pacotes) mas sem ficha no capítulo de equipamento; preço e efeito definidos pela mesa.',
       casa.length ? tabela(['Item', 'Tipo', 'Preço', 'Efeito'], casa) : 'Nenhum.',
+      '# Tipos de loja',
+      'O mestre abre a loja escolhendo quem vende (ver Regras da casa, "Tipos de loja"). Preços do manual em todas. O que cada uma tem do catálogo:',
+      tabela(
+        ['Loja', 'Quem atende', 'Armas', 'Armaduras', 'Itens'],
+        LOJAS.map((l) => {
+          const v = vitrineDaLoja(l.id)
+          const lista = (xs: { name: string }[], total: number) => (xs.length === 0 ? '—' : xs.length === total ? 'todas' : xs.map((x) => x.name).join(', '))
+          return [l.nome, l.quem ? (TIPOS_DE_GENTE.find((t) => t.id === l.quem)?.nome ?? l.quem) : '—', lista(v.armas, WEAPONS.length), lista(v.armaduras, ARMORS.length), lista(v.itens, GEAR.length)]
+        }),
+      ),
       ...(mesa
         ? [
             `# Loja da mesa "${mesa.nome}"`,

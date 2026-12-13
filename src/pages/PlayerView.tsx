@@ -20,6 +20,8 @@ import { useTableJutsus } from '../hooks/useTableJutsus'
 import { useTribosDaMesa } from '../hooks/useTribosDaMesa'
 import { normalizeImageUrl } from '../lib/imageUrl'
 import { ARMORS, GEAR, WEAPONS } from '../data/equipment'
+import { lojaPorId } from '../data/lojas'
+import { forjadoNaLoja, vitrineDaLoja } from '../lib/lojas'
 import { allJutsus } from '../lib/jutsuCatalog'
 import { ELEMENTS, clanElements, effectiveElements, eligibleJutsus, jutsusKnownForLevel, maxRankForLevel } from '../lib/jutsuAccess'
 import { calculateDerivedStats, mudancaDeXp } from '../lib/characterMath'
@@ -1630,11 +1632,20 @@ function ShopCard({
 
   const aberta = table.shopOpen ?? true
   const usaManual = table.shopUsesManual ?? true
-  const daMesa = shopItems.filter((i) => i.available && i.stock !== 0)
+  // Quem está vendendo decide a vitrine (data/lojas.ts).
+  const loja = lojaPorId(table.shopTipo)
+  const vitrine = vitrineDaLoja(loja.id)
+  const daMesa = shopItems.filter((i) => i.available && i.stock !== 0 && forjadoNaLoja(i, loja.id))
+  const temNaAba = (t: 'weapons' | 'armor' | 'gear') =>
+    daMesa.some((i) => (t === 'weapons' ? i.kind === 'weapon' : t === 'armor' ? i.kind === 'armor' : i.kind === 'gear' || i.kind === 'puppet')) ||
+    (usaManual && (t === 'weapons' ? vitrine.armas : t === 'armor' ? vitrine.armaduras : vitrine.itens).length > 0)
+  // A loja que não vende armas abre direto no que ela tem.
+  const abas = (['weapons', 'armor', 'gear'] as const).filter(temNaAba)
+  const aba = abas.includes(tab) ? tab : (abas[0] ?? tab)
   const daMesaNaAba = daMesa.filter((i) =>
     // A aba "Itens" leva junto as marionetes forjadas: para quem compra, é
     // mais um item da vitrine.
-    tab === 'weapons' ? i.kind === 'weapon' : tab === 'armor' ? i.kind === 'armor' : i.kind === 'gear' || i.kind === 'puppet',
+    aba === 'weapons' ? i.kind === 'weapon' : aba === 'armor' ? i.kind === 'armor' : i.kind === 'gear' || i.kind === 'puppet',
   )
 
   // Loja fechada pelo mestre não aparece para o grupo.
@@ -1643,11 +1654,16 @@ function ShopCard({
   return (
     <Card className="flex flex-col gap-3 p-4">
       <div className="flex items-center justify-between">
-        <SectionTitle>Loja</SectionTitle>
+        <SectionTitle>{loja.id === 'completa' ? 'Loja' : `Loja · ${loja.nome}`}</SectionTitle>
         <p className="text-sm text-orange-200">
           Saldo: <span className="font-semibold text-orange-100">{character.ryo} Ryo</span>
         </p>
       </div>
+      {loja.id !== 'completa' && (
+        <p className="-mt-1 text-xs text-orange-300/60" data-loja-da-ficha={loja.id}>
+          {loja.descricao}
+        </p>
+      )}
       <PendingNote fields={['ryo', 'weapons', 'armor', 'equipment']} pending={pendingFields} />
       <div className="flex gap-1.5">
         {(
@@ -1656,8 +1672,10 @@ function ShopCard({
             ['armor', 'Armaduras'],
             ['gear', 'Itens'],
           ] as const
-        ).map(([key, label]) => (
-          <TabChip key={key} active={tab === key} className="px-3 py-1 text-xs" onClick={() => setTab(key)}>
+        )
+          .filter(([key]) => abas.includes(key))
+          .map(([key, label]) => (
+          <TabChip key={key} active={aba === key} className="px-3 py-1 text-xs" onClick={() => setTab(key)}>
             {label}
           </TabChip>
         ))}
@@ -1683,11 +1701,9 @@ function ShopCard({
             </Button>
           </div>
         ))}
-        {!usaManual && daMesaNaAba.length === 0 && (
-          <p className="text-xs text-orange-300/50">Nada desta categoria à venda nesta mesa.</p>
-        )}
-        {usaManual && tab === 'weapons' &&
-          WEAPONS.map((w) => (
+        {abas.length === 0 && <p className="text-xs text-orange-300/50">Nada à venda nesta loja agora.</p>}
+        {usaManual && aba === 'weapons' &&
+          vitrine.armas.map((w) => (
             <div key={w.name} className="flex items-center justify-between gap-2 rounded-lg border border-orange-900/20 bg-black/20 px-2.5 py-1.5 text-sm">
               <span className="text-orange-100">
                 {w.name} <span className="text-xs text-orange-400/60">({w.damage} {w.damageType})</span>
@@ -1697,8 +1713,8 @@ function ShopCard({
               </Button>
             </div>
           ))}
-        {usaManual && tab === 'armor' &&
-          ARMORS.map((a) => (
+        {usaManual && aba === 'armor' &&
+          vitrine.armaduras.map((a) => (
             <div key={a.name} className="flex items-center justify-between gap-2 rounded-lg border border-orange-900/20 bg-black/20 px-2.5 py-1.5 text-sm">
               <span className="text-orange-100">
                 {a.name} <span className="text-xs text-orange-400/60">(+{a.armorBonus} CA)</span>
@@ -1708,8 +1724,8 @@ function ShopCard({
               </Button>
             </div>
           ))}
-        {usaManual && tab === 'gear' &&
-          GEAR.map((g) => (
+        {usaManual && aba === 'gear' &&
+          vitrine.itens.map((g) => (
             <div key={g.name} className="flex items-center justify-between gap-2 rounded-lg border border-orange-900/20 bg-black/20 px-2.5 py-1.5 text-sm">
               <span className="text-orange-100">{g.name}</span>
               <Button disabled={blocked || character.ryo < parseRyoCost(g.cost)} onClick={() => buyGear(g)}>

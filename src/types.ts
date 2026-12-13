@@ -2,6 +2,7 @@
 // Observação: os dados de clãs/classes/jutsus em src/data são um placeholder
 // recuperado de uma versão antiga do projeto — serão substituídos pelas
 // regras definitivas assim que forem revisadas (ver src/data/README.md).
+import type { TipoDeLoja } from './data/lojas'
 
 export const ATTRIBUTE_KEYS = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'] as const
 export type AttributeKey = (typeof ATTRIBUTE_KEYS)[number]
@@ -638,6 +639,8 @@ export interface GameTable {
   /** Se o catálogo de equipamento do manual está à venda junto com os itens
    * forjados pelo mestre. */
   shopUsesManual?: boolean
+  /** Quem está vendendo quando a loja está aberta (data/lojas.ts). Ausente = loja completa. */
+  shopTipo?: TipoDeLoja
   /** Nível com que um personagem novo entra na mesa. O manual permite começar
    * acima do 1º ("Mestre pode permitir começar em nível superior",
    * 06-progressao.md), e quem decide isso é o mestre — não o jogador. */
@@ -1246,6 +1249,8 @@ export interface ShopItem {
   puppet?: PuppetSpec
   /** Unidades restantes. Ausente = sem limite. Zero esgota o item. */
   stock?: number
+  /** Em quais tipos de loja aparece (data/lojas.ts). Vazio ou ausente = em todas. */
+  lojas?: TipoDeLoja[]
   /** Fora do ar sem precisar apagar — útil para item sazonal ou de enredo. */
   available: boolean
   createdAt: number
