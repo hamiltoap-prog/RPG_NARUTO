@@ -120,34 +120,42 @@ recortar um PNG recortado jogaria fora justamente o que o torna bom no mapa.
 Colar um link vazio desliga o PNG junto, e o botão só liga com link colado:
 modo ligado sem imagem só produziria uma peça invisível.
 
-### Quatro direções
+### Oito direções
 
 Arte de peça vista de cima costuma ter a pessoa *andando para algum lado*, e
 girar a imagem inteira deixa sombra, luz e rosto de cabeça para baixo. Por
-isso o PNG pode ter **até quatro imagens**, uma por direção:
+isso o PNG pode ter **até oito imagens**, uma a cada 45°, no sentido do
+relógio:
 
 | Giro | Direção | Imagem |
 |---|---|---|
-| 0° | para cima | o PNG principal (`tokenUrl`) |
-| 90° | para a direita | `tokenVistas.direita` |
-| 180° | para baixo | `tokenVistas.baixo` |
-| 270° | para a esquerda | `tokenVistas.esquerda` |
+| 0° | cima | o PNG principal (`tokenUrl`) |
+| 45° | cima-direita | `tokenVistas.cimaDireita` |
+| 90° | direita | `tokenVistas.direita` |
+| 135° | baixo-direita | `tokenVistas.baixoDireita` |
+| 180° | baixo | `tokenVistas.baixo` |
+| 225° | baixo-esquerda | `tokenVistas.baixoEsquerda` |
+| 270° | esquerda | `tokenVistas.esquerda` |
+| 315° | cima-esquerda | `tokenVistas.cimaEsquerda` |
 
-O **giro é livre, de 0° a 359°**, e as imagens continuam quatro: a tela usa a
-imagem da direção **mais próxima** do ângulo e gira só a diferença. A troca
-acontece no meio do caminho, a cada 45°:
+O **giro é livre, de 0° a 359°**: a tela usa, **entre as imagens que a peça
+tem**, a de direção mais próxima do ângulo, e gira só a diferença. Com as
+oito preenchidas, a imagem troca a cada 45° e nunca gira mais que 22,5°.
+Exemplos com as oito:
 
 | Giro da peça | Imagem usada | Quanto ela gira |
 |---|---|---|
-| 30° | cima | 30° |
+| 20° | cima | 20° |
+| 60° | cima-direita | 15° |
 | 80° | direita | −10° |
-| 100° | direita | +10° |
-| 145° | baixo | −35° |
+| 330° | cima-esquerda | 15° |
 | 350° | cima | −10° |
 
-Se a direção mais próxima não tem imagem própria, a tela gira o PNG principal
-pelo ângulo inteiro, como sempre foi. Dá para preencher só a direita, por
-exemplo, e deixar o resto girando.
+**Não precisa preencher todas.** A direção que falta fica com a vizinha mais
+perto que tem imagem: com só as quatro retas, 60° usa a direita girada −30°
+(como era antes das diagonais); com só o PNG principal, ele gira o ângulo
+inteiro, como sempre foi. Em empate exato (135° sem a diagonal, por exemplo),
+vale a primeira no sentido do relógio a partir de cima.
 
 O mestre gira de dois lugares: **clicando na peça no mapa** (o menu dela, o
 mesmo do botão *Ficha*, agora vale para qualquer peça) e na linha da peça em
@@ -156,15 +164,17 @@ qualquer ângulo e **girar 90°** é o pulo de antes. A barra mostra o giro na
 hora, só na tela do mestre, e grava ao soltar — o mesmo combinado do arraste
 das peças, para não escrever no banco a cada pixel.
 
-O mestre coloca as três imagens extras em **"+ imagens por direção"**, logo
-abaixo do link do PNG — na ficha ou em *Peças → Arte das peças*. As imagens
+O mestre coloca as sete imagens extras em **"+ imagens por direção"**, logo
+abaixo do link do PNG — na ficha ou em *Peças → Arte das peças*. Os campos
+ficam numa rosa dos ventos (cada um no canto da sua direção; no celular, em
+uma coluna). As imagens
 de direção só valem com o PNG ligado: no modo retrato a peça gira o retrato.
 Marionete tem o mesmo campo na forja, abaixo do PNG dela. A marionete que
 **já está em campo** também acompanha: o mapa busca na forja, na hora de
 desenhar, as direções que ela não tem — desde que ela use o mesmo PNG
 principal da forja. O que o mestre mexer na própria marionete (em *Arte das
-peças*) continua valendo por cima da forja. Clone herda as quatro do dono, e criatura do bestiário leva as dela
-para o NPC que nasce dela.
+peças*) continua valendo por cima da forja. Clone herda as imagens do dono,
+e criatura do bestiário leva as dela para o NPC que nasce dela.
 
 ### Link do Google Drive
 

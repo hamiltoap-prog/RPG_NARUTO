@@ -19,31 +19,59 @@ export interface ArteDaPeca {
   url?: string
   /** PNG sem fundo: desenha inteiro, sem recorte redondo nem moldura. */
   recortado: boolean
-  /** Quanto girar a imagem na tela (graus). Com imagem própria da direção, só a sobra até ela (−45° a 45°). */
+  /** Quanto girar a imagem na tela (graus). Com imagem própria da direção, só a sobra até ela. */
   giro: number
 }
 
-export type Direcao = 'cima' | 'direita' | 'baixo' | 'esquerda'
-const DIRECOES: Direcao[] = ['cima', 'direita', 'baixo', 'esquerda']
+export type Direcao = 'cima' | keyof TokenVistas
+
+/** As oito direções e o ângulo de cada uma (sentido do relógio, 0° = cima). */
+export const DIRECOES: { direcao: Direcao; graus: number }[] = [
+  { direcao: 'cima', graus: 0 },
+  { direcao: 'cimaDireita', graus: 45 },
+  { direcao: 'direita', graus: 90 },
+  { direcao: 'baixoDireita', graus: 135 },
+  { direcao: 'baixo', graus: 180 },
+  { direcao: 'baixoEsquerda', graus: 225 },
+  { direcao: 'esquerda', graus: 270 },
+  { direcao: 'cimaEsquerda', graus: 315 },
+]
 
 /** Giro levado para 0..359, em graus inteiros. */
 export function giroNormal(rotation: number | undefined): number {
   return ((Math.round(rotation ?? 0) % 360) + 360) % 360
 }
 
-/**
- * Para onde a peça aponta com este giro: a direção MAIS PRÓXIMA, em passos de
- * 90° no sentido do relógio. 30° ainda é "cima"; 60° já é "direita".
- */
-export function direcaoDoGiro(rotation: number | undefined): Direcao {
-  const passos = Math.round((rotation ?? 0) / 90)
-  return DIRECOES[((passos % 4) + 4) % 4]
+/** Diferença com sinal de `de` até `para`, entre −180° e 180°. */
+function diferenca(de: number, para: number): number {
+  const d = (((para - de) % 360) + 540) % 360 - 180
+  return d === -180 ? 180 : d
 }
 
-/** A imagem própria daquela direção, se o mestre deu uma. */
-function vistaDe(vistas: TokenVistas | undefined, d: Direcao): string | undefined {
-  if (d === 'cima') return undefined
-  return vistas?.[d]?.trim() || undefined
+/**
+ * Para onde a peça aponta com este giro: a mais próxima das oito direções,
+ * de 45 em 45 graus. 20° ainda é "cima"; 25° já é "cima-direita".
+ */
+export function direcaoDoGiro(rotation: number | undefined): Direcao {
+  const passos = Math.round(giroNormal(rotation) / 45) % 8
+  return DIRECOES[passos].direcao
+}
+
+/**
+ * Entre as imagens que a peça TEM (o PNG principal é sempre "cima"), a de
+ * direção mais próxima do giro, e quanto falta girar para chegar nele.
+ * Empate fica com a primeira na ordem do relógio a partir de cima — com só
+ * o PNG principal, ele gira o ângulo inteiro, como sempre foi.
+ */
+export function vistaMaisProxima(vistas: TokenVistas | undefined, rotation: number | undefined): { direcao: Direcao; sobra: number } {
+  const giro = giroNormal(rotation)
+  let melhor = { direcao: 'cima' as Direcao, sobra: diferenca(0, giro) }
+  for (const d of DIRECOES) {
+    if (d.direcao === 'cima' || !vistas?.[d.direcao]?.trim()) continue
+    const sobra = diferenca(d.graus, giro)
+    if (Math.abs(sobra) < Math.abs(melhor.sobra)) melhor = { direcao: d.direcao, sobra }
+  }
+  return melhor
 }
 
 /** Ficha que pode virar peça: tem retrato e, talvez, PNG de peça. */
@@ -60,13 +88,10 @@ export function arteDaPeca(ficha: ComArte | undefined, token?: Pick<SceneToken, 
   // digitar: assim vale para o que já estava gravado e para o que entrou por
   // fora do app.
   if (ficha?.tokenMode === 'png' && ficha.tokenUrl) {
-    // Com imagem da direção para onde a peça aponta, troca a imagem e não
-    // gira; sem ela, o PNG principal gira, como sempre foi.
-    // O giro é livre (0–359°): a imagem é a da direção mais próxima, girada
-    // só pela diferença — 100° usa a da direita girada 10°; 80°, a da
-    // direita girada −10°.
-    const propria = vistaDe(ficha.tokenVistas, direcaoDoGiro(giro))
-    if (propria) return { url: normalizeImageUrl(propria), recortado: true, giro: giro - Math.round(giro / 90) * 90 }
+    // O giro é livre (0–359°): a imagem é a mais próxima entre as que a
+    // peça tem (até oito, de 45 em 45°), girada só pela diferença.
+    const { direcao, sobra } = vistaMaisProxima(ficha.tokenVistas, giro)
+    if (direcao !== 'cima') return { url: normalizeImageUrl(ficha.tokenVistas?.[direcao]), recortado: true, giro: sobra }
     return { url: normalizeImageUrl(ficha.tokenUrl), recortado: true, giro }
   }
   const retrato = ficha?.imageUrl || token?.imageUrl

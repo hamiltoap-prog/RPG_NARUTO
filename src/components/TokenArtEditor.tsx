@@ -88,10 +88,16 @@ export function TokenArtEditor({
   )
 }
 
-const LADOS: { chave: keyof TokenVistas; rotulo: string }[] = [
-  { chave: 'direita', rotulo: 'virado para a direita (90°)' },
-  { chave: 'baixo', rotulo: 'virado para baixo (180°)' },
-  { chave: 'esquerda', rotulo: 'virado para a esquerda (270°)' },
+/** As sete vistas além da principal, cada uma no seu canto da rosa dos ventos
+ * (3×3 do `sm` para cima; no celular, uma coluna no sentido do relógio). */
+const LADOS: { chave: keyof TokenVistas; rotulo: string; lugar: string }[] = [
+  { chave: 'cimaDireita', rotulo: 'cima-direita (45°)', lugar: 'sm:col-start-3 sm:row-start-1' },
+  { chave: 'direita', rotulo: 'direita (90°)', lugar: 'sm:col-start-3 sm:row-start-2' },
+  { chave: 'baixoDireita', rotulo: 'baixo-direita (135°)', lugar: 'sm:col-start-3 sm:row-start-3' },
+  { chave: 'baixo', rotulo: 'baixo (180°)', lugar: 'sm:col-start-2 sm:row-start-3' },
+  { chave: 'baixoEsquerda', rotulo: 'baixo-esquerda (225°)', lugar: 'sm:col-start-1 sm:row-start-3' },
+  { chave: 'esquerda', rotulo: 'esquerda (270°)', lugar: 'sm:col-start-1 sm:row-start-2' },
+  { chave: 'cimaEsquerda', rotulo: 'cima-esquerda (315°)', lugar: 'sm:col-start-1 sm:row-start-1' },
 ]
 
 /**
@@ -125,7 +131,7 @@ export function VistasDaPeca({
   if (!aberto) {
     return (
       <button className="self-start text-[11px] text-orange-400 hover:text-orange-200" onClick={() => setAberto(true)} data-abrir-vistas>
-        + imagens por direção ({quantas + (ficha.tokenUrl ? 1 : 0)} de 4)
+        + imagens por direção ({quantas + (ficha.tokenUrl ? 1 : 0)} de 8)
       </button>
     )
   }
@@ -133,11 +139,18 @@ export function VistasDaPeca({
   return (
     <div className="flex w-full flex-col gap-1 rounded-sm border border-[color:var(--line)] p-1.5" data-vistas-da-peca>
       <p className="text-[10px] leading-relaxed text-orange-300/60">
-        O PNG de cima é a peça virada para cima. Cada clique em girar (90°) troca para a imagem da direção nova; sem
-        imagem, o PNG principal gira.
+        O PNG de cima é a peça virada para cima (0°). Ao girar, o mapa usa a imagem mais próxima do ângulo entre as
+        que você colocou e gira só a diferença. Não precisa preencher todas: as que faltarem ficam por conta da vizinha.
       </p>
+      <div className="grid gap-1 sm:grid-cols-3" data-rosa-das-vistas>
+      <span className="hidden flex-col justify-center rounded-sm border border-dashed border-[color:var(--line)] px-1.5 text-[10px] text-orange-300/60 sm:col-start-2 sm:row-start-1 sm:flex">
+        cima (0°): o PNG principal
+      </span>
+      <span className="hidden items-center justify-center text-[10px] uppercase tracking-[0.1em] text-orange-300/40 sm:col-start-2 sm:row-start-2 sm:flex">
+        peça
+      </span>
       {LADOS.map((l) => (
-        <label key={l.chave} className="flex flex-col gap-0.5 text-[10px] text-orange-400/70">
+        <label key={l.chave} className={`flex min-w-0 flex-col gap-0.5 text-[10px] text-orange-400/70 ${l.lugar}`}>
           {l.rotulo}
           <Input
             value={rascunho[l.chave] ?? ficha.tokenVistas?.[l.chave] ?? ''}
@@ -149,6 +162,7 @@ export function VistasDaPeca({
           />
         </label>
       ))}
+      </div>
       <button className="self-start text-[10px] text-orange-400/70 hover:text-white" onClick={() => setAberto(false)}>
         fechar direções
       </button>

@@ -80,6 +80,8 @@ const PNG = 'http://x/peca.png'
 // --- Quatro direções: o giro troca a imagem em vez de rodar
 {
   ok(direcaoDoGiro(0) === 'cima' && direcaoDoGiro(90) === 'direita' && direcaoDoGiro(180) === 'baixo' && direcaoDoGiro(270) === 'esquerda', 'giro → direção')
+  ok(direcaoDoGiro(45) === 'cimaDireita' && direcaoDoGiro(135) === 'baixoDireita' && direcaoDoGiro(225) === 'baixoEsquerda' && direcaoDoGiro(315) === 'cimaEsquerda', 'diagonais')
+  ok(direcaoDoGiro(20) === 'cima' && direcaoDoGiro(25) === 'cimaDireita' && direcaoDoGiro(335) === 'cimaEsquerda' && direcaoDoGiro(355) === 'cima', 'a mais próxima das oito')
   ok(direcaoDoGiro(360) === 'cima' && direcaoDoGiro(-90) === 'esquerda' && direcaoDoGiro(undefined) === 'cima', 'giro fora de 0..270 dá a volta')
   const quatro = { tokenUrl: PNG, tokenMode: 'png' as const, tokenVistas: { direita: 'http://x/d.png', baixo: 'http://x/b.png', esquerda: 'http://x/e.png' } }
   const em = (rotation: number) => arteDaPeca(quatro, { rotation })
@@ -97,7 +99,9 @@ const PNG = 'http://x/peca.png'
   ok(giroNormal(-15) === 345 && giroNormal(370) === 10 && giroNormal(undefined) === 0, 'giro sempre entre 0 e 359')
   const so = { tokenUrl: PNG, tokenMode: 'png' as const, tokenVistas: { baixo: 'http://x/b.png' } }
   ok(arteDaPeca(so, { rotation: 90 }).url === PNG && arteDaPeca(so, { rotation: 90 }).giro === 90, 'direção sem imagem: gira o PNG principal, como antes')
-  ok(arteDaPeca(so, { rotation: 110 }).url === PNG && arteDaPeca(so, { rotation: 110 }).giro === 110, 'giro livre sem imagem da direção: gira o PNG inteiro')
+  ok(arteDaPeca(so, { rotation: 110 }).url === 'http://x/b.png' && arteDaPeca(so, { rotation: 110 }).giro === -70, 'giro livre: a imagem mais próxima entre as que existem (baixo, −70°)')
+  ok(arteDaPeca(so, { rotation: 60 }).url === PNG && arteDaPeca(so, { rotation: 60 }).giro === 60, 'mais perto de cima: o PNG principal gira')
+  ok(arteDaPeca({ tokenUrl: PNG, tokenMode: 'png' }, { rotation: 200 }).giro === 200, 'só o PNG principal: gira o ângulo inteiro')
   ok(arteDaPeca({ imageUrl: RETRATO, tokenVistas: quatro.tokenVistas }, { rotation: 90 }).url === RETRATO, 'modo retrato ignora as direções')
   ok(arteDaPeca({ ...quatro, tokenMode: 'ficha', imageUrl: RETRATO }, { rotation: 180 }).giro === 180, 'retrato continua girando')
 }
@@ -119,6 +123,23 @@ const PNG = 'http://x/peca.png'
   ok(arteDaPeca(arteDaMarionete(semPng, forja), { rotation: 180 }).url === 'http://x/b.png', 'marionete que nasceu sem PNG pega o da forja com as direções')
   const desligada = { ...semPng, tokenMode: 'ficha' as const }
   ok(arteDaPeca(arteDaMarionete(desligada, forja)).recortado === false, 'mestre desligou o PNG dela: a forja não religa')
+}
+
+// --- Oito direções: as diagonais entram na disputa pela mais próxima
+{
+  const oito = { tokenUrl: PNG, tokenMode: 'png' as const, tokenVistas: {
+    cimaDireita: 'http://x/cd.png', direita: 'http://x/d.png', baixoDireita: 'http://x/bd.png', baixo: 'http://x/b.png',
+    baixoEsquerda: 'http://x/be.png', esquerda: 'http://x/e.png', cimaEsquerda: 'http://x/ce.png' } }
+  const em = (rotation: number) => arteDaPeca(oito, { rotation })
+  ok(em(45).url === 'http://x/cd.png' && em(45).giro === 0, '45°: diagonal cima-direita, sem girar')
+  ok(em(135).url === 'http://x/bd.png' && em(225).url === 'http://x/be.png' && em(315).url === 'http://x/ce.png', 'as outras diagonais')
+  ok(em(60).url === 'http://x/cd.png' && em(60).giro === 15, '60°: cima-direita girada 15°')
+  ok(em(80).url === 'http://x/d.png' && em(80).giro === -10, '80°: direita girada −10°')
+  ok(em(330).url === 'http://x/ce.png' && em(330).giro === 15, '330°: cima-esquerda girada 15°')
+  ok(em(350).url === PNG && em(350).giro === 350, '350°: cima (PNG principal)')
+  // Só diagonais e o principal: os lados ficam com a diagonal mais perto.
+  const soDiag = { tokenUrl: PNG, tokenMode: 'png' as const, tokenVistas: { cimaDireita: 'http://x/cd.png', baixoDireita: 'http://x/bd.png' } }
+  ok(arteDaPeca(soDiag, { rotation: 100 }).url === 'http://x/bd.png' && arteDaPeca(soDiag, { rotation: 100 }).giro === -35, 'sem imagem da direita: a diagonal mais perto')
 }
 
 console.log('OK: checagens de arte das peças passaram')

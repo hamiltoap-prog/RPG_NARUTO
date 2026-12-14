@@ -746,14 +746,20 @@ export interface TokenArt {
 }
 
 /**
- * O PNG da peça visto de cada lado. O giro do mapa soma 90° no sentido do
- * relógio: 0° = para cima (o `tokenUrl`), 90° = direita, 180° = baixo,
- * 270° = esquerda. Direção sem imagem usa o PNG principal girado, como antes.
+ * O PNG da peça visto de cada lado — até oito vistas, de 45 em 45 graus, no
+ * sentido do relógio: 0° = para cima (o `tokenUrl`), 45° = cima-direita,
+ * 90° = direita, 135° = baixo-direita, 180° = baixo, 225° = baixo-esquerda,
+ * 270° = esquerda, 315° = cima-esquerda. O mapa usa, entre as que existem, a
+ * mais próxima do giro e roda só a diferença (ver `arteDaPeca`).
  */
 export interface TokenVistas {
+  cimaDireita?: string
   direita?: string
+  baixoDireita?: string
   baixo?: string
+  baixoEsquerda?: string
   esquerda?: string
+  cimaEsquerda?: string
 }
 
 export interface SceneToken {
