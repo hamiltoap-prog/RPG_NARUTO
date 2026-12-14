@@ -13,6 +13,11 @@
 - **Jogadores:** veem a própria ficha, pedem mudanças (o mestre aprova), rolam testes e jutsus, e usam o Bingo Book.
 - **Fichas:** toda mudança de ficha feita pelo jogador passa pela aprovação do mestre; nível, XP e patente só o mestre muda.
 
+## O que a ficha do jogador mostra da mesa
+
+- **Adversários** (aba Mesa da ficha): só aparecem **durante o combate**, e só os NPCs que estão na ordem de combate e que o mestre já revelou. Fora de combate, a ficha não mostra o nome de nenhum adversário. Quando o combate acaba, o painel some. O mestre, abrindo a ficha de alguém, continua vendo os NPCs visíveis.
+- **Registro da mesa:** o jogador vê **só as rolagens de dados** (testes, ataques, dano, jutsus, buscas, "sabe ou não sabe"). Compras na loja, pedidos, aprovações, presentes, avisos e mensagens de combate sem dados ficam **só com o mestre**. A regra do banco nem entrega essas linhas ao aparelho do jogador. O mestre continua vendo o registro inteiro.
+
 ## Pedidos em pop-up
 
 Pedido de rolagem (teste, ataque, dano, dados livres) e jutsu ou golpe à

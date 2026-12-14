@@ -2,6 +2,7 @@ import { BingoBook } from '../components/bingo/BingoBook'
 import { useEffect, useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card, Input, SectionTitle, Select, TabChip, Textarea } from '../components/ui'
 import { comIdade } from '../lib/descricaoPorIA'
+import { adversariosNaFicha } from '../lib/adversarios'
 import { ActionRoller } from '../components/ActionRoller'
 import { LogFeed } from '../components/LogFeed'
 import { MissionBoard } from '../components/MissionBoard'
@@ -153,6 +154,7 @@ export function PlayerView({
   // Tudo que está em campo: fichas, NPCs e as temporárias (clone, invocação,
   // marionete). Alvo e conjurador saem daqui.
   const mesa = { characters: allCharacters, npcs, companions }
+  const adversarios = adversariosNaFicha(npcs, table, asGM)
   const clan = clans.find((c) => c.id === character.clanId)
   const charClass = CLASSES.find((c) => c.id === character.classId)
 
@@ -285,9 +287,9 @@ export function PlayerView({
 
       <div className={`flex-col gap-4 lg:sticky lg:top-4 lg:flex ${aba === 'mesa' ? 'flex' : 'hidden'}`}>
         <PartyPanel characters={allCharacters} currentCharacterId={asGM ? undefined : character.id} clans={customClans} />
-        {npcs.some((n) => n.visible) && <AdversariesPanel npcs={npcs.filter((n) => n.visible)} />}
+        {adversarios.length > 0 && <AdversariesPanel npcs={adversarios} />}
         {missions.length > 0 && <MissionBoard tableId={table.id} missions={missions} asGM={false} />}
-        <LogFeed tableId={table.id} />
+        <LogFeed tableId={table.id} soDados={!asGM} />
       </div>
 
       <AbasDaFicha aba={aba} onTrocar={trocarAba} />
@@ -1578,11 +1580,11 @@ function DescriptionCard({
   )
 }
 
-// ---------- Adversários visíveis ----------
+// ---------- Adversários (só em combate, ver lib/adversarios) ----------
 
 function AdversariesPanel({ npcs }: { npcs: NPC[] }) {
   return (
-    <Card className="flex flex-col gap-2 p-4">
+    <Card className="flex flex-col gap-2 p-4" data-painel-adversarios>
       <SectionTitle>Adversários</SectionTitle>
       {npcs.map((npc) => {
         const hpPct = npc.hp.max > 0 ? Math.max(0, (npc.hp.current / npc.hp.max) * 100) : 0

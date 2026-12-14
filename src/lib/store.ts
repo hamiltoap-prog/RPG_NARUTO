@@ -1638,9 +1638,34 @@ export function listenSceneAudio(tableId: string, cb: (audio: SceneAudio | null)
   )
 }
 
-export function listenLog(tableId: string, cb: (entries: LogEntry[]) => void, max = 150) {
-  const q = query(logCol(tableId), orderBy('ts', 'desc'), limit(max))
-  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as LogEntry)), defaultOnError('registro da mesa'))
+/**
+ * Tipos de registro que o jogador pode ler: só os que levam dados rolados.
+ * Compra na loja, pedido, aprovação, presente, aviso do mestre... ficam só
+ * com o mestre — a regra do banco nem entrega ao jogador (firestore.rules).
+ */
+export const REGISTROS_DE_DADOS: LogEntry['kind'][] = ['roll', 'combat']
+
+/** É uma rolagem de dados (o que o jogador vê no registro)? */
+export function ehRegistroDeDados(e: Pick<LogEntry, 'kind' | 'dice'>): boolean {
+  return REGISTROS_DE_DADOS.includes(e.kind) && (e.dice?.length ?? 0) > 0
+}
+
+/**
+ * O registro da mesa. `soDados`: só as rolagens — é o que o jogador pode
+ * ler; sem isso (só o mestre), vem tudo.
+ */
+export function listenLog(tableId: string, cb: (entries: LogEntry[]) => void, max = 150, soDados = false) {
+  const q = soDados
+    ? query(logCol(tableId), where('kind', 'in', REGISTROS_DE_DADOS), orderBy('ts', 'desc'), limit(max))
+    : query(logCol(tableId), orderBy('ts', 'desc'), limit(max))
+  return onSnapshot(
+    q,
+    (snap) => {
+      const todos = snap.docs.map((d) => d.data() as LogEntry)
+      cb(soDados ? todos.filter(ehRegistroDeDados) : todos)
+    },
+    defaultOnError('registro da mesa'),
+  )
 }
 
 // ---------- Call de voz ----------

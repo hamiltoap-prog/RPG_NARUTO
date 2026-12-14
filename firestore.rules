@@ -116,8 +116,12 @@ service cloud.firestore {
         allow delete: if isGM(tableId);
       }
 
+      // Registro da mesa. O jogador só lê as rolagens de dados (tipos "roll" e
+      // "combat"); compra na loja, pedido, aprovação, presente e aviso ficam
+      // só com o mestre. A consulta do jogador filtra por esses tipos
+      // (lib/store.ts, listenLog com soDados).
       match /log/{logId} {
-        allow read: if signedIn();
+        allow read: if isGM(tableId) || (signedIn() && resource.data.kind in ['roll', 'combat']);
         allow create: if signedIn();
         allow update, delete: if isGM(tableId);
       }

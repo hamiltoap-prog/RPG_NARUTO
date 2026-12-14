@@ -44,7 +44,8 @@ export function DiceOverlay({ tableId }: { tableId: string }) {
       setCurrent((c) => c ?? queue.current.shift() ?? null)
     }
 
-    return listenLog(tableId, handleEntries, 20)
+    // Só as rolagens: é o que a animação usa, e o que o jogador pode ler.
+    return listenLog(tableId, handleEntries, 20, true)
   }, [tableId])
 
   // Enquanto "rola", troca as faces depressa para dar sensação de movimento.
