@@ -773,6 +773,18 @@ Aba **Criar com IA** do mestre: pede-se a ficha em conversa ("Kunoichi da Vila d
 - **Rank da invocação:** pelo manual, só se invoca até o rank máximo de jutsu que o nível libera. Invocação acima disso fica ligada à ficha, mas **travada** ("ainda não consegue invocar") até o personagem subir de nível; o jogador vê o cadeado e não consegue pedir. O mestre pode pôr em campo mesmo assim.
 - **Antes de salvar:** prévia com a narrativa, os avisos e os barrados; "Ajustar esta ficha" continua a conversa; "gerar de novo" pergunta outra vez. O mestre escolhe a pasta (NPCs para ninja e civil, bestiário para criatura) ou cria uma nova. Ficha de NPC nasce oculta.
 
+## Preencher a descrição com IA (jogador)
+
+No passo **Descrição** da criação de personagem, o botão **Preencher com IA** ajuda o jogador com os textos. Os campos continuam lá para escrever à mão, antes e depois.
+
+- **Chave própria:** o jogador cola a chave dele do Google Gemini (grátis no Google AI Studio). Ela fica **só no navegador dele**: não vai para a mesa e ninguém mais vê.
+- **O que a IA preenche:** título ou apelido, idade, aparência, personalidade, ideais, vínculos (as pessoas que o personagem conhece, uma por linha, e a relação com cada uma), defeitos e a história.
+- **O que a IA não toca:** clã, classe, atributos, afinidade, jutsus, equipamento, nível e posto. Se a história citar uma técnica ou um rank, isso fica só como fato narrado.
+- **Não inventa:** a IA só distribui o que está no texto colado. O que a história não diz fica em branco. A caixa "deixar a IA completar o que a história não diz" libera a IA para completar com algo coerente.
+- **Manter o que já escreveu:** com a caixa "preencher só os campos vazios", o que o jogador escreveu à mão fica. Sem ela, o que a IA trouxe substitui, mas um campo que a IA devolveu vazio nunca apaga o que já havia. O botão **desfazer** volta os campos como estavam.
+- **História:** não é campo da ficha. Ao criar o personagem, vira a nota fixada **"História"**, que só o dono e o mestre leem.
+- **Idade:** aparece na descrição da ficha.
+
 ## Invocações com nome e contratos
 
 Uma invocação com nome (Gamabunta, Pakkun, a doninha Kamatari) é uma criatura do bestiário **ligada a um personagem** — de jogador ou NPC.

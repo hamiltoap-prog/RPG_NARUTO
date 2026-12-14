@@ -16,7 +16,10 @@ import {
   unitName,
 } from '../lib/equipment'
 import type { StartingPick } from '../lib/equipment'
-import { createCharacter } from '../lib/store'
+import { createCharacter, salvarNota } from '../lib/store'
+import { comoHtml } from '../lib/notas'
+import { PreencherDescricaoComIA } from '../components/PreencherDescricaoComIA'
+import { comIdade } from '../lib/descricaoPorIA'
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS } from '../types'
 import type {
   Attributes,
@@ -87,6 +90,8 @@ export function CharacterCreate({
   const [classId, setClassId] = useState('')
   const [assigned, setAssigned] = useState<Partial<Record<(typeof ATTRIBUTE_KEYS)[number], number>>>({})
   const [description, setDescription] = useState<CharacterDescription>(emptyDescription)
+  /** A história do personagem: não é campo da ficha, vira a nota "História" ao criar. */
+  const [historia, setHistoria] = useState('')
   /** Itens escritos à mão, que somam ao que o equipamento inicial já dá. */
   const [equipment, setEquipment] = useState<InventoryItem[]>([])
   const [newItemName, setNewItemName] = useState('')
@@ -304,6 +309,20 @@ export function CharacterCreate({
         isAlive: true,
       }
       const created = await createCharacter(table.id, character)
+      const textoDaHistoria = historia.trim()
+      if (textoDaHistoria) {
+        // A ficha já existe: se a nota falhar, o personagem não se perde —
+        // o jogador cola a história nas notas depois.
+        await salvarNota(table.id, created.id, {
+          id: newId(),
+          title: 'História',
+          html: comoHtml(textoDaHistoria),
+          text: textoDaHistoria,
+          pinned: true,
+          createdAt: now,
+          updatedAt: now,
+        }).catch((e) => console.error('[Mesa Ninja] Não foi possível guardar a história nas notas:', e))
+      }
       onCreated(created)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao criar personagem.')
@@ -597,6 +616,16 @@ export function CharacterCreate({
       {step === 4 && (
         <Card className="flex flex-col gap-3 p-4">
           <SectionTitle>Descrição do Personagem</SectionTitle>
+          <PreencherDescricaoComIA
+            nome={characterName}
+            cla={clan?.name}
+            classe={charClass?.name}
+            textos={{ description, historia }}
+            onAplicar={(t) => {
+              setDescription(t.description)
+              setHistoria(t.historia)
+            }}
+          />
           {/* Nível e posto: o jogador vê, o mestre decide. */}
           <div className="well flex flex-wrap items-end gap-3 rounded-sm p-3">
             <label className="flex flex-col gap-1 text-xs text-orange-400/60">
@@ -662,41 +691,91 @@ export function CharacterCreate({
               </button>
             )}
           </div>
-          <Input
-            placeholder="Título/Apelido"
-            value={description.title}
-            onChange={(e) => setDescription((d) => ({ ...d, title: e.target.value }))}
-          />
-          <Textarea
-            rows={2}
-            placeholder="Aparência"
-            value={description.appearance}
-            onChange={(e) => setDescription((d) => ({ ...d, appearance: e.target.value }))}
-          />
-          <Textarea
-            rows={2}
-            placeholder="Traços de personalidade"
-            value={description.personalityTraits}
-            onChange={(e) => setDescription((d) => ({ ...d, personalityTraits: e.target.value }))}
-          />
-          <Textarea
-            rows={2}
-            placeholder="Ideais"
-            value={description.ideals}
-            onChange={(e) => setDescription((d) => ({ ...d, ideals: e.target.value }))}
-          />
-          <Textarea
-            rows={2}
-            placeholder="Vínculos"
-            value={description.bonds}
-            onChange={(e) => setDescription((d) => ({ ...d, bonds: e.target.value }))}
-          />
-          <Textarea
-            rows={2}
-            placeholder="Defeitos"
-            value={description.flaws}
-            onChange={(e) => setDescription((d) => ({ ...d, flaws: e.target.value }))}
-          />
+          <div className="flex flex-wrap gap-2 text-xs text-orange-400/60">
+            <label className="flex min-w-0 flex-1 flex-col gap-1">
+              Título ou apelido
+              <Input
+                placeholder="Título/Apelido"
+                value={description.title}
+                onChange={(e) => setDescription((d) => ({ ...d, title: e.target.value }))}
+                data-campo-titulo
+              />
+            </label>
+            <label className="flex w-24 flex-col gap-1">
+              Idade
+              <Input
+                className="w-24"
+                type="number"
+                min={1}
+                placeholder="Idade"
+                value={description.age ?? ''}
+                onChange={(e) => {
+                  setDescription((d) => comIdade(d, e.target.value))
+                }}
+                data-campo-idade
+              />
+            </label>
+          </div>
+          <label className="flex flex-col gap-1 text-xs text-orange-400/60">
+            Aparência
+            <Textarea
+              rows={2}
+              placeholder="Aparência"
+              data-campo-aparencia
+              value={description.appearance}
+              onChange={(e) => setDescription((d) => ({ ...d, appearance: e.target.value }))}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-orange-400/60">
+            Personalidade
+            <Textarea
+              rows={2}
+              placeholder="Traços de personalidade"
+              data-campo-personalidade
+              value={description.personalityTraits}
+              onChange={(e) => setDescription((d) => ({ ...d, personalityTraits: e.target.value }))}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-orange-400/60">
+            Ideais
+            <Textarea
+              rows={2}
+              placeholder="Ideais"
+              data-campo-ideais
+              value={description.ideals}
+              onChange={(e) => setDescription((d) => ({ ...d, ideals: e.target.value }))}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-orange-400/60">
+            Vínculos — quem o personagem conhece
+            <Textarea
+              rows={2}
+              placeholder="Vínculos"
+              data-campo-vinculos
+              value={description.bonds}
+              onChange={(e) => setDescription((d) => ({ ...d, bonds: e.target.value }))}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-orange-400/60">
+            Defeitos
+            <Textarea
+              rows={2}
+              placeholder="Defeitos"
+              data-campo-defeitos
+              value={description.flaws}
+              onChange={(e) => setDescription((d) => ({ ...d, flaws: e.target.value }))}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-orange-400/60">
+            História (opcional — vira uma nota da ficha, que só você e o mestre leem)
+            <Textarea
+              rows={5}
+              placeholder="De onde veio, família, o que aconteceu até aqui..."
+              value={historia}
+              onChange={(e) => setHistoria(e.target.value)}
+              data-campo-historia
+            />
+          </label>
         </Card>
       )}
 

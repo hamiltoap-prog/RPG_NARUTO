@@ -1,6 +1,7 @@
 import { BingoBook } from '../components/bingo/BingoBook'
 import { useEffect, useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card, Input, SectionTitle, Select, TabChip, Textarea } from '../components/ui'
+import { comIdade } from '../lib/descricaoPorIA'
 import { ActionRoller } from '../components/ActionRoller'
 import { LogFeed } from '../components/LogFeed'
 import { MissionBoard } from '../components/MissionBoard'
@@ -1511,6 +1512,7 @@ function DescriptionCard({
   const fields: { key: keyof CharacterDescription; label: string; gmOnly?: boolean }[] = [
     { key: 'rank', label: 'Rank', gmOnly: true },
     { key: 'title', label: 'Título' },
+    { key: 'age', label: 'Idade' },
     { key: 'appearance', label: 'Aparência' },
     { key: 'personalityTraits', label: 'Personalidade' },
     { key: 'ideals', label: 'Ideais' },
@@ -1548,13 +1550,25 @@ function DescriptionCard({
                 {travado && <span className="ml-1 normal-case text-orange-400/40">· só o mestre altera</span>}
               </p>
               {editing && !travado ? (
-                <Textarea
-                  rows={key === 'rank' || key === 'title' ? 1 : 2}
-                  value={String(draft[key] ?? '')}
-                  onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
-                />
+                key === 'age' ? (
+                  <Input
+                    type="number"
+                    min={1}
+                    className="w-24"
+                    value={draft.age ?? ''}
+                    onChange={(e) => {
+                      setDraft((d) => comIdade(d, e.target.value))
+                    }}
+                  />
+                ) : (
+                  <Textarea
+                    rows={key === 'rank' || key === 'title' ? 1 : 2}
+                    value={String(draft[key] ?? '')}
+                    onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
+                  />
+                )
               ) : (
-                <p className="text-orange-200">{String(character.description[key] || '—')}</p>
+                <p className="whitespace-pre-line text-orange-200">{String(character.description[key] || '—')}</p>
               )}
             </div>
           )

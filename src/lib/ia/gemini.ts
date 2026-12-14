@@ -204,3 +204,30 @@ export async function listarModelos(chave: string, sinal?: AbortSignal): Promise
     .filter((m) => m.id.startsWith('gemini-') && !/(embedding|image|tts|audio|live|vision|aqa|robotics|computer)/.test(m.id))
     .sort((a, b) => notaDoModelo(b.id) - notaDoModelo(a.id) || a.id.localeCompare(b.id))
 }
+
+/**
+ * `gerarJSON` com reserva: se o modelo escolhido não estiver liberado para a
+ * chave, tenta os outros que a chave enxerga, na ordem de indicação.
+ * `usado.modelo` sai com o que funcionou (para a tela lembrar).
+ */
+export async function gerarJSONComReserva(p: PedidoAoGemini, usado: { modelo: string }): Promise<unknown> {
+  const tentados = new Set<string>()
+  let lista: ModeloDoGemini[] | null = null
+  usado.modelo = p.modelo
+  for (;;) {
+    tentados.add(usado.modelo)
+    try {
+      return await gerarJSON({ ...p, modelo: usado.modelo })
+    } catch (e) {
+      if (!(e instanceof ErroDaIA && e.codigo === 'modelo')) throw e
+      lista ??= await listarModelos(p.chave, p.sinal).catch(() => [])
+      const proximo = lista.find((m) => !tentados.has(m.id))
+      if (!proximo)
+        throw new ErroDaIA(
+          `Nenhum modelo do Gemini aceitou a sua chave agora (tentei: ${[...tentados].join(', ')}). Confira a chave no Google AI Studio ou tente mais tarde.`,
+          'modelo',
+        )
+      usado.modelo = proximo.id
+    }
+  }
+}

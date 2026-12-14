@@ -1,11 +1,11 @@
 import { MODELO_PADRAO } from './gemini'
 
 /**
- * Onde a chave da IA fica: só no navegador do mestre.
+ * Onde a chave da IA fica: só no navegador de quem a colou (o mestre, ou o
+ * jogador que usa "Preencher com IA" na criação do personagem).
  *
- * Nada disto vai para o Firestore. Quem abre a mesa em outro aparelho (ou um
- * jogador) não vê nem usa a chave — o mestre cola de novo se trocar de
- * computador. Leitura e escrita protegidas: em janela anônima ou com o
+ * Nada disto vai para o Firestore: ninguém mais da mesa vê nem usa a chave,
+ * e quem troca de aparelho cola de novo. Leitura e escrita protegidas: em janela anônima ou com o
  * armazenamento bloqueado, o app continua funcionando, só não lembra.
  */
 
