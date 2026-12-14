@@ -165,7 +165,7 @@ export function PlayerView({
   // Tudo que está em campo: fichas, NPCs e as temporárias (clone, invocação,
   // marionete). Alvo e conjurador saem daqui.
   const mesa = { characters: allCharacters, npcs, companions }
-  const adversarios = adversariosNaFicha(npcs, table, asGM)
+  const adversarios = adversariosNaFicha(npcs, table, asGM, scene)
   const clan = clans.find((c) => c.id === character.clanId)
   const charClass = CLASSES.find((c) => c.id === character.classId)
 

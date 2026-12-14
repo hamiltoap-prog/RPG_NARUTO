@@ -60,6 +60,9 @@ combate, para o jogador e para a criatura do mestre.
 - O **jogador** vê só as peças à vista: peça oculta ou debaixo da névoa não
   entra. O **mestre** vê também as ocultas, porque a criatura escondida está
   lá.
+- **Peça à vista basta.** A ficha do NPC não precisa estar revelada: a
+  criatura do bestiário posta no mapa nasce com a ficha não revelada, e
+  mesmo assim o grupo pode mirar nela, porque está vendo a peça.
 
 A lista de alvos **não é um catálogo da mesa**: personagem, NPC ou criatura
 que o grupo ainda não encontrou não aparece nela, nem como nome. Quando a
@@ -75,7 +78,7 @@ letra miúda, nas telas do mestre.
 
 ## O que a ficha do jogador mostra da mesa
 
-- **Adversários** (aba Mesa da ficha): só aparecem **durante o combate**, e só os NPCs que estão na ordem de combate e que o mestre já revelou. Fora de combate, a ficha não mostra o nome de nenhum adversário. Quando o combate acaba, o painel some. O mestre, abrindo a ficha de alguém, continua vendo os NPCs visíveis.
+- **Adversários** (aba Mesa da ficha): só aparecem **durante o combate**, e só os NPCs que estão na ordem de combate e que o mestre já revelou ou cuja peça está à vista na cena. Fora de combate, a ficha não mostra o nome de nenhum adversário. Quando o combate acaba, o painel some. O mestre, abrindo a ficha de alguém, continua vendo os NPCs visíveis.
 - **Dois aparelhos (ficha no celular, mapa no computador):** o personagem vale nos dois. No mapa, a peça é reconhecida pelo login e, se não for o mesmo, pelo nome com que o jogador entrou na mesa. Na ficha, mexer em algo faz a ficha voltar para o login daquele aparelho na hora. Antes, o aparelho que entrou primeiro perdia o personagem sem aviso: não arrastava a peça nem mudava a ficha.
 - **Pedidos ao mestre:** depois de pedir uma mudança (dano, cura, chakra...), a ficha mostra "Aguardando aprovação" até o mestre decidir.
 - **Registro da mesa:** o jogador vê **só as rolagens de dados** (testes, ataques, dano, jutsus, buscas, "sabe ou não sabe"). Compras na loja, pedidos, aprovações, presentes, avisos e mensagens de combate sem dados ficam **só com o mestre**. A regra do banco nem entrega essas linhas ao aparelho do jogador. O mestre continua vendo o registro inteiro.

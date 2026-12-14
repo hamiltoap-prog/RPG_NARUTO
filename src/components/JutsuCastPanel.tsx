@@ -28,7 +28,7 @@ import {
 } from '../lib/jutsuCast'
 import { clanElements, elementAdvantage, jutsuElement } from '../lib/jutsuAccess'
 import { ATTRIBUTE_LABELS } from '../types'
-import { isRevealed } from '../lib/fog'
+import { refsNaCena } from '../lib/adversarios'
 import type { AttributeKey, Character, Clan, Companion, GameTable, JutsuCast, NPC, Scene } from '../types'
 
 /** Tudo que pode ser alvo ou agir: ficha, NPC e ficha temporária. */
@@ -56,7 +56,9 @@ export function acharAlvo(ref: string | undefined, mesa: MesaViva) {
  * o grupo ainda não encontrou não aparece nela, nem como nome.
  *
  *  - O **jogador** vê só as peças à vista: oculta ou debaixo da névoa não
- *    entra.
+ *    entra. Peça à vista basta — a ficha do NPC não precisa estar revelada
+ *    (a criatura do bestiário posta no mapa nasce não revelada, e o nome já
+ *    está na peça que o grupo vê).
  *  - O **mestre** vê também as peças ocultas (ele as recebe na cena), porque
  *    a criatura escondida está lá.
  *
@@ -70,19 +72,11 @@ export function alvosDaMesa(
   asGM: boolean,
   contexto?: { table?: GameTable | null; scene?: Scene | null },
 ) {
-  const scene = contexto?.scene
-  if (!scene?.revealed) return []
-  const fog = !asGM && scene.fog?.enabled ? scene.fog : null
-  const naCena = new Set(
-    (scene.tokens ?? [])
-      .filter((t) => t.onBoard !== false && (asGM || !t.oculta) && t.refType && t.refId && (!fog || isRevealed(fog, t.x, t.y)))
-      .map((t) => `${t.refType}:${t.refId}`),
-  )
+  const naCena = refsNaCena(contexto?.scene, asGM)
+  if (naCena.size === 0) return []
   return [
-    ...mesa.characters
-      .filter((c) => !c.isNPC || c.visible || asGM)
-      .map((c) => ({ ref: `character:${c.id}`, name: c.name })),
-    ...mesa.npcs.filter((n) => n.visible || asGM).map((n) => ({ ref: `npc:${n.id}`, name: n.name })),
+    ...mesa.characters.map((c) => ({ ref: `character:${c.id}`, name: c.name })),
+    ...mesa.npcs.map((n) => ({ ref: `npc:${n.id}`, name: n.name })),
     ...mesa.companions
       .filter((c) => c.status !== 'broken')
       .map((c) => ({ ref: `companion:${c.id}`, name: asGM ? `${c.name} (de ${c.ownerName})` : c.name })),

@@ -64,6 +64,9 @@ combate, para o jogador e para a criatura do mestre.
 - O **jogador** vê só as peças à vista: peça oculta ou debaixo da névoa não
   entra. O **mestre** vê também as ocultas, porque a criatura escondida está
   lá.
+- **Peça à vista basta.** A ficha do NPC não precisa estar revelada: a
+  criatura do bestiário posta no mapa nasce com a ficha não revelada, e
+  mesmo assim o grupo pode mirar nela, porque está vendo a peça.
 
 A lista de alvos **não é um catálogo da mesa**: personagem, NPC ou criatura
 que o grupo ainda não encontrou não aparece nela, nem como nome. Quando a
