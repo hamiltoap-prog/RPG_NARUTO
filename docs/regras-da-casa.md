@@ -352,6 +352,75 @@ outro item; quem a tem na mochila é quem a controla.
 
 ---
 
+## Resultado dos testes
+
+A regra do manual: todo teste é **d20 + modificador (+ proficiência)**, e dá
+certo quando o total **bate o PR de quem rola** (o PR já soma o que as
+condições acrescentam). O app compara sozinho e escreve o que aconteceu,
+com o número que precisava:
+
+> Percepção: d20(15) + 2 = 17 — **PERCEBEU** — notou o que havia para notar (precisava de 14 ou mais)
+
+Cada teste responde à pergunta dele:
+
+| Teste | Sim | Não |
+| --- | --- | --- |
+| Percepção | Percebeu | Não percebeu |
+| Investigação | Achou | Não achou |
+| Intuição | Sacou | Não sacou |
+| Furtividade | Passou despercebido | Foi notado |
+| Enganação / Persuasão / Intimidação | Enganou / Convenceu / Intimidou | Não enganou / Não convenceu / Não intimidou |
+| História, Natureza, Sabe ou não sabe | Sabe | Não sabe |
+| Resistência (de qualquer atributo) | Resistiu | Não resistiu |
+| Atributo e as outras perícias | Conseguiu | Não conseguiu |
+
+**"Resistiu" é só para resistência.** Num teste de perícia ninguém está
+resistindo a nada.
+
+- **Jogador:** na ficha, cartão **Ações → Teste**, escolhe a perícia, o
+  atributo ou a resistência numa lista. A ★ marca as perícias da ficha e as
+  resistências da classe, e a proficiência já vem marcada. Quando a mesa
+  exige liberação, o pedido leva o PR junto e o resultado sai quando o
+  mestre libera.
+- **NPC, bicho e gente comum:** na ficha jogável (ver "Ficha jogável da
+  criatura").
+
+### Jutsus: quem rola
+
+Cada jutsu resolve de um de quatro jeitos, e o resultado usa a palavra do
+jeito:
+
+- **Ataque** contra a CA do alvo: **ACERTOU** / **ERROU**.
+- **O alvo resiste** contra o PR dele: **RESISTIU** (não sofre o efeito; às
+  vezes leva metade do dano) / **NÃO RESISTIU** (sofre o efeito).
+- **Teste seu** contra o seu PR ("ao ativar, faça um teste de Sabedoria
+  para identificar..."): **CONSEGUIU** / **NÃO CONSEGUIU**. Rola uma vez só,
+  mesmo com vários alvos marcados.
+- **Sem rolagem**: o jutsu acontece, **DEU CERTO**.
+
+O manual escreve "teste de Destreza" para coisas diferentes, e o app tratava
+todas como "o alvo resiste". A leitura foi revisada nos 631 jutsus:
+
+- **Bônus nos seus testes não é teste.** "Testes de resistência de Destreza
+  contra efeitos de área recebem +2" (Substituição), "vantagem em testes de
+  resistência" (Barreira Mental, Modo Borboleta, Onda de Cura...), "ao
+  realizar um teste de resistência, role 1d6" (Preparar): o jutsu não rola
+  nada ao ser lançado. A Substituição sai como **DEU CERTO**.
+- **Teste que alguém faz depois não conta na hora.** "Criaturas podem
+  desacreditar a ilusão com um teste de Sabedoria" (Imagem Maior, Terreno
+  Alucinógeno), "teste de Força para se libertar", "teste de Inteligência
+  para ser detectado".
+- **Quando quem lança é o sujeito** ("faça um teste", "realize um teste"),
+  vira **teste seu**: Ruptura de Selos Uzumaki, Quebra de Genjutsu,
+  Liberação, Fuga de Pétalas de Flores, Reunião das Sombras, Purificação
+  da Água.
+- Quando o texto traz as duas coisas (um teste seu e depois a resistência
+  do alvo, como no Genjutsu Infinito), vale **a resistência do alvo**: é ela
+  que decide o efeito.
+
+Na tela de lançar, o "resolve como" mostra o jeito lido e pode ser trocado
+antes de rolar.
+
 ## Dado de dano é só dado de dano
 
 O manual escreve tudo em texto corrido, e um `NdM` ali pode ser qualquer
@@ -1037,7 +1106,9 @@ Vale para todo NPC de ficha simples (bichos do encontro, criaturas do bestiário
 
 - **Números da luta:** PV e chakra com − e +. O campo "quanto" diz quantos pontos cada toque tira ou devolve. Também mostra CA, PR e deslocamento.
 - **Atributos:** tocar rola o teste (d20 + modificador). Embaixo de cada um fica a resistência; com ★ a criatura é proficiente e soma o bônus de proficiência do nível.
-- **Perícias:** cada perícia da criatura vira um botão (modificador do atributo + proficiência). Os sentidos (Visão no Escuro, Olfato Aguçado...) aparecem abaixo.
+- **Perícias:** todas as 22 perícias viram botão, como numa ficha de RPG. Com ★ a criatura é treinada nela (soma a proficiência, ou o bônus escrito na ficha da gente comum); as outras usam só o atributo. Os sentidos (Visão no Escuro, Olfato Aguçado...) aparecem abaixo.
+- **Sabe ou não sabe:** o mestre escreve o que quer saber (opcional) e rola **na sorte** (50%: 11 ou mais no d20) ou **por uma perícia** (d20 + a perícia contra o PR do NPC). Sai "Sabe" ou "Não sabe".
+- **Resultado em palavras:** todo teste mostra o que aconteceu, contra o PR da criatura (ver "Resultado dos testes").
 - **Golpes e jutsus:** tocar escolhe. A barra **Agir** escolhe o alvo e rola ataque e dano pelo mesmo caminho do jogador: dados na tela, linha no registro, dano e condição aplicados na ficha do alvo. O chakra do jutsu é descontado.
 - **Características:** cada uma abre com o texto da regra.
 - **Rolar escondido:** testes, resistências e perícias vão só para o mestre, na aba Rolagens. "Agir" é sempre à vista.

@@ -1,10 +1,11 @@
+import { descreverModo } from '../lib/jutsuCast'
 import { useEffect, useRef, useState } from 'react'
 import { Badge, Button, Input } from './ui'
 import { Icone } from './Icone'
 import { acharAlvo, negarCast, resolverCast, type MesaViva } from './JutsuCastPanel'
 import { approveRollRequest, denyRollRequest } from '../lib/rollFlow'
 import { listenPendingChakraGifts, listenPendingJutsuCasts, listenPendingRequests, listenPendingRollRequests } from '../lib/store'
-import { ATTRIBUTE_LABELS, ROLL_REQUEST_KIND_LABELS } from '../types'
+import { ROLL_REQUEST_KIND_LABELS } from '../types'
 import type { GameTable, JutsuCast, RollRequest } from '../types'
 
 /**
@@ -155,11 +156,7 @@ export function PedidosEmPopup({ table, mesa, className = '' }: { table: GameTab
                 )}
               </p>
               <p className="text-[11px] text-orange-400/60">
-                {c.mode === 'attack'
-                  ? `ataque por ${ATTRIBUTE_LABELS[c.attackAttribute]}`
-                  : c.mode === 'save'
-                    ? `resistência de ${ATTRIBUTE_LABELS[c.saveAttribute ?? 'constitution']}`
-                    : 'sem rolagem'}
+                {descreverModo(c.mode, c.attackAttribute, c.saveAttribute)}
                 {c.damage && ` · ${c.damage}`}
                 {c.chakraCost > 0 && ` · ${c.chakraCost} chakra`}
                 {c.conditions?.length ? ` · impõe ${c.conditions.join(', ')}` : ''}

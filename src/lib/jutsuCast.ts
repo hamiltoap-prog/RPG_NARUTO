@@ -31,11 +31,41 @@ export function attackAlternatives(classification: string): AttributeKey[] {
   return ['intelligence', 'dexterity']
 }
 
-export type CastMode = 'attack' | 'save' | 'none'
+/**
+ * Quem rola, e contra o quê:
+ *  - attack: quem lança rola contra a CA do alvo → acertou / errou;
+ *  - save:   o ALVO rola contra o PR dele → resistiu / não resistiu;
+ *  - check:  quem lança faz um teste dele, contra o próprio PR → conseguiu /
+ *            não conseguiu ("faça um teste de Sabedoria para identificar…");
+ *  - none:   não há rolagem — o jutsu simplesmente acontece.
+ */
+export type CastMode = 'attack' | 'save' | 'check' | 'none'
+
+/**
+ * O modo em uma frase de mesa, com o atributo: "o alvo resiste com Destreza
+ * (resiste ou não)". É o que as telas mostram antes de rolar.
+ */
+export function descreverModo(mode: CastMode, attackAttribute?: AttributeKey, saveAttribute?: AttributeKey): string {
+  if (mode === 'attack') return `ataque${attackAttribute ? ` por ${NOME_DO_ATRIBUTO[attackAttribute]}` : ''} contra a CA (acerta ou erra)`
+  if (mode === 'save') return `o alvo resiste com ${NOME_DO_ATRIBUTO[saveAttribute ?? 'constitution']} (resiste ou não)`
+  if (mode === 'check') return `teste seu de ${NOME_DO_ATRIBUTO[saveAttribute ?? attackAttribute ?? 'wisdom']} (consegue ou não)`
+  return 'sem rolagem (o jutsu acontece)'
+}
+
+/** Como cada modo aparece na tela, em palavras de mesa. */
+export const NOME_DO_MODO: Record<CastMode, string> = {
+  attack: 'ataque contra a CA (acerta ou erra)',
+  save: 'o alvo resiste contra o PR dele (resiste ou não)',
+  check: 'teste seu contra o seu PR (consegue ou não)',
+  none: 'sem rolagem (o jutsu acontece)',
+}
 
 export interface JutsuReading {
   mode: CastMode
-  /** Atributo que o ALVO usa para resistir, quando o jutsu pede resistência. */
+  /**
+   * Atributo do teste: o que o ALVO usa para resistir (save) ou o que QUEM
+   * LANÇA usa no teste dele (check).
+   */
   saveAttribute?: AttributeKey
   /** Notação do primeiro dado de dano encontrado, ex: "4d6". */
   damage?: string
@@ -54,6 +84,15 @@ export interface JutsuReading {
   conditionRounds?: number
   /** Como a descrição fala da área atingida, quando ela pega mais de um. */
   area?: string
+}
+
+const NOME_DO_ATRIBUTO: Record<AttributeKey, string> = {
+  strength: 'Força',
+  dexterity: 'Destreza',
+  constitution: 'Constituição',
+  intelligence: 'Inteligência',
+  wisdom: 'Sabedoria',
+  charisma: 'Carisma',
 }
 
 const ATRIBUTO_POR_NOME: Record<string, AttributeKey> = {
@@ -241,6 +280,71 @@ export function readHealingDie(description: string): string | undefined {
   return undefined
 }
 
+const TESTE_NO_TEXTO =
+  /(?:resist[êe]ncia|testes?|jogadas?)\s+de\s+(For[çc]a|Destreza|Constitui[çc][ãa]o|Intelig[êe]ncia|Sabedoria|Carisma)/gi
+
+/**
+ * Teste que NÃO é rolado ao lançar: bônus para os seus testes ("vantagem em
+ * testes de resistência", "recebem +2"), reação a um teste futuro ("ao
+ * realizar um teste de resistência… role 1d6") ou teste que alguém faz
+ * depois, por conta própria ("desacreditar a ilusão", "para se libertar").
+ */
+const BONUS_ANTES =
+  /(vantagem|bonus|\+\s?\d+|role 1d\d+ adicional|\bao realizar|\bquando (?:for|realizar|fizer)|sempre que|obrigad[oa] a|exij?[ae] que voce|testes? de resistencia de [a-z, ]+ e)[^.;]{0,25}$/
+const BONUS_DEPOIS = /^[^.;]{0,45}(recebem? \+|recebem? bonus|sao feitos|pode rolar com vantagem)/
+const DEPOIS_POR_CONTA =
+  /desacredit|examinar o efeito|para ser detectad|para se libertar|para escapar|para encerrar|recuperar metade|pode usar sua acao|como uma acao,? (?:no turno|o alvo)|tentar escapar/
+
+/** Quem lança é o sujeito: "faça um teste", "role um teste", "realize um Teste". */
+const VERBO_DE_QUEM_LANCA = /\b(faca|faz|facam|realize|role|rolar|rola)\s+(?:imediatamente\s+)?(?:um\s+)?$/
+const OUTRA_CRIATURA = /\b(criaturas?|alvos?|inimigos?|oponentes?|atacante|cada um|ela deve|ele deve)\b/
+
+/**
+ * Lê da descrição QUEM rola o teste, se houver um.
+ *
+ * O manual escreve "teste de Destreza" para três coisas diferentes, e o app
+ * tratava todas como "o alvo resiste":
+ *  - o alvo resistindo ("o alvo deve fazer um teste de resistência de
+ *    Destreza") → `save`, resistiu / não resistiu;
+ *  - quem lança testando algo ("ao ativar, faça um teste de Sabedoria para
+ *    identificar…") → `check`, conseguiu / não conseguiu;
+ *  - um bônus para os seus testes ("Testes de resistência de Destreza contra
+ *    efeitos de área recebem +2", da Substituição) → não é teste nenhum.
+ *
+ * Vale o primeiro teste do texto que o alvo rola; sem ele, o primeiro que
+ * quem lança rola.
+ */
+export function quemRolaOTeste(description: string): { modo: 'save' | 'check'; atributo: AttributeKey } | undefined {
+  const plano = semAcento(description)
+  let proprio: AttributeKey | undefined
+  let paraSair: AttributeKey | undefined
+  for (const m of plano.matchAll(TESTE_NO_TEXTO)) {
+    const i = m.index ?? 0
+    const atributo = ATRIBUTO_POR_NOME[m[1]]
+    const antes = plano.slice(Math.max(0, i - 90), i)
+    const depois = plano.slice(i + m[0].length, i + m[0].length + 60)
+    // A frase em que o teste está (até o último ponto ou ponto e vírgula), e
+    // o pedaço logo depois dele, até a vírgula.
+    const frase = antes.slice(Math.max(antes.lastIndexOf('.'), antes.lastIndexOf(';')) + 1)
+    const logoDepois = depois.split(/[,.;]/)[0].slice(0, 35)
+    if (BONUS_ANTES.test(antes) || BONUS_DEPOIS.test(depois)) continue
+    if (DEPOIS_POR_CONTA.test(frase) || DEPOIS_POR_CONTA.test(logoDepois)) {
+      paraSair ??= atributo
+      continue
+    }
+    if (VERBO_DE_QUEM_LANCA.test(frase) && !OUTRA_CRIATURA.test(frase)) {
+      proprio ??= atributo
+      continue
+    }
+    return { modo: 'save', atributo }
+  }
+  // "A criatura alvo deve realizar um teste" sem dizer de quê, e o atributo
+  // só aparece no teste para se soltar (Possessão das Sombras): o alvo
+  // resiste com esse atributo.
+  if (paraSair && /(?:alvo|criatura)[^.;]{0,40}\bdeve[^.;]{0,30}\bteste\b/.test(plano)) return { modo: 'save', atributo: paraSair }
+  return proprio ? { modo: 'check', atributo: proprio } : undefined
+}
+
 /** Lê da descrição o que der: ataque ou resistência, dado de dano e custo. */
 export function readJutsu(entry: Pick<JutsuCatalogEntry, 'description' | 'cost' | 'classification'>): JutsuReading {
   const d = entry.description ?? ''
@@ -249,12 +353,9 @@ export function readJutsu(entry: Pick<JutsuCatalogEntry, 'description' | 'cost' 
   // Ataque: o CONJURADOR rola contra a CA ("faça um ataque de ninjutsu").
   const pedeAtaque = /(ataque|teste|jogada)\s+(de\s+)?(ninjutsu|taijutsu|bukijutsu|genjutsu)/.test(plano)
 
-  // Resistência: quem rola é o ALVO. O manual escreve isso de duas formas —
-  // "resistência de Constituição" e "o alvo deve ser bem-sucedido em um teste
-  // de Destreza". Aceitar só a primeira deixava 134 jutsus de fora.
-  const resist = d.match(
-    /(?:resist[êe]ncia|teste|jogada)\s+de\s+(For[çc]a|Destreza|Constitui[çc][ãa]o|Intelig[êe]ncia|Sabedoria|Carisma)/i,
-  )
+  // Resistência ou teste: ver `quemRolaOTeste` — nem todo "teste de
+  // Destreza" no texto é o alvo resistindo.
+  const teste = quemRolaOTeste(d)
   const dano = readDamageDie(d)
   // O tipo do dano vem logo depois de "dano", mas nem sempre: o texto do
   // manual escreve "3d6 de dano", "3d6 de dano cortante" e "3d6 de dano de
@@ -267,8 +368,8 @@ export function readJutsu(entry: Pick<JutsuCatalogEntry, 'description' | 'cost' 
     // Quando a descrição traz os dois, o ataque é o que começa a ação — a
     // resistência costuma ser um efeito secundário ("no acerto, o alvo ainda
     // faz um teste de Constituição ou fica Sangrando").
-    mode: pedeAtaque ? 'attack' : resist ? 'save' : 'none',
-    saveAttribute: resist ? ATRIBUTO_POR_NOME[semAcento(resist[1])] : undefined,
+    mode: pedeAtaque ? 'attack' : teste ? teste.modo : 'none',
+    saveAttribute: teste?.atributo,
     damage: dano,
     damageType: tipo?.[1]?.toLowerCase(),
     cost: Number((entry.cost ?? '').match(/\d+/)?.[0] ?? 0),
@@ -322,6 +423,8 @@ export interface Caster {
   modifiers: Modifiers
   proficiencyBonus: number
   chakra: { current: number; max: number }
+  /** PR de quem lança: o número a bater no teste próprio (modo `check`). */
+  resistancePoints?: number
 }
 
 /**
@@ -339,6 +442,7 @@ export function companionAsCaster(c: Companion, owner?: { modifiers: Modifiers; 
     modifiers: doDono ? owner.modifiers : c.modifiers,
     proficiencyBonus: doDono ? owner.proficiencyBonus : c.proficiencyBonus,
     chakra: c.chakra,
+    resistancePoints: c.resistancePoints,
   }
 }
 
@@ -351,6 +455,7 @@ export function npcAsCaster(npc: NPC): Caster {
     modifiers: npc.modifiers ?? zero,
     proficiencyBonus: npc.proficiencyBonus ?? 3,
     chakra: npc.chakra ?? { current: 0, max: 0 },
+    resistancePoints: npc.resistancePoints,
   }
 }
 
@@ -433,7 +538,9 @@ export function resolveCast(input: CastInput): CastOutcome {
     const dano = input.damage ? rollDamage(input.damage) : null
     const total = metade(dano?.total ?? 0)
     return {
-      summary: `${input.jutsuName}${target ? ` em ${target.name}` : ''}${dano ? `: ${total} de dano ${input.damageType ?? ''}`.trimEnd() : ' — efeito aplicado'}`,
+      summary:
+        `${input.jutsuName}${target ? ` em ${target.name}` : ''} — DEU CERTO (sem teste: o jutsu acontece)` +
+        (dano ? `, ${total} de dano${input.damageType ? ` ${input.damageType}` : ''}` : ''),
       dice: dano?.rolls ?? [],
       diceSides: dano?.sides ?? 20,
       hit: true,
@@ -454,10 +561,14 @@ export function resolveCast(input: CastInput): CastOutcome {
     const dadoDano = input.damage ? rollDamage(input.damage) : null
     const cheio = metade(dadoDano?.total ?? 0)
     const dano = resistiu ? (input.onSaveSuccess === 'half' ? Math.floor(cheio / 2) : 0) : cheio
+    const quem = target?.name ?? 'o alvo'
+    const atributo = input.saveAttribute ? ` de ${NOME_DO_ATRIBUTO[input.saveAttribute]}` : ''
     return {
       summary:
-        `${input.jutsuName} em ${target?.name ?? 'alvo'}: resistência d20(${rolagem.roll})${alvoMod ? ` + ${alvoMod}` : ''} = ${rolagem.total} contra PR ${pr} — ` +
-        (resistiu ? `resistiu${dano ? `, ${dano} de dano (metade)` : ', sem dano'}` : `falhou, ${dano} de dano`),
+        `${input.jutsuName} em ${quem}: ${quem} rola a resistência${atributo} — d20(${rolagem.roll})${alvoMod ? ` + ${alvoMod}` : ''} = ${rolagem.total} contra o PR dele, ${pr} — ` +
+        (resistiu
+          ? `RESISTIU: não sofre o efeito${dano ? `, só ${dano} de dano (metade)` : cheio ? ', sem dano' : ''}`
+          : `NÃO RESISTIU: sofre o efeito${dano ? `, ${dano} de dano${input.damageType ? ` ${input.damageType}` : ''}` : ''}`),
       dice: [rolagem.roll],
       diceSides: 20,
       hit: !resistiu,
@@ -465,6 +576,35 @@ export function resolveCast(input: CastInput): CastOutcome {
       fumble: false,
       damage: dano,
       targetHp: target ? Math.max(0, target.hp.current - dano) : undefined,
+    }
+  }
+
+  // ---- Teste de quem lança, contra o próprio PR ("faça um teste de
+  // Sabedoria para identificar…"): conseguiu ou não conseguiu.
+  if (input.mode === 'check') {
+    const atributo = input.saveAttribute ?? input.attackAttribute
+    const modTeste = caster.modifiers[atributo]
+    const rolagem = rollD20(modTeste, input.proficient, caster.proficiencyBonus, input.edge ?? 'none')
+    const pr = caster.resistancePoints
+    const conseguiu = pr === undefined || pr <= 0 ? !rolagem.isFumble : rolagem.total >= pr
+    const dadoDano = conseguiu && input.damage ? rollDamage(input.damage) : null
+    const dano = metade(dadoDano?.total ?? 0)
+    const conta =
+      `d20(${rolagem.roll})${modTeste ? ` + ${modTeste}` : ''}${prof ? ` + ${prof} (prof.)` : ''} = ${rolagem.total}` +
+      (pr ? ` contra o seu PR, ${pr}` : '')
+    return {
+      summary:
+        `${input.jutsuName}${target ? ` em ${target.name}` : ''}: teste de ${NOME_DO_ATRIBUTO[atributo]} de ${caster.name} — ${conta} — ` +
+        (conseguiu
+          ? `CONSEGUIU: o jutsu deu certo${dano ? `, ${dano} de dano${input.damageType ? ` ${input.damageType}` : ''}` : ''}`
+          : 'NÃO CONSEGUIU: o jutsu não deu certo'),
+      dice: [rolagem.roll, ...(dadoDano?.rolls ?? [])],
+      diceSides: 20,
+      hit: conseguiu,
+      critical: false,
+      fumble: rolagem.isFumble,
+      damage: dano,
+      targetHp: target && dano ? Math.max(0, target.hp.current - dano) : undefined,
     }
   }
 
@@ -504,10 +644,10 @@ export function resolveCast(input: CastInput): CastOutcome {
       `${input.jutsuName}${target ? ` em ${target.name}` : ''}: ${conta}` +
       (target ? ` contra CA ${ca}` : '') +
       (rolagem.isFumble
-        ? ' — 1 natural, falha crítica'
+        ? ' — ERROU: 1 natural, falha crítica'
         : acertou
-          ? `${rolagem.isCritical ? ' — acerto crítico!' : ' — acertou'}${dano ? `, ${dano} de dano${input.damageType ? ` ${input.damageType}` : ''}${input.damageHalved ? ' (metade, clone)' : ''}` : ''}`
-          : ' — errou'),
+          ? `${rolagem.isCritical ? ' — ACERTO CRÍTICO!' : ' — ACERTOU'}${dano ? `, ${dano} de dano${input.damageType ? ` ${input.damageType}` : ''}${input.damageHalved ? ' (metade, clone)' : ''}` : ''}`
+          : ' — ERROU'),
     dice: [rolagem.roll, ...dadosDano],
     diceSides: 20,
     hit: acertou,

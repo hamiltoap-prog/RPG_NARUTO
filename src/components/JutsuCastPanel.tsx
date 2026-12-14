@@ -13,6 +13,8 @@ import {
   lerCriaturaDoBestiario,
 } from '../lib/store'
 import type { CastChakraSource, CastHit } from '../lib/store'
+import { descreverModo } from '../lib/jutsuCast'
+import type { CastMode } from '../lib/jutsuCast'
 import { condicoesDe, mesclarCondicoes } from '../lib/conditions'
 import { CondicoesDoGolpe } from './CondicoesDoGolpe'
 import { buildClones, buildPuppet, buildSummon, buildSummonFromEntry, readClone } from '../lib/companions'
@@ -136,7 +138,7 @@ export function JutsuCastCard({
   /** O que vai ser usado: "arma:<id>" de uma arma da ficha, ou o nome do jutsu. */
   const [acao, setAcao] = useState('')
   const [alvoRef, setAlvoRef] = useState('')
-  const [modo, setModo] = useState<'attack' | 'save' | 'none'>('attack')
+  const [modo, setModo] = useState<CastMode>('attack')
   const [atributo, setAtributo] = useState<AttributeKey>('intelligence')
   const [proficiente, setProficiente] = useState(true)
   const [saveAttr, setSaveAttr] = useState<AttributeKey>('constitution')
@@ -230,7 +232,7 @@ export function JutsuCastCard({
       mode: modo,
       attackAttribute: atributo,
       proficient: proficiente,
-      saveAttribute: modo === 'save' ? saveAttr : undefined,
+      saveAttribute: modo === 'save' || modo === 'check' ? saveAttr : undefined,
       damage: dano.trim() || undefined,
       damageType: arma ? arma.damageType : entrada ? readJutsu(entrada).damageType : undefined,
       onSaveSuccess: naResistencia,
@@ -326,10 +328,11 @@ export function JutsuCastCard({
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex flex-col gap-1 text-xs text-orange-400/60">
               resolve como
-              <Select value={modo} onChange={(e) => setModo(e.target.value as typeof modo)} className="w-44">
-                <option value="attack">Ataque contra a CA</option>
-                <option value="save">Resistência contra o PR</option>
-                <option value="none">Sem rolagem</option>
+              <Select value={modo} onChange={(e) => setModo(e.target.value as typeof modo)} className="w-56" data-modo-jutsu>
+                <option value="attack">Ataque contra a CA (acerta ou erra)</option>
+                <option value="save">O alvo resiste (resiste ou não)</option>
+                <option value="check">Teste seu (consegue ou não)</option>
+                <option value="none">Sem rolagem (acontece)</option>
               </Select>
             </label>
 
@@ -357,10 +360,10 @@ export function JutsuCastCard({
               </>
             )}
 
-            {modo === 'save' && (
+            {(modo === 'save' || modo === 'check') && (
               <>
                 <label className="flex flex-col gap-1 text-xs text-orange-400/60">
-                  alvo resiste com
+                  {modo === 'save' ? 'alvo resiste com' : 'você testa'}
                   <Select value={saveAttr} onChange={(e) => setSaveAttr(e.target.value as AttributeKey)} className="w-40">
                     {(Object.keys(ATTRIBUTE_LABELS) as AttributeKey[]).map((a) => (
                       <option key={a} value={a}>
@@ -528,8 +531,14 @@ export async function resolverCast(table: GameTable, cast: JutsuCast, mesa: Mesa
   /** Sem alvo nenhum o jutsu ainda acontece: é narrado e o chakra sai. */
   const rodadas = alvos.length > 0 ? alvos : [{ ref: '', ficha: undefined as ReturnType<typeof acharAlvo> }]
 
+  // Teste de quem lança ("faça um teste de Sabedoria"): rola UMA vez, e o
+  // resultado vale para todos os alvos marcados.
+  let testeProprio: ReturnType<typeof resolveCast> | undefined
   for (const a of rodadas) {
-    const fora = resolveCast({
+    const doTeste = cast.mode === 'check' ? testeProprio : undefined
+    const fora = doTeste
+      ? { ...doTeste, targetHp: a.ficha && doTeste.damage ? Math.max(0, a.ficha.hp.current - doTeste.damage) : undefined }
+      : resolveCast({
       caster: quemAge,
       jutsuName: cast.jutsuName,
       classification: cast.classification,
@@ -547,7 +556,8 @@ export async function resolverCast(table: GameTable, cast: JutsuCast, mesa: Mesa
       extraBonus: cast.extraBonus,
       damageHalved: cast.damageHalved,
     })
-    resumos.push(fora.summary)
+    if (cast.mode === 'check') testeProprio ??= fora
+    if (!doTeste) resumos.push(fora.summary)
     if (resumos.length === 1) {
       dadosPrimeiro = fora.dice
       ladosPrimeiro = fora.diceSides
@@ -558,7 +568,8 @@ export async function resolverCast(table: GameTable, cast: JutsuCast, mesa: Mesa
     const temp = kind === 'companion' ? mesa.companions.find((c) => c.id === id) : undefined
 
     // Condição só gruda em quem o golpe pegou: no ataque, quem foi acertado;
-    // na resistência, quem falhou; no jutsu sem rolagem, todo mundo da área.
+    // na resistência, quem falhou; no teste próprio, todos se deu certo; no
+    // jutsu sem rolagem, todo mundo da área.
     const pegou = cast.mode === 'none' || fora.hit
     const impoe = pegou ? (cast.conditions ?? []) : []
     const condicoes = impoe.length
@@ -684,7 +695,7 @@ export function JutsuCastQueue({ table, mesa }: { table: GameTable; mesa: MesaVi
               )}
             </span>
             <span className="text-xs text-orange-400/60">
-              {c.mode === 'attack' ? `ataque por ${ATTRIBUTE_LABELS[c.attackAttribute]}` : c.mode === 'save' ? `resistência de ${ATTRIBUTE_LABELS[c.saveAttribute ?? 'constitution']}` : 'sem rolagem'}
+              {descreverModo(c.mode, c.attackAttribute, c.saveAttribute)}
               {c.damage && ` · ${c.damage}`}
               {c.chakraCost > 0 && ` · ${c.chakraCost} chakra`}
               {c.conditions?.length ? ` · impõe ${c.conditions.join(', ')}${c.conditionRounds ? ` por ${c.conditionRounds} rodada(s)` : ''}` : ''}

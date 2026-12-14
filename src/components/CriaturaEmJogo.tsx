@@ -1,3 +1,4 @@
+import { descreverModo } from '../lib/jutsuCast'
 import { useEffect, useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card, Input, Select } from './ui'
 import { CondicoesDoGolpe } from './CondicoesDoGolpe'
@@ -10,7 +11,10 @@ import { rollAsGM } from '../lib/rollFlow'
 import { arteDaPeca } from '../lib/tokenArt'
 import { bonusDeResistencia, comSinal, lerCriatura, modificadorDa } from '../lib/fichaDaCriatura'
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS } from '../types'
-import type { GameTable, JutsuCast, NPC, Scene } from '../types'
+import type { AttributeKey, GameTable, JutsuCast, NPC, Scene } from '../types'
+import { SKILLS } from '../data/skills'
+import { effectiveResistance } from '../lib/jutsuCast'
+import type { TipoDeTeste } from '../lib/veredito'
 
 /**
  * Jogar com a criatura, como se joga com um personagem.
@@ -47,6 +51,9 @@ export function CriaturaEmJogo({
   const [aviso, setAviso] = useState('')
   const [dano, setDano] = useState(0)
   const [escondido, setEscondido] = useState(false)
+  const [resultado, setResultado] = useState<{ texto: string; passou?: boolean; secreto: boolean } | null>(null)
+  const [periciaDoSaber, setPericiaDoSaber] = useState('')
+  const [perguntaDoSaber, setPerguntaDoSaber] = useState('')
 
   const acoes = useMemo(() => npcActions(npc), [npc])
   const acao = acoes.find((a) => a.id === acaoId)
@@ -69,6 +76,8 @@ export function CriaturaEmJogo({
   const semChakra = (acao?.chakraCost ?? 0) > chakra.current
   const arte = arteDaPeca(npc)
   const leitura = useMemo(() => lerCriatura(npc), [npc])
+  // PR dela com o que as condições somam: o número a bater em todo teste.
+  const prDela = effectiveResistance(npc.resistancePoints, condicoesDela.map((c) => c.name))
   const golpes = acoes.filter((a) => a.source !== 'jutsu')
   const jutsusDela = npc.jutsus ?? []
 
@@ -108,15 +117,31 @@ export function CriaturaEmJogo({
    * Rolagem da ficha (teste, resistência, perícia), com o mesmo d20 da mesa.
    * "Rolar escondido" manda só para o mestre — a emboscada não se entrega.
    */
-  async function rolar(descricao: string, modificador: number) {
-    await rollAsGM({
+  async function rolar(descricao: string, modificador: number, tipo: TipoDeTeste = 'atributo', pericia?: string, pr = prDela) {
+    const saiu = await rollAsGM({
       table,
       gmName: npc.name,
-      intent: { kind: 'check', description: descricao, modifier: modificador },
+      intent: { kind: 'check', description: descricao, modifier: modificador, pr, teste: tipo, pericia },
       secret: escondido,
     })
-    setAviso(`${descricao} rolado${escondido ? ' em segredo (aba Rolagens)' : ''}.`)
-    window.setTimeout(() => setAviso(''), 4000)
+    setResultado({ texto: saiu.summary, passou: saiu.passou, secreto: escondido })
+  }
+
+  /**
+   * Sabe ou não sabe: na sorte é 50% (11 ou mais no d20); com uma perícia,
+   * d20 + a perícia contra o PR dela.
+   */
+  async function saber() {
+    const pergunta = perguntaDoSaber.trim()
+    const rotulo = `Sabe ou não sabe${pergunta ? ` ("${pergunta}")` : ''}`
+    if (!periciaDoSaber) return rolar(`${rotulo}, na sorte`, 0, 'saber', undefined, 11)
+    const sk = SKILLS.find((x) => x.name === periciaDoSaber)
+    if (!sk) return
+    return rolar(`${rotulo}, por ${sk.name}`, bonusDaPericia(sk.name, sk.attribute), 'saber')
+  }
+
+  function bonusDaPericia(nome: string, atributo: AttributeKey) {
+    return leitura.pericias.find((p) => p.nome === nome)?.bonus ?? modificadorDa(npc, atributo)
   }
 
   /** Escolhe o golpe/jutsu na barra de ação e leva a tela até ela. */
@@ -245,7 +270,7 @@ export function CriaturaEmJogo({
               <div key={k} className="flex flex-col gap-1">
                 <button
                   className={`${caixa} hover:border-[color:var(--orange)]`}
-                  onClick={() => rolar(`Teste de ${ATTRIBUTE_LABELS[k]}`, mod)}
+                  onClick={() => rolar(`Teste de ${ATTRIBUTE_LABELS[k]}`, mod, 'atributo')}
                   data-teste={k}
                 >
                   <span className={rotulo}>{ATTRIBUTE_LABELS[k].slice(0, 3)}</span>
@@ -254,7 +279,7 @@ export function CriaturaEmJogo({
                 </button>
                 <button
                   className={`rounded-sm border px-1 py-0.5 text-[11px] hover:border-[color:var(--orange)] ${prof ? 'border-[color:var(--orange)]/60 text-orange-200' : 'border-[color:var(--line)] text-orange-400/70'}`}
-                  onClick={() => rolar(`Resistência de ${ATTRIBUTE_LABELS[k]}`, res)}
+                  onClick={() => rolar(`Resistência de ${ATTRIBUTE_LABELS[k]}`, res, 'resistencia')}
                   title={`Resistência de ${ATTRIBUTE_LABELS[k]}`}
                   data-resistencia={k}
                 >
@@ -266,23 +291,65 @@ export function CriaturaEmJogo({
         </div>
       </div>
 
-      {/* Perícias e sentidos. */}
-      {(leitura.pericias.length > 0 || leitura.sentidos.length > 0) && (
-        <div className="flex flex-col gap-1">
-          <p className={rotulo}>Perícias — toque para rolar</p>
-          <div className="flex flex-wrap gap-1.5">
-            {leitura.pericias.map((p) => (
-              <button
-                key={p.nome}
-                className="rounded-sm border border-[color:var(--line)] px-2 py-0.5 text-xs text-orange-100 hover:border-[color:var(--orange)]"
-                onClick={() => rolar(`${p.nome} (${ATTRIBUTE_LABELS[p.atributo]})`, p.bonus)}
-                data-pericia={p.nome}
-              >
-                {p.nome} <b>{comSinal(p.bonus)}</b>
-              </button>
+      {/* Perícias: todas, como numa ficha de RPG. ★ = a criatura é treinada
+          nela (soma a proficiência); as outras usam só o atributo. */}
+      <div className="flex flex-col gap-1" data-pericias-npc>
+        <p className={rotulo}>Perícias — toque para rolar · dá certo com {prDela} ou mais (PR dela) · ★ treinada</p>
+        <div className="flex flex-wrap gap-1.5">
+          {[...SKILLS]
+            .sort((a, b) => Number(Boolean(leitura.pericias.find((p) => p.nome === b.name))) - Number(Boolean(leitura.pericias.find((p) => p.nome === a.name))))
+            .map((sk) => {
+              const treinada = leitura.pericias.some((p) => p.nome === sk.name)
+              const bonus = bonusDaPericia(sk.name, sk.attribute)
+              return (
+                <button
+                  key={sk.name}
+                  className={`rounded-sm border px-2 py-0.5 text-xs hover:border-[color:var(--orange)] ${treinada ? 'border-[color:var(--orange)]/60 text-orange-100' : 'border-[color:var(--line)] text-orange-300/70'}`}
+                  title={`${sk.description} (${ATTRIBUTE_LABELS[sk.attribute]})`}
+                  onClick={() => rolar(sk.name, bonus, 'pericia', sk.name)}
+                  data-pericia={sk.name}
+                >
+                  {treinada ? '★ ' : ''}
+                  {sk.name} <b>{comSinal(bonus)}</b>
+                </button>
+              )
+            })}
+        </div>
+        {leitura.sentidos.length > 0 && <p className="text-[11px] text-orange-300/70">Sentidos: {leitura.sentidos.join(' · ')}</p>}
+      </div>
+
+      {/* Sabe ou não sabe: o mestre pergunta se o NPC conhece alguma coisa. */}
+      <div className="flex flex-col gap-1.5" data-saber-npc>
+        <p className={rotulo}>Sabe ou não sabe — o NPC conhece alguma coisa?</p>
+        <Input
+          value={perguntaDoSaber}
+          onChange={(e) => setPerguntaDoSaber(e.target.value)}
+          placeholder="o quê? (opcional) ex.: onde fica o esconderijo"
+          className="w-full text-xs"
+          data-pergunta-saber
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={periciaDoSaber} onChange={(e) => setPericiaDoSaber(e.target.value)} className="min-w-0 flex-1 text-xs" data-como-saber>
+            <option value="">na sorte (50%)</option>
+            {SKILLS.map((sk) => (
+              <option key={sk.name} value={sk.name}>
+                por {sk.name} ({comSinal(bonusDaPericia(sk.name, sk.attribute))})
+              </option>
             ))}
-          </div>
-          {leitura.sentidos.length > 0 && <p className="text-[11px] text-orange-300/70">Sentidos: {leitura.sentidos.join(' · ')}</p>}
+          </Select>
+          <Button className="px-3 py-1 text-xs" onClick={saber} data-rolar-saber>
+            Sabe ou não sabe?
+          </Button>
+        </div>
+      </div>
+
+      {resultado && (
+        <div
+          className={`rounded-sm border px-3 py-2 text-xs ${resultado.passou === undefined ? 'border-[color:var(--line)] text-orange-100' : resultado.passou ? 'border-emerald-500/60 text-emerald-200' : 'border-red-500/60 text-red-200'}`}
+          data-resultado-teste={resultado.passou === undefined ? '' : resultado.passou ? 'sim' : 'nao'}
+        >
+          {resultado.secreto && <span className="mr-1 text-orange-400/70">(só você viu)</span>}
+          {resultado.texto}
         </div>
       )}
 
@@ -376,11 +443,7 @@ export function CriaturaEmJogo({
 
           {acao && (
             <p className="text-[11px] text-orange-400/60">
-              {acao.mode === 'attack'
-                ? `ataque${acao.extraBonus ? ` +${acao.extraBonus}` : ''} contra a CA`
-                : acao.mode === 'save'
-                  ? `o alvo resiste com ${ATTRIBUTE_LABELS[acao.saveAttribute ?? 'constitution']}`
-                  : 'sem rolagem'}
+              {acao.mode === 'attack' && acao.extraBonus ? `ataque +${acao.extraBonus} contra a CA (acerta ou erra)` : descreverModo(acao.mode, acao.attackAttribute, acao.saveAttribute)}
               {acao.damage ? ` · ${acao.damage}` : ''}
               {acao.chakraCost ? ` · ${acao.chakraCost} de chakra` : ''}
               {acao.note ? ` · ${acao.note}` : ''}

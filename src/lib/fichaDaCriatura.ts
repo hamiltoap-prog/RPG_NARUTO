@@ -75,12 +75,22 @@ export function lerCriatura(
       deslocamento = valor
       continue
     }
-    const pericia = SKILLS.find((s) => semAcento(s.name) === chave)
-    if (pericia && !valor) {
-      pericias.push({ nome: pericia.name, atributo: pericia.attribute, bonus: modificadorDa(npc, pericia.attribute) + proficiencia })
+    if (valor) {
+      sentidos.push(l)
       continue
     }
-    sentidos.push(l)
+    // Bicho: uma perícia por linha ("Percepção"). Gente comum: todas numa
+    // linha, com o bônus já somado ("Atletismo +6, Percepção +2").
+    for (const pedaco of l.split(',')) {
+      const m = pedaco.trim().match(/^(.*?)\s*([+-]\d+)?$/)
+      const pericia = SKILLS.find((s) => semAcento(s.name) === semAcento(m?.[1] ?? ''))
+      if (!pericia) {
+        if (pedaco.trim()) sentidos.push(pedaco.trim())
+        continue
+      }
+      const escrito = m?.[2] !== undefined ? Number(m[2]) : undefined
+      pericias.push({ nome: pericia.name, atributo: pericia.attribute, bonus: escrito ?? modificadorDa(npc, pericia.attribute) + proficiencia })
+    }
   }
   return {
     pericias,

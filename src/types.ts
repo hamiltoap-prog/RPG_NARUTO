@@ -688,6 +688,11 @@ export interface RollRequest {
   proficiencyBonus?: number
   notation?: string
   critical?: boolean
+  /** PR de quem rola: o teste dá certo ao bater nele (ver lib/veredito). */
+  pr?: number
+  /** Que tipo de teste é — decide a palavra do resultado ("Percebeu"). */
+  teste?: 'atributo' | 'pericia' | 'resistencia' | 'saber'
+  pericia?: string
 
   // Resultado, preenchido quando o mestre libera
   resolvedAt?: number
@@ -1339,8 +1344,9 @@ export interface JutsuCast {
   classification: string
   chakraCost: number
 
-  /** Como o jutsu resolve: ataque contra CA, resistência contra PR, ou nada. */
-  mode: 'attack' | 'save' | 'none'
+  /** Como o jutsu resolve: ataque contra CA, resistência do alvo contra o PR
+   * dele, teste de quem lança contra o próprio PR, ou nada. */
+  mode: 'attack' | 'save' | 'check' | 'none'
   attackAttribute: AttributeKey
   proficient: boolean
   saveAttribute?: AttributeKey

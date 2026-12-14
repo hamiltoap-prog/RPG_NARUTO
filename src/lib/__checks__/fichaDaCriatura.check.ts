@@ -43,4 +43,11 @@ for (const fam of ['urso', 'tigre-le-o', 'enxame-de-insetos', 'escorpiao', 'polv
   }
 }
 
+// Gente comum escreve as perícias numa linha só, com o bônus já somado.
+{
+  const gente = lerCriatura({ skills: 'Atletismo +6, Intimidação +2, Percepção +4', attributes: undefined, modifiers: undefined, level: 3 } as never)
+  ok(gente.pericias.map((p) => `${p.nome}${p.bonus}`).join() === 'Atletismo6,Intimidação2,Percepção4', 'gente comum: perícias numa linha, com o bônus escrito')
+  ok(gente.sentidos.length === 0, 'gente comum: perícia não vira "sentido"')
+}
+
 console.log('ficha jogável da criatura: ok')

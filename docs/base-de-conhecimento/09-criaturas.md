@@ -100,7 +100,9 @@ Vale para todo NPC de ficha simples (bichos do encontro, criaturas do bestiário
 
 - **Números da luta:** PV e chakra com − e +. O campo "quanto" diz quantos pontos cada toque tira ou devolve. Também mostra CA, PR e deslocamento.
 - **Atributos:** tocar rola o teste (d20 + modificador). Embaixo de cada um fica a resistência; com ★ a criatura é proficiente e soma o bônus de proficiência do nível.
-- **Perícias:** cada perícia da criatura vira um botão (modificador do atributo + proficiência). Os sentidos (Visão no Escuro, Olfato Aguçado...) aparecem abaixo.
+- **Perícias:** todas as 22 perícias viram botão, como numa ficha de RPG. Com ★ a criatura é treinada nela (soma a proficiência, ou o bônus escrito na ficha da gente comum); as outras usam só o atributo. Os sentidos (Visão no Escuro, Olfato Aguçado...) aparecem abaixo.
+- **Sabe ou não sabe:** o mestre escreve o que quer saber (opcional) e rola **na sorte** (50%: 11 ou mais no d20) ou **por uma perícia** (d20 + a perícia contra o PR do NPC). Sai "Sabe" ou "Não sabe".
+- **Resultado em palavras:** todo teste mostra o que aconteceu, contra o PR da criatura (ver "Resultado dos testes").
 - **Golpes e jutsus:** tocar escolhe. A barra **Agir** escolhe o alvo e rola ataque e dano pelo mesmo caminho do jogador: dados na tela, linha no registro, dano e condição aplicados na ficha do alvo. O chakra do jutsu é descontado.
 - **Características:** cada uma abre com o texto da regra.
 - **Rolar escondido:** testes, resistências e perícias vão só para o mestre, na aba Rolagens. "Agir" é sempre à vista.

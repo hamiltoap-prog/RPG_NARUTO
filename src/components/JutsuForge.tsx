@@ -2,10 +2,9 @@ import { useMemo, useState } from 'react'
 import { Badge, Button, Card, Input, SectionTitle, Select, Textarea } from './ui'
 import { deleteCustomJutsu, saveCustomJutsu } from '../lib/store'
 import { allJutsus, jutsuDocId } from '../lib/jutsuCatalog'
-import { attackAttribute, readJutsu } from '../lib/jutsuCast'
+import { attackAttribute, descreverModo, readJutsu } from '../lib/jutsuCast'
 import { ELEMENTS } from '../lib/jutsuAccess'
 import { CONDITIONS } from '../data/conditions'
-import { ATTRIBUTE_LABELS } from '../types'
 import type { Clan, JutsuCatalogEntry } from '../types'
 
 /**
@@ -148,7 +147,7 @@ export function JutsuForge({
                 </span>
               </span>
               <span className="shrink-0 text-[11px] text-orange-400/50">
-                {l.mode === 'attack' ? 'ataque' : l.mode === 'save' ? 'resistência' : 'sem rolagem'}
+                {l.mode === 'attack' ? 'ataque' : l.mode === 'save' ? 'o alvo resiste' : l.mode === 'check' ? 'teste seu' : 'sem rolagem'}
                 {l.damage ? ` · ${l.damage}` : ''}
                 {l.conditions.length ? ` · ${l.conditions.join(', ')}` : ''}
               </span>
@@ -336,11 +335,7 @@ function LeituraDoApp({ lido, classification }: { lido: ReturnType<typeof readJu
       <p className="font-display text-[11px] uppercase tracking-[0.12em] text-orange-400/60">O que o app leu do texto</p>
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <Badge tone={lido.mode === 'none' ? 'default' : 'warn'}>
-          {lido.mode === 'attack'
-            ? `ataque por ${ATTRIBUTE_LABELS[attackAttribute(classification)]}`
-            : lido.mode === 'save'
-              ? `resistência de ${ATTRIBUTE_LABELS[lido.saveAttribute ?? 'constitution']}`
-              : 'sem rolagem'}
+          {descreverModo(lido.mode, attackAttribute(classification), lido.saveAttribute)}
         </Badge>
         {lido.damage && (
           <Badge tone="bad">

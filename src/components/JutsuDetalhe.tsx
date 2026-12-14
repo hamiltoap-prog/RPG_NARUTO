@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Badge } from './ui'
-import { findCatalogEntry, readJutsu } from '../lib/jutsuCast'
+import { descreverModo, findCatalogEntry, readJutsu } from '../lib/jutsuCast'
 import { ehDaCasa } from '../lib/jutsuCatalog'
 import type { Jutsu } from '../types'
 
@@ -73,7 +73,7 @@ export function JutsuDetalhe({ jutsu }: { jutsu: Jutsu }) {
           <div className="flex flex-wrap items-center gap-1.5 border-t border-[color:var(--line)] pt-1.5">
             <span className="text-[10px] uppercase tracking-[0.1em] text-orange-400/50">o app resolve como</span>
             <Badge>
-              {lido.mode === 'attack' ? 'ataque contra a CA' : lido.mode === 'save' ? 'resistência contra o PR' : 'sem rolagem'}
+              {descreverModo(lido.mode, undefined, lido.saveAttribute)}
             </Badge>
             {lido.damage && <Badge tone="bad">{lido.damage} de dano</Badge>}
             {lido.healing && <Badge tone="good">cura {lido.healing}</Badge>}

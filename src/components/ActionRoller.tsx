@@ -3,6 +3,11 @@ import { Badge, Button, Card, Input, SectionTitle, Select, TabChip } from './ui'
 import { describeIntent, requestRoll } from '../lib/rollFlow'
 import { listenMyRollRequests } from '../lib/store'
 import { ATTRIBUTE_KEYS, ATTRIBUTE_LABELS, FREE_DICE } from '../types'
+import { SKILLS } from '../data/skills'
+import { CLASSES } from '../data/classes'
+import { effectiveResistance } from '../lib/jutsuCast'
+import { condicoesDe } from '../lib/conditions'
+import type { TipoDeTeste } from '../lib/veredito'
 import type { AttributeKey, Character, GameTable, RollRequest } from '../types'
 
 const ATTACK_PRESETS: { label: string; attribute: AttributeKey }[] = [
@@ -14,6 +19,19 @@ const ATTACK_PRESETS: { label: string; attribute: AttributeKey }[] = [
   { label: 'Bukijutsu (Destreza)', attribute: 'dexterity' },
   { label: 'Arma à Distância', attribute: 'dexterity' },
 ]
+
+/** "pericia:Percepção", "atributo:strength", "resistencia:dexterity". */
+function lerEscolha(valor: string): { tipo: TipoDeTeste; atributo: AttributeKey; pericia?: string; rotulo: string } {
+  const [tipo, resto] = valor.split(':')
+  if (tipo === 'pericia') {
+    const sk = SKILLS.find((x) => x.name === resto) ?? SKILLS[0]
+    return { tipo: 'pericia', atributo: sk.attribute, pericia: sk.name, rotulo: sk.name }
+  }
+  const atributo = resto as AttributeKey
+  return tipo === 'resistencia'
+    ? { tipo: 'resistencia', atributo, rotulo: `Resistência de ${ATTRIBUTE_LABELS[atributo]}` }
+    : { tipo: 'atributo', atributo, rotulo: `Teste de ${ATTRIBUTE_LABELS[atributo]}` }
+}
 
 export function ActionRoller({
   table,
@@ -35,9 +53,20 @@ export function ActionRoller({
   const [freeCount, setFreeCount] = useState(1)
   const [freeMod, setFreeMod] = useState(0)
 
-  const [attr, setAttr] = useState<AttributeKey>('strength')
-  const [skillLabel, setSkillLabel] = useState('')
-  const [proficient, setProficient] = useState(false)
+  // O teste: perícia, atributo ou resistência. A proficiência vem da ficha
+  // (perícias do clã e da criação; resistências da classe), e dá para mudar.
+  const resistenciasDaClasse = CLASSES.find((c) => c.id === character.classId)?.savingThrows ?? []
+  const proficienteEm = (pericia: string) => (character.proficiencies ?? []).includes(pericia)
+  const [oQue, setOQue] = useState('pericia:Percepção')
+  const [proficient, setProficient] = useState(() => proficienteEm('Percepção'))
+  const teste = lerEscolha(oQue)
+  function escolher(valor: string) {
+    setOQue(valor)
+    const t = lerEscolha(valor)
+    setProficient(t.tipo === 'pericia' ? proficienteEm(t.pericia ?? '') : t.tipo === 'resistencia' ? resistenciasDaClasse.includes(t.atributo) : false)
+  }
+  // PR de quem rola, com o que as condições somam: é o número a bater.
+  const meuPR = effectiveResistance(character.resistancePoints, condicoesDe(character, table).map((c) => c.name))
 
   const [attackPreset, setAttackPreset] = useState(0)
   const [attackProficient, setAttackProficient] = useState(true)
@@ -90,41 +119,62 @@ export function ActionRoller({
       </div>
 
       {mode === 'check' && (
-        <div className="flex flex-wrap items-end gap-2">
-          <div>
-            <p className="mb-1 text-xs text-orange-400/60">Atributo</p>
-            <Select value={attr} onChange={(e) => setAttr(e.target.value as AttributeKey)}>
-              {ATTRIBUTE_KEYS.map((k) => (
-                <option key={k} value={k}>
-                  {ATTRIBUTE_LABELS[k]}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <Input placeholder="Perícia/rótulo (opcional)" value={skillLabel} onChange={(e) => setSkillLabel(e.target.value)} className="min-w-40 flex-1 sm:w-40 sm:flex-none" />
-          <label className="flex items-center gap-1.5 text-xs text-orange-200">
-            <input type="checkbox" checked={proficient} onChange={(e) => setProficient(e.target.checked)} />
-            Proficiente
-          </label>
-          <Button
-            variant="primary"
-            onClick={() =>
-              send({
-                kind: 'check',
-                description: describeIntent(
-                  skillLabel.trim() || `Teste de ${ATTRIBUTE_LABELS[attr]}`,
-                  skillLabel.trim() ? ATTRIBUTE_LABELS[attr] : undefined,
+        <div className="flex flex-col gap-2" data-teste-do-jogador>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-orange-400/60">
+              o que testar
+              <Select value={oQue} onChange={(e) => escolher(e.target.value)} data-o-que-testar>
+                <optgroup label="Perícias (★ = você é proficiente)">
+                  {SKILLS.map((sk) => (
+                    <option key={sk.name} value={`pericia:${sk.name}`}>
+                      {proficienteEm(sk.name) ? '★ ' : ''}
+                      {sk.name} ({ATTRIBUTE_LABELS[sk.attribute]})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Atributos">
+                  {ATTRIBUTE_KEYS.map((k) => (
+                    <option key={k} value={`atributo:${k}`}>
+                      Teste de {ATTRIBUTE_LABELS[k]}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Resistências (★ = da sua classe)">
+                  {ATTRIBUTE_KEYS.map((k) => (
+                    <option key={k} value={`resistencia:${k}`}>
+                      {resistenciasDaClasse.includes(k) ? '★ ' : ''}Resistência de {ATTRIBUTE_LABELS[k]}
+                    </option>
+                  ))}
+                </optgroup>
+              </Select>
+            </label>
+            <label className="flex items-center gap-1.5 pb-1.5 text-xs text-orange-200">
+              <input type="checkbox" checked={proficient} onChange={(e) => setProficient(e.target.checked)} />
+              proficiente (+{character.proficiencyBonus})
+            </label>
+            <Button
+              variant="primary"
+              data-rolar-teste
+              onClick={() =>
+                send({
+                  kind: 'check',
+                  description: describeIntent(teste.rotulo, teste.tipo === 'pericia' ? ATTRIBUTE_LABELS[teste.atributo] : undefined, proficient),
+                  attribute: teste.atributo,
+                  modifier: character.modifiers[teste.atributo],
                   proficient,
-                ),
-                attribute: attr,
-                modifier: character.modifiers[attr],
-                proficient,
-                proficiencyBonus: character.proficiencyBonus,
-              })
-            }
-          >
-            {needsApproval ? 'Pedir Rolagem' : 'Rolar'}
-          </Button>
+                  proficiencyBonus: character.proficiencyBonus,
+                  pr: meuPR,
+                  teste: teste.tipo,
+                  pericia: teste.pericia,
+                })
+              }
+            >
+              {needsApproval ? 'Pedir Rolagem' : 'Rolar'}
+            </Button>
+          </div>
+          <p className="text-[11px] text-orange-300/60">
+            {SKILLS.find((sk) => sk.name === teste.pericia)?.description ?? ''} Dá certo com {meuPR} ou mais no total (o seu PR).
+          </p>
         </div>
       )}
 

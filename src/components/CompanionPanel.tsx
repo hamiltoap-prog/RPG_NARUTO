@@ -15,7 +15,7 @@ import {
   refundOnDismiss,
   summonCost,
 } from '../lib/companions'
-import { findCatalogEntry } from '../lib/jutsuCast'
+import { descreverModo, findCatalogEntry } from '../lib/jutsuCast'
 import { summonSize } from '../lib/summon'
 import { EscolhaDaEspecie } from './EscolhaDaEspecie'
 import { alvosDaMesa, motivoDaListaDeAlvos } from './JutsuCastPanel'
@@ -30,7 +30,7 @@ import {
   removeCompanionTokens,
   updateCompanion,
 } from '../lib/store'
-import { ATTRIBUTE_LABELS, SUMMON_RANKS, SUMMON_SIZES } from '../types'
+import { SUMMON_RANKS, SUMMON_SIZES } from '../types'
 import type { Character, Companion, GameTable, JutsuCast, Scene, ShopItem, SummonSizeKey } from '../types'
 
 /**
@@ -720,11 +720,7 @@ function FichaEmCampo({
 
       {acao && (
         <p className="text-[11px] text-orange-400/60">
-          {acao.mode === 'attack'
-            ? `ataque por ${ATTRIBUTE_LABELS[acao.attackAttribute]}`
-            : acao.mode === 'save'
-              ? `o alvo resiste com ${ATTRIBUTE_LABELS[acao.saveAttribute ?? 'constitution']}`
-              : 'sem rolagem'}
+          {descreverModo(acao.mode, acao.attackAttribute, acao.saveAttribute)}
           {acao.damage ? ` · ${acao.damage}` : ''}
           {acao.chakraCost ? ` · ${acao.chakraCost} de chakra${companion.usesOwnerChakra ? ' seu' : ''}` : ''}
           {acao.note ? ` · ${acao.note}` : ''}
