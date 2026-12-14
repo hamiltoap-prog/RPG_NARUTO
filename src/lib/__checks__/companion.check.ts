@@ -67,6 +67,12 @@ const acha = (n: string) => JUTSU_CATALOG.find((j) => j.name === n)!
 
   const basico = readClone(acha('CLONE'))
   ok(basico.maxClones === 2, `Clone básico: 2 duplicatas, leu ${basico.maxClones}`)
+  // Some quando atingido: vira peça de 1 PV, sem ataque nem jutsu.
+  ok(basico.hp === 1 && basico.sheetWorthy, `Clone básico: 1 PV e vira ficha, leu ${basico.hp}`)
+  ok(basico.noActions && basico.chakra === 'none', 'Clone básico: sem ações e sem chakra')
+  ok(Boolean(basico.lembrete?.includes('1d10')), 'Clone básico: a ficha lembra a reação do 1d10')
+  ok(readClone(acha('CLONE'), 5).maxClones === 3 && readClone(acha('CLONE'), 11).maxClones === 4 && readClone(acha('CLONE'), 17).maxClones === 5, 'Clone básico: 3/4/5 duplicatas nos níveis 5/11/17')
+  ok(readClone(acha('CLONE'), 4).maxClones === 2, 'Clone básico: nível 4 ainda são 2')
 
   const relampago = readClone(acha('ESTILO RELÂMPAGO: CLONE RELÂMPAGO'))
   ok(relampago.maxClones === 2 && relampago.hp === 1, 'Clone Relâmpago: 2 clones de 1 PV')
@@ -79,7 +85,7 @@ const acha = (n: string) => JUTSU_CATALOG.find((j) => j.name === n)!
 
   const comFicha = cloneJutsus().filter((j) => readClone(j).sheetWorthy)
   console.log(`clones com ficha própria: ${comFicha.length} de 12 —`, comFicha.map((j) => j.name.replace(/^(T[ÉE]CNICA DE |ESTILO \w+: )/, '')).join(', '))
-  ok(comFicha.length === 7, `esperava 7 clones com ficha, achei ${comFicha.length}`)
+  ok(comFicha.length === 8, `esperava 8 (o Clone básico entra: 1 PV) clones com ficha, achei ${comFicha.length}`)
 }
 
 // --- CA do clone contra a ficha do dono

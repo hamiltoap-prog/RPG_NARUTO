@@ -459,7 +459,7 @@ async function montarCompanions(cast: JutsuCast, caster: Character): Promise<Com
       owner: caster,
       ownerUid: uid,
       jutsuName: pedido.cloneJutsu!,
-      reading: readClone(entrada),
+      reading: readClone(entrada, caster.level),
       count: pedido.count,
       chakraDie: classe?.chakraDie,
     })

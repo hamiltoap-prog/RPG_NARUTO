@@ -88,6 +88,11 @@ export interface CloneReading {
    * não tem ação nenhuma.
    */
   noActions: boolean
+  /**
+   * Regra do jutsu que a ficha do clone precisa lembrar na mesa — no Clone
+   * (o básico, Genjutsu), a reação que desvia o golpe para uma duplicata.
+   */
+  lembrete?: string
 }
 
 /** Todos os jutsus de clone do catálogo. */
@@ -104,10 +109,33 @@ export function isSummonJutsu(name: string): boolean {
   return /invoca[çc][ãa]o|kuchiyose/i.test(name)
 }
 
-/** Lê da descrição o que o clone é. */
-export function readClone(entry: Pick<JutsuCatalogEntry, 'description' | 'cost' | 'duration'>): CloneReading {
+/**
+ * "Em Ranks Superiores: Ao atingir o 5º nível, você cria 3 duplicatas; no 11º
+ * nível, 4 duplicatas" — quantas o personagem cria NO NÍVEL dele. Sem a
+ * tabela (ou sem nível), nada muda.
+ */
+function quantosNoNivel(plano: string, nivel: number | undefined): number | undefined {
+  if (!nivel) return undefined
+  let melhor: number | undefined
+  for (const m of plano.matchAll(/(\d+)\s*[ºo°]?\s*nivel,?\s*(?:voce\s+cria\s+)?(\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+(?:duplicatas|clones)/g)) {
+    const n = lerNumero(m[2])
+    if (Number(m[1]) <= nivel && n !== undefined) melhor = Math.max(melhor ?? 0, n)
+  }
+  return melhor
+}
+
+/**
+ * Lê da descrição o que o clone é.
+ *
+ * `nivel` (do personagem) serve aos jutsus que criam mais duplicatas em
+ * níveis altos, como o Clone básico.
+ */
+export function readClone(entry: Pick<JutsuCatalogEntry, 'description' | 'cost' | 'duration'>, nivel?: number): CloneReading {
   const d = entry.description ?? ''
   const plano = semAcento(d)
+  // Duplicata ilusória que some ao ser atingida (o Clone básico): não tem PV
+  // escrito, mas é um corpo no mapa que cai com qualquer golpe — 1 PV.
+  const someAoSerAtingido = /desaparecem\s+quando\s+atingid/.test(plano)
 
   // "Você pode criar até 4 clones", "criar até dois clones", "cria 2
   // duplicatas", "só pode criar um único clone".
@@ -119,7 +147,8 @@ export function readClone(entry: Pick<JutsuCatalogEntry, 'description' | 'cost' 
   // "1 ponto de vida", "5 pontos de vida", "1 PV".
   const pv =
     lerNumero(d.match(/(\d+)\s*pontos?\s+de\s+vida/i)?.[1]) ??
-    lerNumero(d.match(/(\d+)\s*PV\b/)?.[1])
+    lerNumero(d.match(/(\d+)\s*PV\b/)?.[1]) ??
+    (someAoSerAtingido ? 1 : undefined)
 
   // "CA igual à seu atributo de Inteligência" (o valor BRUTO), "CA igual à
   // sua" (a do dono), "Possui 10 de CA".
@@ -140,7 +169,7 @@ export function readClone(entry: Pick<JutsuCatalogEntry, 'description' | 'cost' 
     lerNumero(d.match(/cada\s+um\s+custando\s+(\d+)\s*chakra/i)?.[1])
 
   return {
-    maxClones: quantos ?? 1,
+    maxClones: Math.max(quantos ?? 1, quantosNoNivel(plano, nivel) ?? 0),
     hp: pv,
     armor,
     chakra: comDado && !semChakra ? 'chakraDie' : 'none',
@@ -149,7 +178,10 @@ export function readClone(entry: Pick<JutsuCatalogEntry, 'description' | 'cost' 
     duration: entry.duration ?? '',
     sheetWorthy: pv !== undefined,
     noWeapons: /nao possui armas|sem armas ou ferramentas/.test(plano),
-    noActions: /nao pode realizar acoes de ataque nem conjurar/.test(plano),
+    noActions: /nao pode realizar acoes de ataque nem conjurar|nao podem (?:falar nem )?realizar acoes que exijam um corpo fisico/.test(plano),
+    lembrete: /deve rolar 1d10 adicional e subtrair/.test(plano)
+      ? 'Some com qualquer golpe. Reação: quem ataca o original rola 1d10 a mais e subtrai do ataque; um clone é atingido, acerte ou erre.'
+      : undefined,
   }
 }
 
@@ -231,7 +263,7 @@ export function buildClones(input: BuildCloneInput): Companion[] {
     tokenUrl: owner.tokenUrl,
     tokenMode: owner.tokenMode,
     tokenVistas: owner.tokenVistas,
-    notes: '',
+    notes: reading.lembrete ?? '',
     createdAt: Date.now(),
   }))
 }

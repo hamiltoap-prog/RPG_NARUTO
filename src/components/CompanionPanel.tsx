@@ -109,7 +109,7 @@ export function CompanionCard({
   const jaEmCampo = new Set(minhas.map((c) => c.puppetItemId))
 
   const entrada = useMemo(() => (jutsuClone ? findCatalogEntry(jutsuClone) : undefined), [jutsuClone])
-  const leitura = useMemo(() => (entrada ? readClone(entrada) : null), [entrada])
+  const leitura = useMemo(() => (entrada ? readClone(entrada, character.level) : null), [entrada, character.level])
   // Ao escolher o jutsu, já vem o máximo que o chakra da ficha PAGA — não o
   // máximo que o jutsu permite. Um genin com 12 de chakra escolhendo um jutsu
   // de 4 clones a 6 cada via o botão nascer desligado, sem dizer por quê.
@@ -139,7 +139,8 @@ export function CompanionCard({
       requesterUid,
       jutsuName:
         aba === 'clone' ? jutsuClone : aba === 'invocacao' ? 'Técnica de Invocação' : `Manobrar ${marioneteEscolhida?.forjada.name ?? 'marionete'}`,
-      classification: 'Ninjutsu',
+      // O Clone básico é Genjutsu; o resto do painel é Ninjutsu.
+      classification: aba === 'clone' ? (entrada?.classification || 'Ninjutsu') : 'Ninjutsu',
       chakraCost: custo,
       mode: 'none' as const,
       attackAttribute: 'intelligence' as const,
@@ -306,6 +307,8 @@ export function CompanionCard({
                 {chakraDoClone > 0 ? `${chakraDoClone} de chakra temporário` : 'sem chakra'} · PR {character.resistancePoints}
               </p>
               {leitura.halfDamage && <p className="text-orange-300/60">Jutsus lançados pelo clone causam metade do dano.</p>}
+              {leitura.noActions && <p className="text-orange-300/60">Sem ataque e sem jutsu: só ocupa espaço no mapa.</p>}
+              {leitura.lembrete && <p className="text-orange-300/60" data-lembrete-clone>{leitura.lembrete}</p>}
               {leitura.duration && <p className="text-orange-300/60">Duração: {leitura.duration}.</p>}
             </div>
           )}

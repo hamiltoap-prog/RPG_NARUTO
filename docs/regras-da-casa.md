@@ -31,6 +31,14 @@ controlada por quem os criou, com peça ao lado da peça do dono no mapa.
 O clone que o manual descreve como incapaz de agir (`noActions`) entra em
 campo sem nenhuma dessas ações — ele ocupa espaço no mapa e nada mais.
 
+**O Clone básico** (Genjutsu, Rank-E, 2 de chakra) também vira peça: as
+duplicatas "desaparecem quando atingidas", então cada uma nasce com **1 PV**,
+sem ataque, sem jutsu, sem arma e sem chakra. Um golpe e ela some do mapa.
+São 2 duplicatas, 3 no nível 5, 4 no 11 e 5 no 17. O chakra é cobrado uma vez
+só, não por duplicata. A ficha de cada uma lembra a reação do jutsu (quem
+ataca o original rola 1d10 a mais e subtrai; um clone é atingido, acerte ou
+erre); essa reação o mestre aplica na narração.
+
 **A peça no mapa.** Cada clone, invocação ou marionete tem peça própria,
 separada da do dono:
 
