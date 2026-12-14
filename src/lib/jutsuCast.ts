@@ -2,6 +2,7 @@ import { CONDITIONS } from '../data/conditions'
 import { allJutsus } from './jutsuCatalog'
 import { applyCriticalMultiplier, rollD20, rollDice } from './dice'
 import type { Edge } from './dice'
+import { danoNoPv } from '../../functions/src/usoDeItem'
 import type { AttributeKey, Character, Companion, JutsuCatalogEntry, Modifiers, NPC } from '../types'
 
 /**
@@ -507,6 +508,22 @@ export interface CastOutcome {
   damage: number
   /** PV do alvo depois do golpe, quando houve alvo e dano. */
   targetHp?: number
+  /** PV temporários do alvo depois do golpe (o dano gasta estes primeiro). */
+  targetTemp?: number
+}
+
+/**
+ * PV do alvo depois do dano, gastando primeiro os temporários (pílula de
+ * ração militar). `mesmoSemDano`: devolve o PV mesmo com dano zero.
+ */
+export function pvDoAlvo(
+  target: CastTarget | undefined,
+  dano: number,
+  mesmoSemDano = false,
+): { targetHp?: number; targetTemp?: number } {
+  if (!target || (!dano && !mesmoSemDano)) return {}
+  const hp = danoNoPv(target.hp as { current: number; max: number; temp?: number }, dano)
+  return hp.temp !== undefined ? { targetHp: hp.current, targetTemp: hp.temp } : { targetHp: hp.current }
 }
 
 /**
@@ -547,7 +564,7 @@ export function resolveCast(input: CastInput): CastOutcome {
       critical: false,
       fumble: false,
       damage: total,
-      targetHp: target && total ? Math.max(0, target.hp.current - total) : undefined,
+      ...pvDoAlvo(target, total),
     }
   }
 
@@ -575,7 +592,7 @@ export function resolveCast(input: CastInput): CastOutcome {
       critical: false,
       fumble: false,
       damage: dano,
-      targetHp: target ? Math.max(0, target.hp.current - dano) : undefined,
+      ...pvDoAlvo(target, dano, true),
     }
   }
 
@@ -604,7 +621,7 @@ export function resolveCast(input: CastInput): CastOutcome {
       critical: false,
       fumble: rolagem.isFumble,
       damage: dano,
-      targetHp: target && dano ? Math.max(0, target.hp.current - dano) : undefined,
+      ...pvDoAlvo(target, dano),
     }
   }
 
@@ -654,6 +671,6 @@ export function resolveCast(input: CastInput): CastOutcome {
     critical: rolagem.isCritical,
     fumble: rolagem.isFumble,
     damage: dano,
-    targetHp: target && dano ? Math.max(0, target.hp.current - dano) : undefined,
+    ...pvDoAlvo(target, dano),
   }
 }

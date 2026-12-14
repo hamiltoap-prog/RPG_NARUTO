@@ -13,7 +13,7 @@ import {
   lerCriaturaDoBestiario,
 } from '../lib/store'
 import type { CastChakraSource, CastHit } from '../lib/store'
-import { descreverModo } from '../lib/jutsuCast'
+import { descreverModo, pvDoAlvo } from '../lib/jutsuCast'
 import type { CastMode } from '../lib/jutsuCast'
 import { condicoesDe, mesclarCondicoes } from '../lib/conditions'
 import { CondicoesDoGolpe } from './CondicoesDoGolpe'
@@ -537,7 +537,7 @@ export async function resolverCast(table: GameTable, cast: JutsuCast, mesa: Mesa
   for (const a of rodadas) {
     const doTeste = cast.mode === 'check' ? testeProprio : undefined
     const fora = doTeste
-      ? { ...doTeste, targetHp: a.ficha && doTeste.damage ? Math.max(0, a.ficha.hp.current - doTeste.damage) : undefined }
+      ? { ...doTeste, targetHp: undefined, targetTemp: undefined, ...pvDoAlvo(a.ficha, doTeste.damage) }
       : resolveCast({
       caster: quemAge,
       jutsuName: cast.jutsuName,
@@ -583,6 +583,7 @@ export async function resolverCast(table: GameTable, cast: JutsuCast, mesa: Mesa
         kind: kind as 'character' | 'npc' | 'companion',
         id,
         hpAfter: hpDepois,
+        tempAfter: fora.targetTemp,
         hp: a.ficha.hp,
         companionKind: temp?.kind,
         conditions: condicoes,

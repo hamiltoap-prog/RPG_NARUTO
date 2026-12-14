@@ -1137,9 +1137,44 @@ Abrindo a ficha de um jogador (aba Personagens), tudo o que o mestre muda vale n
 
 - **XP:** "+ dar" e "− tirar" uma quantia, ou "acertar o total". Antes de gravar, mostra se o nível vai mudar. Mudando de nível, PV, chakra, proficiência, CA e Pontos de Resistência mudam **pela diferença** entre o nível antigo e o novo, somada ao que a ficha já tem: a armadura vestida continua na CA e o PV extra de um talento continua no máximo. Subindo, o PV e o chakra atuais sobem junto; descendo, só são cortados no máximo novo.
 - **Ryo:** aparece no inventário para todo mundo (mesmo com a loja fechada). O mestre digita o saldo novo e "acerta"; o registro diz o antes e o depois.
-- **Itens:** o mestre digita a quantidade (200 shuriken de uma vez); o jogador usa o − e o +. Tirar, equipar e pôr item do catálogo ou da mesa continuam como antes.
+- **Itens:** o mestre digita a quantidade (200 shuriken de uma vez), usa o − e o +, tira, equipa e põe item do catálogo ou da mesa. O jogador não repõe nada (ver "Itens: o jogador só usa").
 - **Atributos:** mudar a Constituição muda PV e chakra só pela diferença que ela faz; a CA é refeita com a armadura vestida.
 - **Dar item ou ryo com motivo, sem passar pela loja:** aba **Loja → Entregar direto (sem loja)**. O item entra igual ao comprado, e o ryo pode ser dado ou cobrado com o motivo no registro.
+
+## Itens: o jogador só usa
+
+O jogador não repõe item por conta própria: se pudesse, bastava clicar no + para ter pílulas infinitas.
+
+- **Na ficha do jogador:**
+  - não aparecem o +, o catálogo de armas, armaduras e itens, nem o campo de item livre;
+  - também não aparece o botão de tirar da ficha;
+  - continuam o "equipar/guardar", o "vestir/guardar" e o − das armas.
+- **Item novo** chega pelo mestre (Entrega do mestre, ou na ficha do jogador) ou pela loja.
+- **Botão "usar":** aparece em todo item que se gasta.
+  - Antes de usar, a ficha mostra o que o item faz.
+  - Pílulas e kits médicos podem ser usados num aliado ("em quem"), como a pílula de sangue na boca de quem caiu.
+- **O servidor desconta, não o navegador.** Quem desconta a unidade e aplica o efeito é o servidor (função `usarItem`). Ele confere que quem usa é o dono da ficha ou o mestre. O banco recusa o jogador que tenta gravar a mochila pelo console.
+- **Efeitos** (manual, Ferramentas Médicas):
+
+| Item | Ao usar |
+|---|---|
+| Pílula de Sangue (Maior, Superior, Suprema) | recupera 2d4+2 PV (4d4+4, 6d4+6, 10d4+20), até o máximo; quem estava caído levanta |
+| Pílula de Chakra (Maior, Superior, Suprema) | recupera 1d8 de chakra (2d8, 4d8, 10d8), até o máximo |
+| Pílula de Ração Militar (Maior, Superior, Suprema) | 1d8 PV temporários (2d8, 4d8, 10d8) por 1 hora; não acumula: fica o maior |
+| Kit Médico, Kit Antídoto, kits de ferramenta | gasta 1 dos 5 usos; a ficha mostra quantos restam no kit aberto, e o kit só sai quando os usos acabam |
+| Explosivos, venenos, rações e item da mesa | gasta uma unidade; o mestre narra o efeito |
+| Mochila, rádio, corda, barraca e outros duráveis | não se gastam: sem botão de usar |
+
+- **PV temporários:**
+  - aparecem ao lado dos Pontos de Vida ("+N temporários");
+  - o dano gasta os temporários primeiro: jutsu, a janela de combate e o "− Dano" da ficha;
+  - o descanso longo os zera, porque duram 1 hora;
+  - o limite de 2 rações por dia fica com o mestre.
+- **Registro da mesa:**
+  - o uso vai ao registro com o resultado em palavras: "Pílula de Sangue — 2d4+2 (2, 3) = 7 — RECUPEROU 7 PV (10/20) (restam 2)";
+  - o que rola dado aparece para todos, com a animação;
+  - o que não rola (kit, explosivo) fica só com o mestre.
+- **Pedido pendente:** com alteração por enviar, ou com pedido de inventário esperando o mestre, o "usar" espera. Assim, aprovar o pedido antigo não devolve o item já usado.
 
 ## Tipos de loja
 

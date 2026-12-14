@@ -45,6 +45,7 @@ import {
   weaponFromShopItem,
 } from '../lib/equipment'
 import { rollDice } from '../lib/dice'
+import { comoUsar, danoNoPv, usarItemNoServidor } from '../lib/usarItem'
 import { submitCharacterChange } from '../lib/changeRequest'
 import { NotasDoPersonagem } from '../components/notas/NotasDoPersonagem'
 import {
@@ -272,7 +273,17 @@ export function PlayerView({
           <AttributesCard character={character} clan={clan} charClass={charClass} onSubmit={submit} pendingFields={pendingFields} />
         </div>
         <div className={naAba('itens')}>
-          <InventoryCard character={character} onSubmit={submit} pendingFields={pendingFields} asGM={asGM} />
+          <InventoryCard
+            character={character}
+            party={allCharacters}
+            tableId={table.id}
+            onSubmit={submit}
+            antesDeUsar={async () => {
+              if (!asGM && precisaReivindicar(character, authUid)) await claimCharacter(table.id, character.id, authUid!)
+            }}
+            pendingFields={pendingFields}
+            asGM={asGM}
+          />
         </div>
         <div className={naAba('itens')}>
           <ShopCard character={character} table={table} shopItems={shopItems} onSubmit={submit} pendingFields={pendingFields} />
@@ -555,11 +566,11 @@ function VitalsCard({
   const conditionBlocked = pendingFields.has('condition')
 
   async function applyHp(delta: number) {
-    const newCurrent = Math.max(0, Math.min(character.hp.max, character.hp.current + delta))
-    await onSubmit(
-      { hp: { current: newCurrent, max: character.hp.max } },
-      `${delta > 0 ? 'Recuperou' : 'Sofreu'} ${Math.abs(delta)} PV (${newCurrent}/${character.hp.max})`,
-    )
+    // Dano gasta primeiro os PV temporários (pílula de ração militar); a cura
+    // não mexe neles.
+    const hp = delta < 0 ? danoNoPv(character.hp, -delta) : { ...character.hp, current: Math.min(character.hp.max, character.hp.current + delta) }
+    const temp = hp.temp ? ` + ${hp.temp} temp.` : ''
+    await onSubmit({ hp }, `${delta > 0 ? 'Recuperou' : 'Sofreu'} ${Math.abs(delta)} PV (${hp.current}/${character.hp.max}${temp})`)
   }
 
   async function applyChakra(delta: number) {
@@ -589,6 +600,7 @@ function VitalsCard({
       : character.level
     const novoPv = Math.min(character.hp.max, character.hp.current + cura)
     await onSubmit(
+      // Os PV temporários duram 1 hora: depois de dormir, já se foram.
       { hp: { current: novoPv, max: character.hp.max }, chakra: { current: character.chakra.max, max: character.chakra.max } },
       auxiliar
         ? `Descanso longo assistido por ${auxiliar.name}: +${cura} PV (1d4+1 por nível do auxiliador) e Chakra cheio`
@@ -604,7 +616,14 @@ function VitalsCard({
           Resistência lado a lado. Do `sm` para cima, tudo corre numa linha. */}
       <div className="grid grid-cols-2 gap-4 sm:flex sm:flex-wrap sm:items-center sm:gap-6">
         <div className="col-span-2">
-          <p className="text-xs uppercase text-orange-400/60">Pontos de Vida</p>
+          <p className="text-xs uppercase text-orange-400/60">
+            Pontos de Vida
+            {character.hp.temp ? (
+              <span className="ml-2 normal-case text-sky-300" data-pv-temp={character.hp.temp} title="PV temporários: o dano gasta estes primeiro">
+                +{character.hp.temp} temporários
+              </span>
+            ) : null}
+          </p>
           <Bar value={character.hp.current} max={character.hp.max} />
           <div className="mt-1 flex items-center gap-1">
             <Input type="number" value={hpDelta} onChange={(e) => setHpDelta(Number(e.target.value))} className="w-16" disabled={hpBlocked} />
@@ -834,18 +853,56 @@ function AttributesCard({
  *
  * As mexidas ficam num rascunho e vão juntas em uma alteração só — para o
  * jogador isso é um pedido único ao mestre em vez de um por clique.
+ *
+ * O jogador não REPÕE nada: sem "+", sem catálogo, sem item livre — item
+ * novo chega pelo mestre (Entrega do mestre) ou pela loja. Ele só USA: o
+ * botão "usar" vai ao servidor (lib/usarItem), que desconta a unidade e
+ * aplica o efeito (pílula de sangue cura, de chakra recarrega...). O mestre
+ * continua com todos os controles.
  */
 function InventoryCard({
   character,
+  party,
+  tableId,
   onSubmit,
+  antesDeUsar,
   pendingFields,
   asGM = false,
 }: {
   character: Character
+  party: Character[]
+  tableId: string
   onSubmit: (patch: Record<string, unknown>, summary: string) => Promise<void>
+  antesDeUsar: () => Promise<void>
   pendingFields: Set<RequestableField>
   asGM?: boolean
 }) {
+  /** Item aberto para usar (mostra o que faz e em quem). */
+  const [usando, setUsando] = useState<{ itemId: string; alvoId: string } | null>(null)
+  const [usandoAgora, setUsandoAgora] = useState(false)
+  const [resultadoDoUso, setResultadoDoUso] = useState<{ texto: string; erro?: boolean } | null>(null)
+  const aliados = party.filter((c) => !c.isNPC && c.id !== character.id)
+
+  async function usarAgora() {
+    if (!usando || usandoAgora) return
+    setUsandoAgora(true)
+    setResultadoDoUso(null)
+    try {
+      await antesDeUsar()
+      const r = await usarItemNoServidor({
+        tableId,
+        characterId: character.id,
+        itemId: usando.itemId,
+        ...(usando.alvoId && usando.alvoId !== character.id ? { alvoId: usando.alvoId } : {}),
+      })
+      setResultadoDoUso({ texto: r.resumo })
+      setUsando(null)
+    } catch (e) {
+      setResultadoDoUso({ texto: e instanceof Error ? e.message : 'Não deu para usar o item agora.', erro: true })
+    } finally {
+      setUsandoAgora(false)
+    }
+  }
   const [ryoDraft, setRyoDraft] = useState<number | null>(null)
   const [rascunho, setRascunho] = useState<{ equipment: InventoryItem[]; weapons: Weapon[]; armor: Armor[] } | null>(null)
   const [novoItem, setNovoItem] = useState('')
@@ -969,13 +1026,15 @@ function InventoryCard({
                   −
                 </button>
                 <Quantidade valor={w.quantity ?? 1} digitavel={asGM} disabled={blocked} onMudar={(q) => mexer({ weapons: weapons.map((x) => (x.id === w.id ? { ...x, quantity: q } : x)) })} />
-                <button
-                  className="controle-mini"
-                  disabled={blocked}
-                  onClick={() => mexer({ weapons: weapons.map((x) => (x.id === w.id ? { ...x, quantity: (x.quantity ?? 1) + 1 } : x)) })}
-                >
-                  +
-                </button>
+                {asGM && (
+                  <button
+                    className="controle-mini"
+                    disabled={blocked}
+                    onClick={() => mexer({ weapons: weapons.map((x) => (x.id === w.id ? { ...x, quantity: (x.quantity ?? 1) + 1 } : x)) })}
+                  >
+                    +
+                  </button>
+                )}
                 <button
                   className="controle-texto"
                   disabled={blocked}
@@ -983,17 +1042,19 @@ function InventoryCard({
                 >
                   {w.equipped ? 'guardar' : 'equipar'}
                 </button>
-                <button
-                  className="controle-mini controle-apagar"
-                  disabled={blocked}
-                  onClick={() => mexer({ weapons: weapons.filter((x) => x.id !== w.id) })}
-                >
-                  <Icone nome="fechar" titulo="Tirar da ficha" />
-                </button>
+                {asGM && (
+                  <button
+                    className="controle-mini controle-apagar"
+                    disabled={blocked}
+                    onClick={() => mexer({ weapons: weapons.filter((x) => x.id !== w.id) })}
+                  >
+                    <Icone nome="fechar" titulo="Tirar da ficha" />
+                  </button>
+                )}
               </span>
             </div>
           ))}
-          <div className="mt-1 flex min-w-0 gap-1">
+          {asGM && <div className="mt-1 flex min-w-0 gap-1">
             <Select value={novaArma} onChange={(e) => setNovaArma(e.target.value)} className="min-w-0 flex-1 text-xs" disabled={blocked}>
               <option value="">Arma do catálogo...</option>
               {armasDoCatalogo.map((a) => (
@@ -1014,7 +1075,7 @@ function InventoryCard({
             >
               +
             </Button>
-          </div>
+          </div>}
         </div>
 
         {/* ---- Armaduras ---- */}
@@ -1042,17 +1103,19 @@ function InventoryCard({
                 >
                   {a.equipped ? 'guardar' : 'vestir'}
                 </button>
-                <button
-                  className="controle-mini controle-apagar"
-                  disabled={blocked}
-                  onClick={() => mexer({ armor: armor.filter((x) => x.id !== a.id) })}
-                >
-                  <Icone nome="fechar" titulo="Tirar da ficha" />
-                </button>
+                {asGM && (
+                  <button
+                    className="controle-mini controle-apagar"
+                    disabled={blocked}
+                    onClick={() => mexer({ armor: armor.filter((x) => x.id !== a.id) })}
+                  >
+                    <Icone nome="fechar" titulo="Tirar da ficha" />
+                  </button>
+                )}
               </span>
             </div>
           ))}
-          <div className="mt-1 flex min-w-0 gap-1">
+          {asGM && <div className="mt-1 flex min-w-0 gap-1">
             <Select value={novaArmadura} onChange={(e) => setNovaArmadura(e.target.value)} className="min-w-0 flex-1 text-xs" disabled={blocked}>
               <option value="">Armadura do catálogo...</option>
               {armadurasDoCatalogo.map((a) => (
@@ -1073,7 +1136,7 @@ function InventoryCard({
             >
               +
             </Button>
-          </div>
+          </div>}
         </div>
       </div>
 
@@ -1081,41 +1144,118 @@ function InventoryCard({
       <div className="mt-3 min-w-0">
         <p className="mb-1 font-display text-[11px] uppercase tracking-[0.12em] text-orange-400/60">Itens</p>
         {equipment.length === 0 && <p className="text-xs text-orange-300/50">Nada na mochila.</p>}
-        {equipment.map((i) => (
-          <div key={i.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-0.5 text-sm">
-            <span className="min-w-0 flex-1 break-words text-orange-100" title={i.note}>
-              {i.name}
-            </span>
-            <span className="flex shrink-0 items-center gap-1.5">
-              <button
-                className="controle-mini"
-                disabled={blocked}
-                onClick={() => mexer({ equipment: equipment.map((x) => (x.id === i.id ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x)) })}
-              >
-                −
-              </button>
-              <Quantidade valor={i.quantity} digitavel={asGM} disabled={blocked} onMudar={(q) => mexer({ equipment: equipment.map((x) => (x.id === i.id ? { ...x, quantity: q } : x)) })} />
-              <button
-                className="controle-mini"
-                disabled={blocked}
-                onClick={() => mexer({ equipment: equipment.map((x) => (x.id === i.id ? { ...x, quantity: x.quantity + 1 } : x)) })}
-              >
-                +
-              </button>
-              <button
-                className="controle-mini controle-apagar"
-                disabled={blocked}
-                onClick={() => mexer({ equipment: equipment.filter((x) => x.id !== i.id) })}
-              >
-                <Icone nome="fechar" titulo="Tirar da ficha" />
-              </button>
-            </span>
-          </div>
-        ))}
+        {equipment.map((i) => {
+          const uso = comoUsar(i.name, i.puppetId)
+          const aberto = usando?.itemId === i.id
+          // Usar vai direto ao servidor, com a mochila como ela está gravada:
+          // com mexidas por enviar (ou um pedido na fila do mestre), o item
+          // ainda não é o mesmo nos dois lados — espera.
+          const podeUsar = Boolean(uso) && !mexendo && !blocked && character.equipment.some((x) => x.id === i.id)
+          return (
+            <div key={i.id} className="py-0.5 text-sm" data-item-mochila={i.name}>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <span className="min-w-0 flex-1 break-words text-orange-100" title={i.note}>
+                  {i.name}
+                  {i.usos !== undefined && <span className="ml-1 text-[11px] text-orange-400/60">({i.usos} usos no aberto)</span>}
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {asGM && (
+                    <button
+                      className="controle-mini"
+                      disabled={blocked}
+                      onClick={() => mexer({ equipment: equipment.map((x) => (x.id === i.id ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x)) })}
+                    >
+                      −
+                    </button>
+                  )}
+                  <Quantidade valor={i.quantity} digitavel={asGM} disabled={blocked} onMudar={(q) => mexer({ equipment: equipment.map((x) => (x.id === i.id ? { ...x, quantity: q } : x)) })} />
+                  {asGM && (
+                    <button
+                      className="controle-mini"
+                      disabled={blocked}
+                      onClick={() => mexer({ equipment: equipment.map((x) => (x.id === i.id ? { ...x, quantity: x.quantity + 1 } : x)) })}
+                    >
+                      +
+                    </button>
+                  )}
+                  {uso && (
+                    <button
+                      className="controle-texto"
+                      disabled={!podeUsar}
+                      title={mexendo ? 'Envie ou desfaça as alterações antes de usar' : uso.explica}
+                      onClick={() => {
+                        setResultadoDoUso(null)
+                        setUsando(aberto ? null : { itemId: i.id, alvoId: character.id })
+                      }}
+                      data-usar-item={i.name}
+                    >
+                      usar
+                    </button>
+                  )}
+                  {asGM && (
+                    <button
+                      className="controle-mini controle-apagar"
+                      disabled={blocked}
+                      onClick={() => mexer({ equipment: equipment.filter((x) => x.id !== i.id) })}
+                    >
+                      <Icone nome="fechar" titulo="Tirar da ficha" />
+                    </button>
+                  )}
+                </span>
+              </div>
+              {aberto && uso && (
+                <div className="mt-1 flex flex-col gap-1.5 rounded-md border border-orange-900/40 bg-black/25 p-2 text-xs" data-confirmar-uso>
+                  <p className="text-orange-200">
+                    <b>{i.name}</b>: {uso.explica}.
+                  </p>
+                  {uso.emOutro && aliados.length > 0 && (
+                    <label className="flex flex-wrap items-center gap-1.5 text-orange-300/80">
+                      em quem
+                      <Select
+                        value={usando.alvoId}
+                        onChange={(e) => setUsando({ itemId: i.id, alvoId: e.target.value })}
+                        className="min-w-0 flex-1 text-xs"
+                        data-alvo-do-item
+                      >
+                        <option value={character.id}>{character.name} (você)</option>
+                        {aliados.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} — {c.hp.current}/{c.hp.max} PV
+                          </option>
+                        ))}
+                      </Select>
+                    </label>
+                  )}
+                  <div className="flex gap-1">
+                    <Button variant="good" disabled={usandoAgora} onClick={usarAgora} data-usar-agora>
+                      {usandoAgora ? 'Usando...' : 'Usar agora'}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setUsando(null)}>
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        })}
+        {resultadoDoUso && (
+          <p
+            className={`mt-1 rounded-md border px-2 py-1 text-xs ${resultadoDoUso.erro ? 'border-red-800/60 bg-red-950/30 text-red-200' : 'border-emerald-800/60 bg-emerald-950/30 text-emerald-200'}`}
+            data-resultado-uso={resultadoDoUso.erro ? 'erro' : 'ok'}
+          >
+            {resultadoDoUso.texto}
+          </p>
+        )}
         {/* No celular o seletor do catálogo fica na linha inteira: dividindo
             espaço com o campo livre e o botão, sobrava largura só para
             "Item do catálog." */}
-        <div className="mt-1 flex min-w-0 flex-wrap gap-1">
+        {!asGM && (
+          <p className="mt-1 text-[11px] text-orange-400/50" data-sem-repor>
+            Item novo chega pelo mestre ou pela loja. Aqui você só usa o que tem.
+          </p>
+        )}
+        {asGM && <div className="mt-1 flex min-w-0 flex-wrap gap-1">
           <Select
             value=""
             onChange={(e) => {
@@ -1150,7 +1290,7 @@ function InventoryCard({
           >
             +
           </Button>
-        </div>
+        </div>}
       </div>
     </Card>
   )

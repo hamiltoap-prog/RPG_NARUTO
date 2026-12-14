@@ -117,6 +117,8 @@ export interface InventoryItem {
   note?: string
   /** Marionete: o item forjado que esta linha representa. */
   puppetId?: string
+  /** Usos que restam na unidade aberta (Kit Médico: 5). Ausente = cheio. */
+  usos?: number
 }
 
 export interface Weapon {
@@ -249,7 +251,9 @@ export interface Character {
   attributes: Attributes
   modifiers: Modifiers
 
-  hp: { current: number; max: number }
+  /** `temp`: PV temporários (pílula de ração militar). O dano gasta estes
+   * primeiro; não acumulam (fica o maior). */
+  hp: { current: number; max: number; temp?: number }
   chakra: { current: number; max: number }
   armorClass: number
   proficiencyBonus: number

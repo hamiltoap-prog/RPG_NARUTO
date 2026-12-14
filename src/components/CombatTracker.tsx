@@ -17,6 +17,7 @@ import {
   updateNPC,
 } from '../lib/store'
 import { condicoesDe } from '../lib/conditions'
+import { danoNoPv } from '../lib/usarItem'
 import type { ActiveCondition, Character, CombatParticipant, Companion, GameTable, NPC } from '../types'
 
 /** Quem pode entrar na ordem de combate: ficha, NPC ou ficha temporária. */
@@ -194,10 +195,12 @@ export function CombatTracker({
       // Cai a 0 PV e levanta ao voltar de 0: quem foi curado acima de zero não
       // fica marcado como caído para sempre. Fora esse vaivém, quem decide é o
       // mestre, no botão da ficha e na linha daqui.
-      const levantou = novo > 0 && alvo.hp.current === 0
+      // Dano gasta primeiro os PV temporários (pílula de ração militar).
+      const hp = delta < 0 ? danoNoPv(alvo.hp as Character['hp'], -delta) : { ...alvo.hp, current: novo }
+      const levantou = hp.current > 0 && alvo.hp.current === 0
       await updateCharacterDirect(table.id, id, {
-        hp: { ...alvo.hp, current: novo },
-        ...(novo === 0 ? { isAlive: false } : levantou ? { isAlive: true } : {}),
+        hp,
+        ...(hp.current === 0 ? { isAlive: false } : levantou ? { isAlive: true } : {}),
       })
     } else if (kind === 'companion') {
       // Ficha temporária a 0 PV sai de jogo (a marionete quebra), e a peça

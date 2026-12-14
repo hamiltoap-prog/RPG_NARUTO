@@ -366,7 +366,12 @@ function CriaturaAge({
       const [kind, id] = ref.split(':')
       if (kind === 'character') {
         await updateCharacterDirect(table.id, id, {
-          ...(pv !== undefined ? { hp: { ...quemLeva.hp, current: pv }, ...(pv === 0 ? { isAlive: false } : {}) } : {}),
+          ...(pv !== undefined
+            ? {
+                hp: { ...quemLeva.hp, current: pv, ...(fora.targetTemp !== undefined ? { temp: fora.targetTemp } : {}) },
+                ...(pv === 0 ? { isAlive: false } : {}),
+              }
+            : {}),
           ...(proximas ? { conditions: proximas } : {}),
         })
       } else if (kind === 'companion') {

@@ -1489,7 +1489,9 @@ export interface CastHit {
   kind: 'character' | 'npc' | 'companion'
   id: string
   hpAfter: number
-  hp: { current: number; max: number }
+  /** PV temporários depois do golpe (só ficha de personagem os tem). */
+  tempAfter?: number
+  hp: { current: number; max: number; temp?: number }
   /** Ficha temporária: clone e invocação somem a 0 PV; marionete quebra. */
   companionKind?: CompanionKind
   /**
@@ -1552,7 +1554,8 @@ export async function applyJutsuCast(
       }
     } else {
       const ref = target.kind === 'character' ? doc(charactersCol(tableId), target.id) : doc(npcsCol(tableId), target.id)
-      const patch: Record<string, unknown> = { hp: { ...target.hp, current: target.hpAfter }, conditions: target.conditions }
+      const hp = { ...target.hp, current: target.hpAfter, ...(target.tempAfter !== undefined ? { temp: target.tempAfter } : {}) }
+      const patch: Record<string, unknown> = { hp, conditions: target.conditions }
       if (target.kind === 'character') {
         patch.updatedAt = Date.now()
         if (target.hpAfter === 0) patch.isAlive = false
