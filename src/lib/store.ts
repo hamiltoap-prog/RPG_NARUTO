@@ -495,8 +495,21 @@ export function listenPendingRequests(tableId: string, cb: (reqs: SheetChangeReq
   )
 }
 
-export function listenRequestsForCharacter(tableId: string, characterId: string, cb: (reqs: SheetChangeRequest[]) => void) {
-  const q = query(requestsCol(tableId), where('characterId', '==', characterId), orderBy('createdAt', 'desc'), limit(20))
+/**
+ * Pedidos de mudança de uma ficha. O jogador passa o próprio uid: a regra do
+ * banco só deixa ele ler os pedidos que ele mesmo fez, e a consulta precisa
+ * dizer isso — sem o filtro, o banco recusava a escuta inteira e a ficha
+ * nunca mostrava "aguardando o mestre".
+ */
+export function listenRequestsForCharacter(
+  tableId: string,
+  characterId: string,
+  cb: (reqs: SheetChangeRequest[]) => void,
+  ownerUid?: string,
+) {
+  const q = ownerUid
+    ? query(requestsCol(tableId), where('characterId', '==', characterId), where('ownerUid', '==', ownerUid), orderBy('createdAt', 'desc'), limit(20))
+    : query(requestsCol(tableId), where('characterId', '==', characterId), orderBy('createdAt', 'desc'), limit(20))
   return onSnapshot(
     q,
     (snap) => cb(snap.docs.map((d) => d.data() as SheetChangeRequest)),

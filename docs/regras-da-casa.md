@@ -76,6 +76,8 @@ letra miúda, nas telas do mestre.
 ## O que a ficha do jogador mostra da mesa
 
 - **Adversários** (aba Mesa da ficha): só aparecem **durante o combate**, e só os NPCs que estão na ordem de combate e que o mestre já revelou. Fora de combate, a ficha não mostra o nome de nenhum adversário. Quando o combate acaba, o painel some. O mestre, abrindo a ficha de alguém, continua vendo os NPCs visíveis.
+- **Dois aparelhos (ficha no celular, mapa no computador):** o personagem vale nos dois. No mapa, a peça é reconhecida pelo login e, se não for o mesmo, pelo nome com que o jogador entrou na mesa. Na ficha, mexer em algo faz a ficha voltar para o login daquele aparelho na hora. Antes, o aparelho que entrou primeiro perdia o personagem sem aviso: não arrastava a peça nem mudava a ficha.
+- **Pedidos ao mestre:** depois de pedir uma mudança (dano, cura, chakra...), a ficha mostra "Aguardando aprovação" até o mestre decidir.
 - **Registro da mesa:** o jogador vê **só as rolagens de dados** (testes, ataques, dano, jutsus, buscas, "sabe ou não sabe"). Compras na loja, pedidos, aprovações, presentes, avisos e mensagens de combate sem dados ficam **só com o mestre**. A regra do banco nem entrega essas linhas ao aparelho do jogador. O mestre continua vendo o registro inteiro.
 
 ## Pedidos em pop-up

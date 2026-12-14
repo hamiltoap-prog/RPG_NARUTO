@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card, Input, SectionTitle, Select, TabChip, Textarea } from '../components/ui'
 import { comIdade } from '../lib/descricaoPorIA'
 import { adversariosNaFicha } from '../lib/adversarios'
+import { precisaReivindicar } from '../lib/meuPersonagem'
+import { useAuthUid } from '../hooks/useAuth'
 import { ActionRoller } from '../components/ActionRoller'
 import { LogFeed } from '../components/LogFeed'
 import { MissionBoard } from '../components/MissionBoard'
@@ -53,6 +55,7 @@ import {
   listenMissions,
   listenNPCs,
   listenRequestsForCharacter,
+  claimCharacter,
   listenShop,
   updateCharacterDirect,
 } from '../lib/store'
@@ -104,6 +107,9 @@ export function PlayerView({
   const [customClans, setCustomClans] = useState<Clan[]>([])
   const [shopItems, setShopItems] = useState<ShopItem[]>([])
   const [aba, setAba] = useState<AbaDaFicha>(() => abaGuardada(table.id))
+  /** Quem está de fato logado neste aparelho (pode não ser o `ownerUid` gravado
+   * na ficha, se o jogador entrou por outro aparelho depois). */
+  const authUid = useAuthUid()
   // A barra de abas fica presa embaixo; avisos fixos (call, pedido do mestre)
   // sobem para não ficar por baixo dela.
   useEffect(() => {
@@ -133,15 +139,20 @@ export function PlayerView({
   useEffect(() => listenMissions(table.id, setMissions), [table.id])
 
   useEffect(() => {
-    if (asGM) return
-    return listenRequestsForCharacter(table.id, characterId, (reqs) => {
-      const active = new Set<RequestableField>()
-      for (const r of reqs) {
-        if (r.status === 'pending') r.fields.forEach((f) => active.add(f))
-      }
-      setPendingFields(active)
-    })
-  }, [table.id, characterId, asGM])
+    if (asGM || !authUid) return
+    return listenRequestsForCharacter(
+      table.id,
+      characterId,
+      (reqs) => {
+        const active = new Set<RequestableField>()
+        for (const r of reqs) {
+          if (r.status === 'pending') r.fields.forEach((f) => active.add(f))
+        }
+        setPendingFields(active)
+      },
+      authUid,
+    )
+  }, [table.id, characterId, asGM, authUid])
 
   if (character === undefined) {
     return <p className="p-6 text-center text-orange-300/60">Carregando personagem...</p>
@@ -159,11 +170,17 @@ export function PlayerView({
   const charClass = CLASSES.find((c) => c.id === character.classId)
 
   const actorName = asGM ? table.gmName : character.name
-  const actorUid = asGM ? table.gmUid : character.ownerUid
+  // O jogador age com o login deste aparelho: pedidos de rolagem, de jutsu e
+  // de mudança na ficha saem no nome de quem está logado aqui.
+  const actorUid = asGM ? table.gmUid : (authUid ?? character.ownerUid)
 
   async function submit(patch: Record<string, unknown>, summary: string) {
     if (!character) return
-    await submitCharacterChange({ table, character, actorUid, actorName, actorIsGM: asGM, patch, summary })
+    // Ficha em nome de outro aparelho do mesmo jogador: este aparelho a
+    // reivindica antes (a regra do banco deixa trocar só o dono, para o
+    // próprio login) — senão a mudança direta era recusada sem aviso.
+    if (!asGM && precisaReivindicar(character, authUid)) await claimCharacter(table.id, character.id, authUid!)
+    await submitCharacterChange({ table, character: { ...character, ownerUid: actorUid }, actorUid, actorName, actorIsGM: asGM, patch, summary })
   }
 
   /** No celular só a aba escolhida aparece; do `lg` para cima, tudo. Os
@@ -201,7 +218,7 @@ export function PlayerView({
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-4 p-3 pb-28 sm:p-4 lg:grid lg:grid-cols-[1fr_340px] lg:items-start lg:pb-16" data-ficha>
       {/* Bingo Book do personagem (acima da barra de abas no celular). */}
-      {!asGM && character && <BingoBook tableId={table.id} uid={character.ownerUid} personagem={character} className="bottom-[4.25rem] right-3 lg:bottom-3" />}
+      {!asGM && character && <BingoBook tableId={table.id} uid={authUid ?? character.ownerUid} personagem={character} className="bottom-[4.25rem] right-3 lg:bottom-3" />}
       <div className="flex flex-col gap-4">
         <HeaderCard
           table={table}

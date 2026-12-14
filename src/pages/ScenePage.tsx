@@ -55,6 +55,7 @@ import { PainelDeTestes } from '../components/chamadas/PainelDeTestes'
 import { ResolvedorDeChamadas } from '../components/chamadas/ResolvedorDeChamadas'
 import { ChamadasDoJogador } from '../components/chamadas/ChamadasDoJogador'
 import { getStoredName } from '../lib/localMemory'
+import { meuPersonagem } from '../lib/meuPersonagem'
 import { useVoz } from '../components/voz/VozProvider'
 import type { Ficha } from '../lib/conditions'
 import {
@@ -359,7 +360,12 @@ export function ScenePage() {
   // O mestre não tem personagem: as fichas que ele cria (NPCs, fichas de
   // jogador feitas por ele) saem com o uid dele como dono, e a primeira delas
   // virava "o personagem do mestre" — o nome dela aparecia na marcação.
-  const myCharacter = useMemo(() => (isGM ? undefined : characters.find((c) => c.ownerUid === uid)), [characters, uid, isGM])
+  // Pelo login e, em segundo aparelho, pelo nome com que o jogador entrou
+  // (ver lib/meuPersonagem).
+  const myCharacter = useMemo(
+    () => (isGM ? undefined : meuPersonagem(characters, uid, getStoredName(tableId))),
+    [characters, uid, isGM, tableId],
+  )
 
   const persist = useCallback(
     (next: Scene) => {
