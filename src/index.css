@@ -962,3 +962,22 @@ input[type='range'] {
     animation: none;
   }
 }
+
+/* Controle do mestre (tablet/celular): os painéis da tela de jogo,
+ * reaproveitados, ficam maiores para o dedo. No tablet tudo cresce um pouco;
+ * no celular, onde não sobra largura, só os alvos de toque crescem. */
+.controle-grande button,
+.controle-grande select,
+.controle-grande input:not([type='checkbox']):not([type='radio']):not([type='range']) {
+  min-height: 2.75rem;
+}
+.controle-grande input[type='checkbox'],
+.controle-grande input[type='radio'] {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+@media (min-width: 768px) {
+  .controle-grande {
+    zoom: 1.15;
+  }
+}

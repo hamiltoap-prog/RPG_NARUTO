@@ -8,6 +8,7 @@ const RulesPage = lazy(() => import('./pages/RulesPage').then((m) => ({ default:
 const MundoPage = lazy(() => import('./pages/MundoPage').then((m) => ({ default: m.MundoPage })))
 import { Home } from './pages/Home'
 import { ScenePage } from './pages/ScenePage'
+import { ControlePage } from './pages/ControlePage'
 import { TableRoute } from './pages/TableRoute'
 import { VozProvider } from './components/voz/VozProvider'
 import { PortaoDoMestre } from './components/PortaoDoMestre'
@@ -23,6 +24,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/t/:code" element={<PortaoDoMestre><TableRoute /></PortaoDoMestre>} />
           <Route path="/t/:code/mapa" element={<PortaoDoMestre><ScenePage /></PortaoDoMestre>} />
+          {/* Controle do mestre (tablet/celular): só o mestre passa da porta. */}
+          <Route path="/t/:code/controle" element={<PortaoDoMestre><ControlePage /></PortaoDoMestre>} />
           <Route
             path="/t/:code/mundo"
             element={

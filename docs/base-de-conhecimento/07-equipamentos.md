@@ -1,7 +1,7 @@
 # Equipamentos
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Armas, armaduras, ferramentas, pacotes e preços.
-> Gerado em 13/12/2026 a partir de: docs/rules/07-equipamentos.md, src/data/equipment.ts.
+> Gerado em 14/12/2026 a partir de: docs/rules/07-equipamentos.md, src/data/equipment.ts.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ## Equipamentos

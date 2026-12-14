@@ -1,7 +1,7 @@
 # Como usar o app (Mesa Ninja)
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Onde fica cada coisa e como funciona, para o mestre e para os jogadores.
-> Gerado em 13/12/2026 a partir de: docs/regras-da-casa.md.
+> Gerado em 14/12/2026 a partir de: docs/regras-da-casa.md.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ## Visão geral
@@ -39,6 +39,32 @@ flutuante, que minimiza e fecha sem tirar o mestre do mapa:
 
 Tudo que sai dali segue o mesmo caminho de sempre: dados na tela de todo
 mundo, linha no registro, dano e condição na ficha do alvo.
+
+---
+
+## Controle do mestre (tablet ou celular)
+
+Uma terceira tela para o mestre: **`/t/<código>/controle`**, com os comandos
+da tela de jogo que não dependem de olhar o mapa, em botões grandes para o
+dedo. O atalho **Controle** fica no topo do painel do mestre e na barra da
+tela de jogo (abre em outra aba).
+
+- **Só o mestre entra.** Quem abre o link sem ser o mestre da mesa vê só um
+  aviso — nenhum controle, nenhuma ficha. No tablet, o mestre entra com a
+  mesma conta de mestre de sempre.
+- **Cena.** Revelar a cena, anoitecer/amanhecer, escurecer/iluminar o local
+  e "jogadores movem a própria peça". Embaixo, um cartão para cada ficha que
+  tem peça na cena aberta (inclusive as ocultas, marcadas): retrato, PV,
+  chakra e condições, com **Ficha** (abre a ficha grande, por cima) e
+  **Ocultar/Revelar**. Peças soltas (barril, armadilha) aparecem só para
+  ocultar e revelar.
+- **Combate, Som, Testes, Dados, Cenas e Imagem** são os mesmos painéis da
+  tela de jogo e do painel, só que maiores. Em *Cenas*, uma peça pronta da
+  biblioteca entra **na bandeja** (fora do mapa): pôr no lugar é coisa da
+  tela de jogo.
+- Pedidos de rolagem e de jutsu aparecem em pop-up aqui também.
+- **O som não toca nesta tela**: ela só manda. Quem toca é a tela de jogo e
+  a de cada jogador — assim o tablet não duplica a música da mesa.
 
 ---
 

@@ -1,7 +1,7 @@
 # Criaturas, bestiário e encontros
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Bichos, tribos de invocação, ranks de criatura e como o app cria e sorteia encontros.
-> Gerado em 13/12/2026 a partir de: docs/regras-da-casa.md, src/data/faunaDaCasa.ts, src/data/progressaoDasTribos.ts.
+> Gerado em 14/12/2026 a partir de: docs/regras-da-casa.md, src/data/faunaDaCasa.ts, src/data/progressaoDasTribos.ts.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 # Regras da casa sobre criaturas

@@ -1,7 +1,7 @@
 # Clãs
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Todos os clãs jogáveis.
-> Gerado em 13/12/2026 a partir de: docs/rules/02-clas.md, src/data/clans.ts.
+> Gerado em 14/12/2026 a partir de: docs/rules/02-clas.md, src/data/clans.ts.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ## Resumo dos bônus de atributo

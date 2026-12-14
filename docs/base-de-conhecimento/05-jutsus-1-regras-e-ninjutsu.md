@@ -1,7 +1,7 @@
 # Jutsus (parte 1): regras de jutsu e Ninjutsu não-elemental
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Como jutsus funcionam e a lista de Ninjutsu sem elemento.
-> Gerado em 13/12/2026 a partir de: docs/rules/04-jutsus.md.
+> Gerado em 14/12/2026 a partir de: docs/rules/04-jutsus.md.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ## Sistema de Jutsus / Magias

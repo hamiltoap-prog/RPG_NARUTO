@@ -163,7 +163,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
           <p className="text-sm text-orange-300/60">Mestre: {table.gmName}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AtalhosDaMesa codigo={table.code} className="w-full sm:w-auto" />
+          <AtalhosDaMesa codigo={table.code} className="w-full sm:w-auto" mestre />
           <button
             onClick={copyCode}
             className="inline-flex items-center gap-1.5 rounded-sm border border-[color:var(--line-strong)] bg-[color:var(--surface-well)] px-3 py-1.5 text-sm text-orange-100"

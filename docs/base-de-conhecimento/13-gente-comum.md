@@ -1,7 +1,7 @@
 # Gente comum
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Pessoas comuns do mundo: tipos, níveis, o jeito de cada país, grupos de encontro e imagens.
-> Gerado em 13/12/2026 a partir de: docs/regras-da-casa.md, src/data/genteComum.ts, src/lib/genteComum.ts.
+> Gerado em 14/12/2026 a partir de: docs/regras-da-casa.md, src/data/genteComum.ts, src/lib/genteComum.ts.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 # Regras da casa sobre gente comum

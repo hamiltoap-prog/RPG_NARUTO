@@ -20,14 +20,19 @@ function Atalho({ to, icone, novaAba, children, ...resto }: { to: string; icone:
   )
 }
 
-export function AtalhosDaMesa({ codigo, className = '' }: { codigo: string; className?: string }) {
+export function AtalhosDaMesa({ codigo, className = '', mestre = false }: { codigo: string; className?: string; /** Só o mestre vê o atalho do controle. */ mestre?: boolean }) {
   const { tema, alternar } = useTheme()
   return (
-    <nav className={`grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:items-center ${className}`} data-atalhos-da-mesa>
+    <nav className={`grid ${mestre ? 'grid-cols-5' : 'grid-cols-4'} gap-1.5 sm:flex sm:flex-wrap sm:items-center ${className}`} data-atalhos-da-mesa>
       <Atalho to={`/t/${codigo}/mapa`} icone="mapa" data-ir-jogo>
         <span className="sm:hidden">Jogo</span>
         <span className="hidden sm:inline">Tela de jogo</span>
       </Atalho>
+      {mestre && (
+        <Atalho to={`/t/${codigo}/controle`} icone="mixer" data-ir-controle>
+          Controle
+        </Atalho>
+      )}
       <Atalho to={`/t/${codigo}/mundo`} icone="mundo" data-ir-mundo>
         Mundo
       </Atalho>

@@ -1008,6 +1008,12 @@ export function ScenePage() {
           <Icone nome="voltar" />
           <span>{isGM ? 'Painel' : 'Ficha'}</span>
         </Link>
+        {isGM && (
+          <Link to={`/t/${tableId}/controle`} target="_blank" data-ir-controle className="barra-link" title="Controle do mestre (tablet/celular)">
+            <Icone nome="mixer" tamanho={18} />
+            <span className="hidden sm:inline">controle</span>
+          </Link>
+        )}
         <Link to={`/t/${tableId}/mundo`} data-ir-mundo className="barra-link" title="Mapa do mundo">
           <Icone nome="mundo" tamanho={18} />
           <span className="hidden sm:inline">mundo</span>

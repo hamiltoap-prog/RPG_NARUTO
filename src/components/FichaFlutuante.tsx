@@ -26,6 +26,7 @@ export function FichaFlutuante({
   companions,
   scene,
   onFechar,
+  lugar = 'bottom-16 left-3 top-[9.5rem] w-[28rem] max-w-[calc(100vw-1.5rem)]',
 }: {
   table: GameTable
   /** "character:id", "npc:id" ou "companion:id". */
@@ -36,6 +37,8 @@ export function FichaFlutuante({
   /** A cena com as ocultas: diz quem pode ser alvo. */
   scene: Scene | null
   onFechar: () => void
+  /** Onde a janela fica (classes de posição e largura). Padrão: à esquerda da tela de jogo. */
+  lugar?: string
 }) {
   const [minimizada, setMinimizada] = useState(false)
   const [tipo, id] = refDaFicha.split(':')
@@ -76,7 +79,7 @@ export function FichaFlutuante({
 
   return (
     <div
-      className="plaque fixed bottom-16 left-3 top-[9.5rem] z-40 flex w-[28rem] max-w-[calc(100vw-1.5rem)] flex-col rounded-lg text-sm shadow-2xl"
+      className={`plaque fixed z-40 flex flex-col rounded-lg text-sm shadow-2xl ${lugar}`}
       data-ficha-flutuante={ficha?.name ?? ''}
     >
       <div className="flex items-center gap-2 border-b border-[color:var(--line)] px-3 py-2">

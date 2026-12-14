@@ -1,7 +1,7 @@
 # Jutsus (parte 4): Bukijutsu, jutsus de clã e jutsus da casa
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Técnicas com armas, Hijutsu de cada clã e os jutsus criados pela mesa.
-> Gerado em 13/12/2026 a partir de: docs/rules/04-jutsus.md.
+> Gerado em 14/12/2026 a partir de: docs/rules/04-jutsus.md.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ### Bukijutsu
