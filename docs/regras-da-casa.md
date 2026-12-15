@@ -1448,3 +1448,14 @@ de condições do manual chama de **Restrito**: velocidade 0, ataques contra com
 vantagem, os dele com desvantagem. O app agora lê "Contido" como **Restrito** e
 põe a condição no alvo quando o golpe pega — antes a palavra passava batida e
 nada era aplicado.
+
+## Aviso de versão nova
+
+Uma aba aberta desde antes de uma atualização continua rodando o app antigo —
+com as regras antigas. Foi assim que um NPC de encontro caído ainda sumiu
+sozinho depois da mudança: uma aba velha do mestre fazia a faxina de antes.
+
+Agora cada aba confere, a cada minuto (e ao voltar para ela), se saiu versão
+nova. Se saiu, aparece uma faixa embaixo: **"Saiu uma versão nova do app"**,
+com o botão **Atualizar**. Ela não recarrega sozinha, para ninguém perder o que
+estava escrevendo no meio da sessão.

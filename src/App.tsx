@@ -12,6 +12,7 @@ import { ControlePage } from './pages/ControlePage'
 import { TableRoute } from './pages/TableRoute'
 import { VozProvider } from './components/voz/VozProvider'
 import { PortaoDoMestre } from './components/PortaoDoMestre'
+import { AvisoDeVersaoNova } from './components/AvisoDeVersaoNova'
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
           não derruba ninguém da sala. */}
       <VozProvider>
       <div className="min-h-screen">
+        <AvisoDeVersaoNova />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/t/:code" element={<PortaoDoMestre><TableRoute /></PortaoDoMestre>} />
