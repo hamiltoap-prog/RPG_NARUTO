@@ -25,7 +25,7 @@ export function PartyPanel({
         const hpPct = c.hp.max > 0 ? Math.max(0, (c.hp.current / c.hp.max) * 100) : 0
         return (
           <div key={c.id} className="flex items-center gap-2.5 rounded-lg border border-orange-900/30 bg-black/20 p-2">
-            <Avatar url={c.imageUrl} name={c.name} size={38} />
+            <Avatar url={c.imageUrl} video={c.videoUrl} name={c.name} size={38} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <p className="truncate text-sm font-semibold text-orange-100">{c.name}</p>

@@ -83,7 +83,7 @@ export function FichaFlutuante({
       data-ficha-flutuante={ficha?.name ?? ''}
     >
       <div className="flex items-center gap-2 border-b border-[color:var(--line)] px-3 py-2">
-        {ficha && <Avatar url={ficha.imageUrl} name={ficha.name} size={28} />}
+        {ficha && <Avatar url={ficha.imageUrl} video={'videoUrl' in ficha ? ficha.videoUrl : undefined} name={ficha.name} size={28} />}
         <span className="min-w-0 truncate font-display text-sm uppercase tracking-[0.1em] text-white">{ficha?.name ?? 'Ficha'}</span>
         {rotulo && <Badge>{rotulo}</Badge>}
         <span className="ml-auto flex shrink-0 items-center gap-1">

@@ -202,6 +202,7 @@ export const REQUESTABLE_FIELDS = [
   'jutsus',
   'proficiencies',
   'imageUrl',
+  'videoUrl',
   'description',
   'ryo',
 ] as const
@@ -223,6 +224,7 @@ export const REQUESTABLE_FIELD_LABELS: Record<RequestableField, string> = {
   jutsus: 'Jutsus',
   proficiencies: 'Proficiências',
   imageUrl: 'Imagem do personagem',
+  videoUrl: 'Vídeo do retrato',
   description: 'Descrição/História',
   ryo: 'Ryo (dinheiro)',
 }
@@ -284,6 +286,9 @@ export interface Character {
   conditions?: ActiveCondition[]
 
   imageUrl: string
+  /** Vídeo curto em loop no retrato (lib/videoDoRetrato). A foto continua
+   * sendo a capa e a imagem da peça no mapa. */
+  videoUrl?: string
 
   /** Afinidades elementais do personagem. As do clã são somadas na leitura,
    * não ficam gravadas aqui — ver lib/jutsuAccess. */

@@ -174,8 +174,16 @@ export function TabChip({
   )
 }
 
-export function Avatar({ url, name, size = 40 }: { url?: string; name: string; size?: number }) {
+/**
+ * Retrato. Com `video` (vídeo curto do personagem), toca em loop, mudo, no
+ * lugar da foto — que vira a capa enquanto carrega e volta se o vídeo falhar.
+ * Quem pediu ao sistema para reduzir movimento vê só a foto.
+ */
+export function Avatar({ url, name, size = 40, video }: { url?: string; name: string; size?: number; video?: string }) {
   const [broken, setBroken] = useState(false)
+  /** O link do vídeo que falhou (trocar o vídeo tenta de novo). */
+  const [videoBroken, setVideoBroken] = useState<string>()
+  const calmo = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   // Link do Drive também é traduzido AQUI, e não só na hora de digitar: pega
   // o que já estava gravado de antes e o que for colado por fora do app.
   const src = normalizeImageUrl(url)
@@ -189,12 +197,26 @@ export function Avatar({ url, name, size = 40 }: { url?: string; name: string; s
     .map((w) => w[0]?.toUpperCase())
     .join('')
   const showImage = Boolean(src) && !broken
+  const showVideo = Boolean(video) && videoBroken !== video && !calmo
   return (
     <div
       className="portrait-ring flex shrink-0 items-center justify-center overflow-hidden rounded-sm bg-[color:var(--surface-raised)] font-display font-semibold text-white"
       style={{ width: size, height: size, fontSize: size * 0.36 }}
     >
-      {showImage ? (
+      {showVideo ? (
+        <video
+          src={video}
+          poster={showImage ? src : undefined}
+          autoPlay
+          loop
+          muted
+          playsInline
+          aria-label={name}
+          className="h-full w-full object-cover"
+          onError={() => setVideoBroken(video)}
+          data-retrato-video
+        />
+      ) : showImage ? (
         <img src={src} alt={name} className="h-full w-full object-cover" onError={() => setBroken(true)} />
       ) : (
         <span>{initials || '?'}</span>

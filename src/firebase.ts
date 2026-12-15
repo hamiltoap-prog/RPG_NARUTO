@@ -22,6 +22,7 @@ const firebaseConfig = useEmulator
       apiKey: 'demo-api-key',
       authDomain: 'localhost',
       projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'demo-ninja-mesa',
+      storageBucket: 'demo-ninja-mesa.appspot.com',
     }
   : {
       apiKey: import.meta.env.VITE_FIREBASE_API_KEY,

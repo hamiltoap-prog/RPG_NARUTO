@@ -16,6 +16,8 @@ import { SurvivalHud } from '../components/SurvivalPanel'
 import { Help } from '../components/Help'
 import { TokenArtEditor } from '../components/TokenArtEditor'
 import { JutsuDetalhe } from '../components/JutsuDetalhe'
+import { SeletorDeJutsu } from '../components/SeletorDeJutsu'
+import { VideoDoRetrato } from '../components/VideoDoRetrato'
 import { allClans } from '../lib/clans'
 import { CLASSES } from '../data/classes'
 import { CONDITIONS } from '../data/conditions'
@@ -411,6 +413,7 @@ function HeaderCard({
   pendingFields: Set<RequestableField>
 }) {
   const [editingImage, setEditingImage] = useState(false)
+  const [editingVideo, setEditingVideo] = useState(false)
   const [imageDraft, setImageDraft] = useState(character.imageUrl)
   const [editingName, setEditingName] = useState(false)
   const [nameDraft, setNameDraft] = useState(character.name)
@@ -432,11 +435,26 @@ function HeaderCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="flex flex-col items-center gap-1">
-            <Avatar url={character.imageUrl} name={character.name} size={64} />
-            {!editingImage ? (
+            <Avatar url={character.imageUrl} video={character.videoUrl} name={character.name} size={64} />
+            {editingVideo ? (
+              <VideoDoRetrato
+                tableId={table.id}
+                atual={character.videoUrl}
+                onEscolher={(url) => onSubmit({ videoUrl: url }, url ? 'Pôr vídeo no retrato' : 'Tirar o vídeo do retrato')}
+                onFechar={() => setEditingVideo(false)}
+              />
+            ) : !editingImage ? (
               <>
                 <button className="text-[11px] text-orange-400 hover:text-orange-200" disabled={blocked} onClick={() => setEditingImage(true)}>
                   trocar imagem
+                </button>
+                <button
+                  className="text-[11px] text-orange-400 hover:text-orange-200"
+                  disabled={pendingFields.has('videoUrl')}
+                  onClick={() => setEditingVideo(true)}
+                  data-abrir-video
+                >
+                  {character.videoUrl ? 'trocar vídeo' : 'pôr vídeo'}
                 </button>
                 {/* A peça no mapa é do mestre — vale para a ficha do jogador e
                     para o NPC de ficha completa, que é onde se procura a
@@ -537,7 +555,7 @@ function HeaderCard({
               {character.isAlive ? 'marcar caído' : 'de pé'}
             </Button>
           )}
-          <PendingNote fields={['imageUrl']} pending={pendingFields} />
+          <PendingNote fields={['imageUrl', 'videoUrl']} pending={pendingFields} />
         </div>
       </div>
     </Card>
@@ -1409,7 +1427,6 @@ function JutsusCard({
 }) {
   const [editing, setEditing] = useState(false)
   const [jutsus, setJutsus] = useState<Jutsu[]>(character.jutsus)
-  const [jutsuToAdd, setJutsuToAdd] = useState('')
   const [customName, setCustomName] = useState('')
   const [customDetails, setCustomDetails] = useState('')
   const blocked = pendingFields.has('jutsus')
@@ -1430,15 +1447,13 @@ function JutsusCard({
     setEditing(true)
   }
 
-  function addFromCatalog() {
-    const catalogMatch = selectableJutsus.find((j) => j.name === jutsuToAdd)
-    if (!catalogMatch || jutsus.some((j) => j.name === catalogMatch.name)) return
+  function addFromCatalog(catalogMatch: JutsuCatalogEntry) {
+    if (jutsus.some((j) => j.name === catalogMatch.name)) return
     if (noLimite) return
     setJutsus((prev) => [
       ...prev,
       { id: newId(), name: catalogMatch.name, details: formatCatalogJutsuDetails(catalogMatch), chakraCost: catalogMatch.cost },
     ])
-    setJutsuToAdd('')
   }
 
   function addCustom() {
@@ -1507,26 +1522,14 @@ function JutsusCard({
                 ? 'Como mestre, você pode liberar qualquer jutsu do catálogo completo.'
                 : 'Você só pode escolher entre os jutsus elegíveis pro rank e clã do seu personagem.'}
             </p>
-            <div className="flex gap-1.5">
-              <Select value={jutsuToAdd} onChange={(e) => setJutsuToAdd(e.target.value)} disabled={noLimite}>
-                <option value="">
-                  {noLimite
-                    ? `Você já conhece os ${limiteJutsus} jutsus do nível ${character.level}`
-                    : `Selecione um jutsu${asGM ? ' (catálogo completo)' : ' elegível'}...`}
-                </option>
-                {selectableJutsus
-                  .filter((j) => !jutsus.some((added) => added.name === j.name))
-                  .map((j) => (
-                    <option key={j.name} value={j.name}>
-                      {j.name} ({j.category}
-                      {j.cost ? ` · ${j.cost}` : ''})
-                    </option>
-                  ))}
-              </Select>
-              <Button onClick={addFromCatalog} disabled={!jutsuToAdd} className="shrink-0">
-                Adicionar
-              </Button>
-            </div>
+            <SeletorDeJutsu
+              lista={selectableJutsus}
+              jaTem={jutsus.map((j) => j.name)}
+              claDaFicha={character.clanId}
+              bloqueado={noLimite ? `Você já conhece os ${limiteJutsus} jutsus do nível ${character.level}.` : undefined}
+              rotulo={asGM ? 'Escolher jutsu (catálogo completo)' : 'Escolher jutsu'}
+              onEscolher={addFromCatalog}
+            />
             {asGM && (
               <>
                 <p className="text-xs text-orange-300/60">Ou crie um jutsu personalizado (homebrew):</p>

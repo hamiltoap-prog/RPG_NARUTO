@@ -220,7 +220,7 @@ export function GMDashboard({ table }: { table: GameTable }) {
                   selected?.id === c.id ? 'border-orange-500 bg-orange-900/30' : 'border-orange-900/30 bg-black/20 hover:border-orange-700'
                 }`}
               >
-                <Avatar url={c.imageUrl} name={c.name} size={28} />
+                <Avatar url={c.imageUrl} video={c.videoUrl} name={c.name} size={28} />
                 <div>
                   <p className="text-orange-100">
                     {c.name}

@@ -3,6 +3,9 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "storage": {
+    "rules": "storage.rules"
+  },
   "hosting": {
     "public": "dist",
     "ignore": [
@@ -51,6 +54,9 @@
     "singleProjectMode": true,
     "functions": {
       "port": 5001
+    },
+    "storage": {
+      "port": 9199
     }
   },
   "functions": [

@@ -416,7 +416,7 @@ function CartaoDaFicha({ cartao, table, onFicha, onOcultar }: { cartao: Cartao; 
       data-cartao-na-cena={cartao.nome}
     >
       <button className="flex items-center gap-3 text-left" onClick={onFicha}>
-        <Avatar url={ficha?.imageUrl ?? token.imageUrl} name={cartao.nome} size={56} />
+        <Avatar url={ficha?.imageUrl ?? token.imageUrl} video={ficha && 'videoUrl' in ficha ? ficha.videoUrl : undefined} name={cartao.nome} size={56} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-base font-semibold text-white">{cartao.nome}</span>
           <span className="truncate text-xs text-orange-300/70">

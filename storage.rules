@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Arquivos da Mesa Ninja. Hoje só o vídeo do retrato do personagem
+// (lib/videoDoRetrato.ts): cada um envia na própria pasta (o uid do login),
+// só vídeo e só até 15 MB. A ficha guarda o link; quem decide se o vídeo
+// vale na ficha do jogador continua sendo o mestre (pedido de alteração).
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /mesas/{tableId}/retratos/{uid}/{arquivo} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null &&
+        request.auth.uid == uid &&
+        request.resource.size < 15 * 1024 * 1024 &&
+        request.resource.contentType.matches('video/.*');
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /{tudo=**} {
+      allow read, write: if false;
+    }
+  }
+}

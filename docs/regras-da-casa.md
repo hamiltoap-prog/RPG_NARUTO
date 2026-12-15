@@ -1141,6 +1141,42 @@ Abrindo a ficha de um jogador (aba Personagens), tudo o que o mestre muda vale n
 - **Atributos:** mudar a Constituição muda PV e chakra só pela diferença que ela faz; a CA é refeita com a armadura vestida.
 - **Dar item ou ryo com motivo, sem passar pela loja:** aba **Loja → Entregar direto (sem loja)**. O item entra igual ao comprado, e o ryo pode ser dado ou cobrado com o motivo no registro.
 
+## Escolher jutsu: busca e filtros
+
+Vale na criação da ficha, na ficha do jogador e na ficha aberta pelo mestre. Antes era um menu suspenso com a lista inteira. Agora o botão **+ Escolher jutsu** abre um painel com:
+
+- **Busca** por nome ou efeito, sem precisar de acento: "dragao agua" acha o Dragão de Água.
+- **Tipo:** Ninjutsu, Genjutsu, Taijutsu, Bukijutsu e Clã (Hijutsu), além de "★ da casa" quando a mesa tem jutsus próprios.
+- **Elemento** (no Ninjutsu): Fogo, Água, Vento, Terra, Relâmpago ou "sem elemento".
+- **Clã** (no tipo Clã), com o clã da ficha primeiro.
+- **Rank** de E a S.
+
+Detalhes da lista:
+
+- Cada filtro mostra quantos jutsus tem, e só aparece o que existe na lista de quem está escolhendo. Sem afinidade com Água, o filtro Água nem aparece.
+- Cada jutsu mostra rank, tipo, elemento, custo e o começo do efeito. Tocar abre a descrição inteira e o botão **Adicionar**.
+- Quem pode escolher o quê não mudou:
+  - o jogador vê só os elegíveis (rank do nível, Hijutsu do clã e afinidades), até o limite do nível;
+  - o mestre vê o catálogo inteiro, sem limite, também ao montar uma ficha nova.
+
+## Vídeo no retrato
+
+O retrato do personagem pode ser um vídeo curto, que toca em loop, sem som, no lugar da foto.
+
+- **Onde pôr:**
+  - na ficha, "pôr vídeo" embaixo do retrato;
+  - na criação, no passo Imagem e Resumo.
+- **Como pôr:** enviando o arquivo do aparelho (até 20 segundos e 15 MB) ou colando o link de um .mp4 ou .webm.
+- **Onde fica:** o arquivo vai para o armazenamento da mesa (Firebase Storage). Cada um só envia na própria pasta, e só vídeo.
+- **Aprovação:** no jogador vira **pedido ao mestre**, como a troca de foto. O mestre põe e tira direto.
+- **A foto continua valendo:**
+  - é a capa enquanto o vídeo carrega;
+  - volta se o vídeo falhar;
+  - é a imagem da peça no mapa, porque vídeo em cada peça pesaria a tela de jogo;
+  - quem pediu ao sistema para reduzir movimento vê só a foto.
+- **Onde o vídeo aparece:** na ficha, no grupo, na lista de personagens do mestre, na ficha flutuante e no controle.
+- **Formato:** prefira MP4 (H.264), que toca em todos os aparelhos, inclusive no iPhone.
+
 ## Itens: o jogador só usa
 
 O jogador não repõe item por conta própria: se pudesse, bastava clicar no + para ter pílulas infinitas.

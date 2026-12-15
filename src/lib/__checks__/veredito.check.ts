@@ -25,7 +25,11 @@ const r = executeRollIntent({ kind: 'check', description: 'Percepção', modifie
 ok(/PERCEBEU/.test(r.summary) && r.passou === true, 'rolagem com PR: ' + r.summary)
 const r2 = executeRollIntent({ kind: 'check', description: 'Teste de Força', modifier: -50, pr: 13 })
 ok(/NÃO CONSEGUIU/.test(r2.summary) && r2.passou === false, 'rolagem sem tipo usa Conseguiu: ' + r2.summary)
-ok(!/—/.test(executeRollIntent({ kind: 'check', description: 'Teste', modifier: 0 }).summary.replace(/1 natural|20 natural/, '')), 'sem PR, sem veredito na frase')
+// (O 1 e o 20 naturais também põem um travessão na frase: procura as palavras do veredito.)
+for (let i = 0; i < 200; i++) {
+  const semPr = executeRollIntent({ kind: 'check', description: 'Teste', modifier: 0 }).summary
+  ok(!/CONSEGUIU|precisava de/.test(semPr), 'sem PR, sem veredito na frase: ' + semPr)
+}
 
 // ---- Jutsus: quem rola
 const ler = (n: string) => readJutsu(findCatalogEntry(n)!)

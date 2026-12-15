@@ -3,6 +3,8 @@ import { Avatar, Badge, Button, Card, Input, SectionTitle, Select, TabChip, Text
 
 import { CLASSES } from '../data/classes'
 import { allJutsus } from '../lib/jutsuCatalog'
+import { SeletorDeJutsu } from '../components/SeletorDeJutsu'
+import { VideoDoRetrato } from '../components/VideoDoRetrato'
 import { effectiveElements, eligibleJutsus, jutsusKnownForLevel, maxRankForLevel } from '../lib/jutsuAccess'
 import { averageStartingWealth, calculateDerivedStats, totalAttributes } from '../lib/characterMath'
 import { ehLinkDoDrive, normalizeImageUrl } from '../lib/imageUrl'
@@ -100,8 +102,8 @@ export function CharacterCreate({
   /** Para as alternativas abertas ("1 arma simples"): o item escolhido em cada vaga. */
   const [itensDaCategoria, setItensDaCategoria] = useState<Record<string, string>>({})
   const [jutsus, setJutsus] = useState<Jutsu[]>([])
-  const [jutsuToAdd, setJutsuToAdd] = useState('')
   const [imageUrl, setImageUrl] = useState('')
+  const [videoUrl, setVideoUrl] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -244,12 +246,10 @@ export function CharacterCreate({
   const listaElegivel = eligibleJutsus({ clanId, elements: afinidades, maxRank })
   const limiteJutsus = jutsusKnownForLevel(charClass, level)
 
-  function addJutsu() {
-    const catalogMatch = listaElegivel.find((j) => j.name === jutsuToAdd)
-    if (!catalogMatch || jutsus.some((j) => j.name === catalogMatch.name)) return
-    if (limiteJutsus > 0 && jutsus.length >= limiteJutsus) return
+  function addJutsu(catalogMatch: JutsuCatalogEntry) {
+    if (jutsus.some((j) => j.name === catalogMatch.name)) return
+    if (!asGM && limiteJutsus > 0 && jutsus.length >= limiteJutsus) return
     setJutsus((prev) => [...prev, { id: newId(), name: catalogMatch.name, details: formatJutsuDetails(catalogMatch), chakraCost: catalogMatch.cost }])
-    setJutsuToAdd('')
   }
 
   function removeJutsu(id: string) {
@@ -302,6 +302,7 @@ export function CharacterCreate({
         proficiencies: [...clan.skillProficiencies],
         condition: 'Normal',
         imageUrl: normalizeImageUrl(imageUrl) ?? '',
+        ...(videoUrl ? { videoUrl } : {}),
         ryo: averageStartingWealth(charClass.startingWealth),
         notes: '',
         createdAt: now,
@@ -944,30 +945,15 @@ export function CharacterCreate({
               {j.details && <p className="mt-1 whitespace-pre-line text-xs text-orange-300/60">{j.details}</p>}
             </div>
           ))}
-          <div className="flex gap-2 rounded-lg border border-orange-900/30 bg-black/10 p-3">
-            <Select
-              value={jutsuToAdd}
-              onChange={(e) => setJutsuToAdd(e.target.value)}
-              disabled={limiteJutsus > 0 && jutsus.length >= limiteJutsus}
-            >
-              <option value="">
-                {limiteJutsus > 0 && jutsus.length >= limiteJutsus
-                  ? `Você já conhece os ${limiteJutsus} jutsus do 1º nível`
-                  : 'Selecione um jutsu elegível...'}
-              </option>
-              {listaElegivel
-                .filter((j) => !jutsus.some((added) => added.name === j.name))
-                .map((j) => (
-                  <option key={j.name} value={j.name}>
-                    {j.name} ({j.category}
-                    {j.cost ? ` · ${j.cost}` : ''})
-                  </option>
-                ))}
-            </Select>
-            <Button onClick={addJutsu} disabled={!jutsuToAdd || (limiteJutsus > 0 && jutsus.length >= limiteJutsus)} className="shrink-0">
-              Adicionar
-            </Button>
-          </div>
+          {/* O mestre montando a ficha vê o catálogo inteiro, sem limite — como na ficha pronta. */}
+          <SeletorDeJutsu
+            lista={asGM ? allJutsus() : listaElegivel}
+            jaTem={jutsus.map((j) => j.name)}
+            claDaFicha={clanId}
+            bloqueado={!asGM && limiteJutsus > 0 && jutsus.length >= limiteJutsus ? `Você já conhece os ${limiteJutsus} jutsus do ${level}º nível.` : undefined}
+            rotulo={asGM ? 'Escolher jutsu (catálogo completo)' : 'Escolher jutsu'}
+            onEscolher={addJutsu}
+          />
         </Card>
       )}
 
@@ -975,7 +961,7 @@ export function CharacterCreate({
         <Card className="flex flex-col gap-4 p-4">
           <SectionTitle>Imagem e Resumo</SectionTitle>
           <div className="flex items-center gap-3">
-            <Avatar url={imageUrl} name={characterName} size={64} />
+            <Avatar url={imageUrl} video={videoUrl || undefined} name={characterName} size={64} />
             <Input
               placeholder="Cole a URL de uma imagem (opcional)"
               value={imageUrl}
@@ -983,6 +969,10 @@ export function CharacterCreate({
               onBlur={() => setImageUrl(normalizeImageUrl(imageUrl) ?? '')}
             />
             {ehLinkDoDrive(imageUrl) && <AvisoDoDrive />}
+          </div>
+          <div className="flex flex-col gap-1">
+            <p className="text-xs text-orange-400/60">Vídeo no retrato (opcional): um trecho curto que fica em loop no lugar da foto.</p>
+            <VideoDoRetrato tableId={table.id} atual={videoUrl || undefined} onEscolher={setVideoUrl} />
           </div>
           <div className="grid gap-2 text-sm text-orange-200 sm:grid-cols-2">
             <p>
