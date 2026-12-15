@@ -83,6 +83,30 @@ export function vistaMaisProxima(vistas: TokenVistas | undefined, rotation: numb
 type ComArte = TokenArt & { imageUrl?: string; videoUrl?: string }
 
 /**
+ * A arte que vale para a peça de uma ficha temporária. O clone é a cara do
+ * original: usa a arte de AGORA do dono — retrato, PNG de peça e o vídeo do
+ * retrato. Antes o clone só levava as imagens copiadas na hora em que nasceu,
+ * e o vídeo ficava só na peça do original: dava para achar o original de
+ * longe. Invocação e marionete têm arte própria.
+ */
+export function arteDoTemporario<F extends ComArte & { kind?: string; ownerCharacterId?: string }>(
+  ficha: F,
+  fichas: readonly (ComArte & { id: string })[],
+): F & ComArte {
+  if (ficha.kind !== 'clone') return ficha
+  const dono = fichas.find((x) => x.id === ficha.ownerCharacterId)
+  if (!dono) return ficha
+  return {
+    ...ficha,
+    imageUrl: dono.imageUrl || ficha.imageUrl,
+    videoUrl: dono.videoUrl,
+    tokenUrl: dono.tokenUrl,
+    tokenMode: dono.tokenMode,
+    tokenVistas: dono.tokenVistas,
+  }
+}
+
+/**
  * Decide a arte da peça: o PNG quando o mestre ligou e ele existe; senão o
  * retrato da ficha; e, para peça solta (cenário, armadilha, um capanga sem
  * ficha), o link que foi digitado na própria peça.

@@ -66,6 +66,10 @@ Naruto 1, 2, 3...". Para **todo o resto da mesa**, o clone é o Naruto:
 - no **registro da mesa** e na animação dos dados, "Clone de Naruto 2 atinge
   Sakura" aparece como "Naruto atinge Sakura".
 
+A peça do clone usa sempre a arte **de agora** do original — retrato, PNG de
+peça e o **vídeo do retrato**: se o original tem vídeo, os clones também
+tocam o vídeo (para todo mundo, dono e mestre inclusive).
+
 Quando o clone é atingido, ele some — é aí que a mesa descobre, como no
 anime. Invocação e marionete não se disfarçam: são bichos e bonecos.
 

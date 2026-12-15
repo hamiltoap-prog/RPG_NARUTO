@@ -19,7 +19,7 @@ import { useAuthUid } from '../hooks/useAuth'
 import { drawFog, emptyFog, fogRows, isRevealed, paintFog, remapFog, resampleFog, setAll } from '../lib/fog'
 import { newId } from '../lib/id'
 import { condicoesDe, efeitoDaCondicao, selo } from '../lib/conditions'
-import { arteDaMarionete, arteDaPeca, modoDaPeca, podeUsarPng } from '../lib/tokenArt'
+import { arteDaMarionete, arteDaPeca, arteDoTemporario, modoDaPeca, podeUsarPng } from '../lib/tokenArt'
 import { EnxameAtras, EnxameNaFrente } from '../components/Enxame'
 import { quadradosDoTamanho } from '../lib/summon'
 import { useTableJutsus } from '../hooks/useTableJutsus'
@@ -836,7 +836,7 @@ export function ScenePage() {
     if (t.refType === 'npc') return npcs.find((n) => n.id === t.refId)
     if (t.refType === 'companion') {
       const c = companions.find((x) => x.id === t.refId)
-      return c && arteDaMarionete(c, forjadas.find((i) => i.id === c.puppetItemId)?.puppet)
+      return c && arteDoTemporario(arteDaMarionete(c, forjadas.find((i) => i.id === c.puppetItemId)?.puppet), characters)
     }
     return undefined
   }

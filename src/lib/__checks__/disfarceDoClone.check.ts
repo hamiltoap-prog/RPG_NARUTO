@@ -1,3 +1,4 @@
+import { arteDaPeca, arteDoTemporario } from '../tokenArt'
 import { cloneDisfarcado, disfarcarTexto, embaralhar, misturarPosicoes, nomeDoTemporario, ordenarAlvos } from '../disfarceDoClone'
 
 const ok = (c: boolean, m: string) => {
@@ -86,5 +87,14 @@ ok(doNaruto.some((a) => a.name === 'Clone de Naruto 1'), 'Naruto vê os próprio
 ok(nomeDoTemporario(copia('x', 2), fichas, { mestre: true }) === 'Clone de Naruto 2 (de Naruto)', 'o mestre vê quem é clone')
 const invocacao = { kind: 'summon', ownerCharacterId: 'naruto', ownerName: 'Naruto', name: 'Gamakichi' }
 ok(nomeDoTemporario(invocacao, fichas, { mestre: false, personagemId: 'sakura' }) === 'Gamakichi', 'invocação segue com o próprio nome')
+
+// ---- Arte do clone: a do dono de agora, com o vídeo
+const donoComVideo = { id: 'naruto', imageUrl: 'foto.jpg', videoUrl: 'loop.mp4' }
+const cloneVelho = { kind: 'clone', ownerCharacterId: 'naruto', imageUrl: 'antiga.jpg' }
+const arteClone = arteDoTemporario(cloneVelho, [donoComVideo])
+ok(arteClone.videoUrl === 'loop.mp4' && arteClone.imageUrl === 'foto.jpg', 'clone leva o vídeo e a foto atuais do dono')
+ok(arteDaPeca(arteClone).video === 'loop.mp4', 'a peça do clone toca o vídeo')
+const bicho = { kind: 'summon', ownerCharacterId: 'naruto', imageUrl: 'sapo.jpg' }
+ok(arteDoTemporario(bicho, [donoComVideo]).imageUrl === 'sapo.jpg' && !arteDaPeca(arteDoTemporario(bicho, [donoComVideo])).video, 'invocação fica com a arte dela')
 
 console.log('disfarceDoClone: tudo ok')
