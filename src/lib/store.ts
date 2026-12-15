@@ -1501,6 +1501,12 @@ export function listenPendingJutsuCasts(tableId: string, cb: (casts: JutsuCast[]
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as JutsuCast)), defaultOnError('jutsus lançados'))
 }
 
+/** Os últimos jutsus que saíram (para o efeito na tela de jogo de todo mundo). */
+export function listenJutsusQueSairam(tableId: string, cb: (casts: JutsuCast[]) => void) {
+  const q = query(jutsuCastsCol(tableId), orderBy('resolvedAt', 'desc'), limit(8))
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as JutsuCast)), defaultOnError('efeitos dos jutsus'))
+}
+
 export function listenMyJutsuCasts(tableId: string, casterId: string, cb: (casts: JutsuCast[]) => void) {
   const q = query(jutsuCastsCol(tableId), where('casterId', '==', casterId), orderBy('createdAt', 'desc'), limit(5))
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as JutsuCast)), defaultOnError('meus jutsus'))
@@ -1600,7 +1606,8 @@ export async function applyJutsuCast(
     }
   }
 
-  batch.update(doc(jutsuCastsCol(tableId), cast.id), { status: 'resolved', resultSummary })
+  // `resolvedAt`: a tela de jogo toca o efeito do jutsu quando ele sai de fato.
+  batch.update(doc(jutsuCastsCol(tableId), cast.id), { status: 'resolved', resultSummary, resolvedAt: Date.now() })
   await batch.commit()
 }
 

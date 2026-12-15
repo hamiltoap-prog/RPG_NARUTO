@@ -981,3 +981,26 @@ input[type='range'] {
     zoom: 1.15;
   }
 }
+
+/* Efeito do jutsu: tira de 9 quadros (public/efeitos), do surgimento à
+   dispersão, embaixo da peça de quem lança. */
+.efeito-jutsu {
+  background-size: 900% 100%;
+  background-repeat: no-repeat;
+  animation: efeito-quadros 1000ms steps(9, jump-none) forwards;
+}
+@keyframes efeito-quadros {
+  from { background-position: 0% 0; }
+  to { background-position: 100% 0; }
+}
+/* Clone surgindo: a peça aparece no meio da fumaça, não antes dela. */
+.peca-surgindo {
+  animation: peca-surge 1000ms ease-out both;
+}
+@keyframes peca-surge {
+  0%, 38% { opacity: 0; }
+  58%, 100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .efeito-jutsu, .peca-surgindo { animation: none; }
+}

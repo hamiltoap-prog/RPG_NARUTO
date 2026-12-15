@@ -1466,3 +1466,28 @@ apagando. Agora o próprio banco recusa apagar uma ficha de encontro caída, a m
 que ela traga a marca `tirar`. O app atual grava essa marca um instante antes de
 apagar (no ✕ da peça, ao dispensar o encontro, ao remover pela aba NPCs ou ao apagar
 a mesa). Uma versão antiga não grava a marca, então não consegue apagar.
+
+## Efeitos dos jutsus no mapa
+
+Quando um jutsu sai (lançado e liberado), aparece uma animação circular, em área,
+embaixo da peça de quem lançou. Todo mundo que está com o mapa aberto vê. As
+animações ficam em `public/efeitos/` (tiras de 9 quadros), e a escolha do efeito
+fica em `src/lib/efeitosDosJutsus.ts`:
+
+| Jutsu | Efeito |
+| --- | --- |
+| Estilo Água / Fogo / Vento / Terra / Relâmpago (e Magnetismo → Terra) | o elemento |
+| Jutsu de clã e Ninjutsu cujo nome diz o elemento (Bola de Chamas Uchiha → Fogo, Grito Trovejante → Raio) | o elemento |
+| Ninjutsu comum, Genjutsu, Fuinjutsu, médicos, clone, substituição, invocação | fumaça |
+| Taijutsu e Bukijutsu | vento (o deslocamento de ar do golpe) |
+| Ataque com arma, sem jutsu | nenhum |
+
+Exceções: o Deus Voador do Trovão (Hiraishin) e o Raio de Enfermidade não são de
+relâmpago e ficam com fumaça.
+
+**Clones:** quando a peça de um clone ou de uma invocação entra no mapa, primeiro
+aparece a fumaça, e a peça surge no meio dela.
+
+O que já tinha acontecido antes de a tela abrir não toca de novo, e recarregar a
+página também não repete nada. Quem deixa o aparelho com "reduzir movimento" ligado
+não vê as animações, e o clone aparece direto.

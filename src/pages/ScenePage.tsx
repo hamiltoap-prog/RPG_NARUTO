@@ -103,6 +103,8 @@ import {
   updateTable,
 } from '../lib/store'
 import { CENA_AVULSA, chaveDaCena, encontrosDaCena, pecasDoRetrato } from '../lib/cenasDosEncontros'
+import { urlDoEfeito } from '../lib/efeitosDosJutsus'
+import { useEfeitosDosJutsus } from '../hooks/useEfeitosDosJutsus'
 import { DEFAULT_STAGE_ASPECT, PING_LIFETIME_MS } from '../types'
 import type {
   Character,
@@ -249,6 +251,9 @@ export function ScenePage() {
   }, [tableId, recompor])
 
   useTableJutsus(tableId)
+  // Efeito do jutsu embaixo da peça de quem lança; fumaça quando um clone
+  // entra no mapa (a peça surge no meio dela).
+  const efeitos = useEfeitosDosJutsus(tableId, sceneState ? sceneState.tokens ?? [] : null)
 
   useTribosDaMesa(tableId)
   useEffect(() => listenCharacters(tableId, setCharacters), [tableId])
@@ -1346,7 +1351,29 @@ export function ScenePage() {
               />
             )}
 
-            {/* 3. Peças */}
+            {/* 3. Efeitos dos jutsus: embaixo das peças, em área */}
+            {efeitos.tocando.map((fx) => {
+              const t = fx.tokenId
+                ? visibleTokens.find((x) => x.id === fx.tokenId)
+                : visibleTokens.find((x) => `${x.refType}:${x.refId}` === fx.ref)
+              if (!t) return null
+              return (
+                <div
+                  key={fx.id}
+                  className="efeito-jutsu pointer-events-none absolute z-[3] aspect-square -translate-x-1/2 -translate-y-1/2"
+                  style={{
+                    left: `${t.x * 100}%`,
+                    top: `${t.y * 100}%`,
+                    width: `${tokenWidth(t, columns) * 2.6 * 100}%`,
+                    backgroundImage: `url(${urlDoEfeito(fx.efeito)})`,
+                  }}
+                  data-efeito={fx.efeito}
+                  data-efeito-de={rotuloDe(t)}
+                />
+              )
+            })}
+
+            {/* 4. Peças */}
             {visibleTokens.map((t) => {
               const width = tokenWidth(t, columns)
               // Clone de outro jogador: para quem olha, é o original — sem
@@ -1391,7 +1418,7 @@ export function ScenePage() {
                     clicavelNoCombate ? 'cursor-pointer' : canDrag(t) ? 'cursor-grab active:cursor-grabbing' : ''
                   } ${
                     t.oculta ? 'opacity-45' : ''
-                  }`}
+                  } ${efeitos.surgindo.has(t.id) ? 'peca-surgindo' : ''}`}
                   style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, width: `${width * 100}%` }}
                   title={rotuloDe(t)}
                   data-peca={rotuloDe(t)}
@@ -1535,13 +1562,13 @@ export function ScenePage() {
               )
             })}
 
-            {/* 4. Tom do céu (dia/noite) */}
+            {/* 5. Tom do céu (dia/noite) */}
             <div
               className="pointer-events-none absolute inset-0 z-[4] transition-colors duration-[2000ms]"
               style={{ backgroundColor: timeOfDay === 'night' ? 'rgba(6,10,28,0.42)' : 'rgba(255,170,90,0.10)' }}
             />
 
-            {/* 5. Escuridão do local + brilho das tochas */}
+            {/* 6. Escuridão do local + brilho das tochas */}
             <div
               className="pointer-events-none absolute inset-0 z-[5] transition-opacity duration-[1200ms]"
               style={{ backgroundImage: darknessBackground, opacity: locationLit ? 0 : 1 }}
@@ -1553,10 +1580,10 @@ export function ScenePage() {
               />
             )}
 
-            {/* 6. Névoa de guerra */}
+            {/* 7. Névoa de guerra */}
             {fog?.enabled && <canvas ref={fogCanvasRef} className="pointer-events-none absolute inset-0 z-[6] h-full w-full" />}
 
-            {/* 7. Marcações e régua */}
+            {/* 8. Marcações e régua */}
             {livePings.map((p) => (
               <div
                 key={p.id}

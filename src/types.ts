@@ -1407,6 +1407,8 @@ export interface JutsuCast {
   createdAt: number
   resolvedBy?: string
   resultSummary?: string
+  /** Quando o jutsu saiu de fato (o efeito na tela de jogo toca a partir daqui). */
+  resolvedAt?: number
   deniedReason?: string
 }
 
