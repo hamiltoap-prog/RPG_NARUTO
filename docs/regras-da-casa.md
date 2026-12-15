@@ -54,6 +54,30 @@ separada da do dono:
   peça dela vai no retrato da cena guardada, e volta quando a cena é aberta
   (se a marionete ainda estiver em campo; se saiu, a peça some sozinha).
 
+**Só quem fez o clone (e o mestre) sabe qual é o clone.** Para o dono e para
+o mestre, a peça do clone tem a **borda tracejada** e o nome "Clone de
+Naruto 1, 2, 3...". Para **todo o resto da mesa**, o clone é o Naruto:
+
+- a peça tem o **nome do original**, a arte dele, **a barra de PV dele** e as
+  condições dele — e **sem tracejado**. Quatro Narutos iguais no mapa;
+- na **lista de alvos**, os clones aparecem como "Naruto" — três ou quatro
+  "Naruto" na lista, em ordem alfabética, e a posição não entrega qual é o de
+  verdade. Os números que aparecem ao escolher (CA, PR, PV) são os do original;
+- no **registro da mesa** e na animação dos dados, "Clone de Naruto 2 atinge
+  Sakura" aparece como "Naruto atinge Sakura".
+
+Quando o clone é atingido, ele some — é aí que a mesa descobre, como no
+anime. Invocação e marionete não se disfarçam: são bichos e bonecos.
+
+**Os clones entram misturados.** Ao lançar o jutsu, o original e os clones
+são **sorteados** nas casas em volta: o original também pode trocar de lugar,
+e o sorteio nunca deixa os clones numa fileira. Antes eles nasciam em fila,
+com o original parado no meio — bastava olhar para saber quem era quem.
+
+O disfarce é da tela: a peça continua marcada como clone no banco (é assim
+que o app sabe desfazê-la). Um jogador que abra o console do navegador para
+fuçar consegue descobrir — a mesa não conta, mas não é cofre.
+
 ---
 
 ## Quem pode ser alvo
@@ -77,6 +101,7 @@ que o grupo ainda não encontrou não aparece nela, nem como nome. Quando a
 lista sai vazia, a tela explica por quê em vez de só ficar curta.
 
 Marionete quebrada nunca entra na lista, e ninguém é alvo de si mesmo.
+Clone de outro jogador aparece com o **nome do original** (ver acima).
 Clone, invocação e marionete aparecem **só pelo nome** para o jogador:
 "Karasu (de Kankuro)" entregaria um dono que está escondido. O mesmo vale
 para a ordem de combate e para o registro da mesa — o dono só aparece, em

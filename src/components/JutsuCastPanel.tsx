@@ -31,6 +31,7 @@ import {
 import { clanElements, elementAdvantage, jutsuElement } from '../lib/jutsuAccess'
 import { ATTRIBUTE_LABELS } from '../types'
 import { refsNaCena } from '../lib/adversarios'
+import { cloneDisfarcado, nomeDoTemporario, ordenarAlvos } from '../lib/disfarceDoClone'
 import type { AttributeKey, Character, Clan, Companion, GameTable, JutsuCast, NPC, Scene } from '../types'
 
 /** Tudo que pode ser alvo ou agir: ficha, NPC e ficha temporária. */
@@ -67,22 +68,28 @@ export function acharAlvo(ref: string | undefined, mesa: MesaViva) {
  * Marionete quebrada nunca entra, e ninguém é alvo de si mesmo. Para o
  * jogador, clone, invocação e marionete aparecem só pelo nome: "(de Fulano)"
  * entregaria o dono escondido.
+ *
+ * Clone de outro jogador aparece com o nome do original (ver
+ * lib/disfarceDoClone): três "Naruto" na lista, e nada diz qual é o de
+ * verdade — nem a ordem, que é a alfabética, com os iguais embaralhados pela
+ * id. `quemAge` é a ficha do jogador que escolhe (a dele, ou a do dono do
+ * clone que age): os clones dele mesmo continuam com o nome de clone.
  */
 export function alvosDaMesa(
   mesa: MesaViva,
   semRef: string | undefined,
   asGM: boolean,
-  contexto?: { table?: GameTable | null; scene?: Scene | null },
+  contexto?: { table?: GameTable | null; scene?: Scene | null; quemAge?: string },
 ) {
   const naCena = refsNaCena(contexto?.scene, asGM)
   if (naCena.size === 0) return []
-  return [
+  const quem = { mestre: asGM, personagemId: contexto?.quemAge }
+  const lista = [
     ...mesa.characters.map((c) => ({ ref: `character:${c.id}`, name: c.name })),
     ...mesa.npcs.map((n) => ({ ref: `npc:${n.id}`, name: n.name })),
-    ...mesa.companions
-      .filter((c) => c.status !== 'broken')
-      .map((c) => ({ ref: `companion:${c.id}`, name: asGM ? `${c.name} (de ${c.ownerName})` : c.name })),
+    ...mesa.companions.filter((c) => c.status !== 'broken').map((c) => ({ ref: `companion:${c.id}`, name: nomeDoTemporario(c, mesa.characters, quem) })),
   ].filter((a) => a.ref !== semRef && naCena.has(a.ref))
+  return asGM ? lista : ordenarAlvos(lista)
 }
 
 /** Por que a lista de alvos está curta — a pessoa merece saber. */
@@ -200,9 +207,15 @@ export function JutsuCastCard({
   /** Jutsu que cura em vez de ferir: o app diz o dado, mas não mexe em PV. */
   const cura = lidoDoJutsu?.healing
 
-  const alvos = alvosDaMesa(mesa, `character:${character.id}`, asGM, { table, scene })
+  const alvos = alvosDaMesa(mesa, `character:${character.id}`, asGM, { table, scene, quemAge: character.id })
   const motivoAlvos = motivoDaListaDeAlvos(asGM, table, scene)
   const alvo = acharAlvo(alvoRef, mesa)
+  // Clone de outro jogador: os números que aparecem são os do original —
+  // "PV 1/1" entregaria a cópia (ver lib/disfarceDoClone).
+  const alvoVisto =
+    alvo && 'kind' in alvo && cloneDisfarcado(alvo, { mestre: asGM, personagemId: character.id })
+      ? (mesa.characters.find((x) => x.id === alvo.ownerCharacterId) ?? alvo)
+      : alvo
 
   // Vantagem Elemental (05-combate.md): ciclo Fogo > Vento > Raio > Terra >
   // Água > Fogo — quem usa o elemento superior ataca com Vantagem. O app só
@@ -408,9 +421,9 @@ export function JutsuCastCard({
             alvoPrincipal={alvoRef}
           />
 
-          {alvo && (
-            <p className="text-xs text-orange-400/60">
-              {alvo.name}: CA {alvo.armorClass} · PR {alvo.resistancePoints} · PV {alvo.hp.current}/{alvo.hp.max}
+          {alvoVisto && (
+            <p className="text-xs text-orange-400/60" data-alvo-resumo>
+              {alvoVisto.name}: CA {alvoVisto.armorClass} · PR {alvoVisto.resistancePoints} · PV {alvoVisto.hp.current}/{alvoVisto.hp.max}
             </p>
           )}
           {cura && (

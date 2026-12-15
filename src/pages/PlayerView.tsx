@@ -319,7 +319,7 @@ export function PlayerView({
         <PartyPanel characters={allCharacters} currentCharacterId={asGM ? undefined : character.id} clans={customClans} />
         {adversarios.length > 0 && <AdversariesPanel npcs={adversarios} />}
         {missions.length > 0 && <MissionBoard tableId={table.id} missions={missions} asGM={false} />}
-        <LogFeed tableId={table.id} soDados={!asGM} />
+        <LogFeed tableId={table.id} soDados={!asGM} quem={{ mestre: asGM, personagemId: character.id, personagemNome: character.name }} />
       </div>
 
       <AbasDaFicha aba={aba} onTrocar={trocarAba} />

@@ -575,7 +575,7 @@ function FichaEmCampo({
     setExtras([])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [acaoId, companion.id])
-  const alvos = alvosDaMesa(mesa, `companion:${companion.id}`, asGM, { table, scene })
+  const alvos = alvosDaMesa(mesa, `companion:${companion.id}`, asGM, { table, scene, quemAge: companion.ownerCharacterId })
   const motivoAlvos = motivoDaListaDeAlvos(asGM, table, scene)
   const volta = refundOnDismiss(companion)
 

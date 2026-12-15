@@ -56,6 +56,7 @@ import { ResolvedorDeChamadas } from '../components/chamadas/ResolvedorDeChamada
 import { ChamadasDoJogador } from '../components/chamadas/ChamadasDoJogador'
 import { getStoredName } from '../lib/localMemory'
 import { meuPersonagem } from '../lib/meuPersonagem'
+import { cloneDisfarcado } from '../lib/disfarceDoClone'
 import { useVoz } from '../components/voz/VozProvider'
 import type { Ficha } from '../lib/conditions'
 import {
@@ -840,10 +841,22 @@ export function ScenePage() {
     return undefined
   }
 
+  /**
+   * Clone visto por quem não o fez: a peça se passa pelo original (ver
+   * lib/disfarceDoClone). Devolve a ficha do original — nome, arte, PV e
+   * condições dele — ou nada, quando quem olha pode saber a verdade.
+   */
+  function disfarceDe(t: SceneToken): Ficha | undefined {
+    if (t.refType !== 'companion') return undefined
+    const c = companions.find((x) => x.id === t.refId)
+    if (!c || !cloneDisfarcado(c, { mestre: isGM, personagemId: myCharacter?.id })) return undefined
+    return characters.find((x) => x.id === c.ownerCharacterId) ?? { ...c, name: c.ownerName }
+  }
+
   /** A peça guarda o nome de quando foi criada; se a ficha foi renomeada
    * depois, quem manda é o nome de agora. */
   function rotuloDe(t: SceneToken) {
-    return fichaDaPeca(t)?.name ?? t.label
+    return disfarceDe(t)?.name ?? fichaDaPeca(t)?.name ?? t.label
   }
 
   /**
@@ -933,7 +946,7 @@ export function ScenePage() {
 
   return (
     <div className="flex h-screen flex-col">
-      <DiceOverlay tableId={tableId} />
+      <DiceOverlay tableId={tableId} quem={{ mestre: isGM, personagemId: myCharacter?.id, personagemNome: myCharacter?.name }} />
       {/* "O mestre manda rolar": o mestre resolve, o jogador vê o pedido. */}
       {isGM ? <ResolvedorDeChamadas tableId={tableId} nomeDoMestre={table.gmName} /> : <ChamadasDoJogador tableId={tableId} uid={uid} />}
       <PainelDaCall />
@@ -1329,7 +1342,11 @@ export function ScenePage() {
             {/* 3. Peças */}
             {visibleTokens.map((t) => {
               const width = tokenWidth(t, columns)
-              const ref = fichaDaPeca(t)
+              // Clone de outro jogador: para quem olha, é o original — sem
+              // tracejado, com a arte, o PV e as condições dele.
+              const disfarce = disfarceDe(t)
+              const ref = disfarce ?? fichaDaPeca(t)
+              const tracejada = Boolean(t.temporary) && !disfarce
               const hp = ref?.hp
               const combatRef = t.refType && t.refId ? `${t.refType}:${t.refId}` : undefined
               const isActive = Boolean(activeCombatant && combatRef && activeCombatant === combatRef)
@@ -1361,6 +1378,7 @@ export function ScenePage() {
                   style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, width: `${width * 100}%` }}
                   title={rotuloDe(t)}
                   data-peca={rotuloDe(t)}
+                  data-peca-tracejada={tracejada || undefined}
                   data-falando={falandoAgora ? 'sim' : undefined}
                   data-peca-enxame={enxame || undefined}
                   data-escolhido-combate={escolhidoNoCombate ? 'sim' : undefined}
@@ -1393,7 +1411,7 @@ export function ScenePage() {
                         src={arte.url}
                         alt={rotuloDe(t)}
                         draggable={false}
-                        className={`h-full w-full object-contain ${t.temporary ? 'opacity-80' : ''}`}
+                        className={`h-full w-full object-contain ${tracejada ? 'opacity-80' : ''}`}
                         style={{
                           filter: 'drop-shadow(0 3px 5px rgba(0,0,0,0.85))',
                           transform: arte.giro ? `rotate(${arte.giro}deg)` : undefined,
@@ -1405,8 +1423,8 @@ export function ScenePage() {
                       className={`relative aspect-square overflow-hidden rounded-full ${
                         // Clone e invocação usam borda tracejada: no meio de uma
                         // luta com quatro clones iguais, é o que diz de longe
-                        // qual peça é o original.
-                        t.temporary ? 'border-2 border-dashed' : 'border-2'
+                        // qual peça é o original — para o dono e o mestre só.
+                        tracejada ? 'border-2 border-dashed' : 'border-2'
                       } ${isActive ? 'animate-ember border-[color:var(--orange)]' : 'border-[#ffffff]/70'} ${
                         t.kind === 'boss' || naLuta?.boss ? 'ring-2 ring-red-500/80' : ''
                       }`}

@@ -93,7 +93,7 @@ export function TableRoute() {
   // A call de voz segue ligada nas fichas: aqui só um lembrete com mutar e sair.
   const diceOverlay = (
     <>
-      <DiceOverlay tableId={table.id} />
+      <DiceOverlay tableId={table.id} quem={{ mestre: isGM, personagemId: myCharacter?.id, personagemNome: myCharacter?.name }} />
       <IndicadorDaCall />
       {isGM ? (
         <ResolvedorDeChamadas tableId={table.id} nomeDoMestre={table.gmName} />

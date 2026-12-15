@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { listenLog } from '../lib/store'
+import { disfarcarTexto, type QuemOlha } from '../lib/disfarceDoClone'
 import type { LogEntry } from '../types'
 import { DieFace } from './DieFace'
 
@@ -16,8 +17,11 @@ interface ShownRoll {
  * Mostra a animação de dados para todo mundo na mesa sempre que uma rolagem
  * nova chega pelo Firestore. Rolagens que já estavam no registro antes de
  * abrir a tela são ignoradas — ninguém quer ver o passado rolando de novo.
+ *
+ * `quem` é quem olha: para quem não fez o clone (nem é o mestre), "Clone de
+ * Fulano 2" aparece como "Fulano" (ver lib/disfarceDoClone).
  */
-export function DiceOverlay({ tableId }: { tableId: string }) {
+export function DiceOverlay({ tableId, quem = { mestre: false } }: { tableId: string; quem?: QuemOlha }) {
   const [current, setCurrent] = useState<ShownRoll | null>(null)
   const [rolling, setRolling] = useState(true)
   const [tick, setTick] = useState(0)
@@ -72,7 +76,7 @@ export function DiceOverlay({ tableId }: { tableId: string }) {
     <div className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4">
       <div className="plaque animate-roll-in pointer-events-auto flex max-w-md flex-col items-center gap-2 rounded-sm px-5 py-4 backdrop-blur">
         <p className="font-display text-xs uppercase tracking-[0.18em] text-[color:var(--orange)]">
-          {current.actorName} · {current.label}
+          {disfarcarTexto(current.actorName, quem)} · {current.label}
         </p>
         <div className="flex max-w-[22rem] flex-wrap justify-center gap-2">
           {current.dice.map((d, i) => (
@@ -88,7 +92,7 @@ export function DiceOverlay({ tableId }: { tableId: string }) {
             />
           ))}
         </div>
-        {!rolling && <p className="text-center text-sm text-orange-100">{current.summary}</p>}
+        {!rolling && <p className="text-center text-sm text-orange-100">{disfarcarTexto(current.summary, quem)}</p>}
         <button
           onClick={() => setCurrent(queue.current.shift() ?? null)}
           className="text-[10px] uppercase tracking-wide text-orange-400/60 transition hover:text-orange-200"

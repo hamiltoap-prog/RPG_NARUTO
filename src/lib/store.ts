@@ -72,6 +72,7 @@ import type {
 import { spendWeapon } from './equipment'
 import { newId, newTableCode } from './id'
 import { gridColumns, spotsAround, stageAspect, tokenSquares, vagaParaPecaGrande } from './sceneGeometry'
+import { misturarPosicoes } from './disfarceDoClone'
 import type { PecaNoChao } from './sceneGeometry'
 import { quadradosDoTamanho } from './summon'
 import type { TriboDaCasa } from './tribosDaMesa'
@@ -721,6 +722,7 @@ export async function addCompanionTokens(
   // uma marionete criada fora da cena simplesmente não virava peça nenhuma, e
   // o jeito de pôr ela no mapa era não existir.
   const vagas: { x: number; y: number }[] = companions.map(() => ({ x: 0.5, y: 0.5 }))
+  let donoMudaPara: { x: number; y: number } | undefined
   if (dono) {
     // Primeiro as grandes, encostadas no dono sem cobrir ninguém...
     const ocupadas: PecaNoChao[] = noChao.map((t) => ({ x: t.x, y: t.y, squares: tokenSquares(t, colunas) }))
@@ -742,10 +744,25 @@ export async function addCompanionTokens(
       return lista
     })
     const pequenas = tamanhos.map((q, i) => (q <= 1 ? i : -1)).filter((i) => i >= 0)
-    const livres = spotsAround({ x: dono.x, y: dono.y }, pequenas.length, casas, colunas, aspecto)
-    pequenas.forEach((i, k) => {
-      if (livres[k]) vagas[i] = livres[k]
-    })
+    const origem = { x: dono.x, y: dono.y }
+    // Clones entram misturados: o original e as cópias trocam de lugar ao
+    // acaso, em casas sorteadas à volta — nada de fileira com o original
+    // parado no meio, que entregava quem é quem (ver lib/disfarceDoClone).
+    const misturar = companions.every((c) => c.kind === 'clone') && tokenSquares(dono, colunas) <= 1
+    const livres = spotsAround(origem, misturar ? Math.max(pequenas.length, 8) : pequenas.length, casas, colunas, aspecto)
+    if (misturar) {
+      // Mapa cheio: spotsAround completa a lista com a própria origem.
+      const vagasDeVerdade = livres.filter((p) => p !== origem)
+      const mistura = misturarPosicoes(origem, vagasDeVerdade, pequenas.length)
+      pequenas.forEach((i, k) => {
+        vagas[i] = mistura.clones[k] ?? origem
+      })
+      donoMudaPara = mistura.original
+    } else {
+      pequenas.forEach((i, k) => {
+        if (livres[k]) vagas[i] = livres[k]
+      })
+    }
   }
 
   const novas: SceneToken[] = companions.map((c, i) => ({
@@ -767,7 +784,8 @@ export async function addCompanionTokens(
     // por conta própria.
     oculta: dono?.oculta || undefined,
   }))
-  await gravarPecasDaCena(tableId, [...tokens, ...novas])
+  const antigas = donoMudaPara ? tokens.map((t) => (t.id === dono!.id ? { ...t, x: donoMudaPara!.x, y: donoMudaPara!.y } : t)) : tokens
+  await gravarPecasDaCena(tableId, [...antigas, ...novas])
   return dono ? novas.length : 0
 }
 

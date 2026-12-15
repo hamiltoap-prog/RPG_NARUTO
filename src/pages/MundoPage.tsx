@@ -94,7 +94,7 @@ export function MundoPage() {
 
   return (
     <div className="flex h-screen flex-col bg-[color:var(--surface-board)]">
-      <DiceOverlay tableId={tableId} />
+      <DiceOverlay tableId={tableId} quem={{ mestre: ehMestre }} />
       <IndicadorDaCall />
       {ehMestre ? <ResolvedorDeChamadas tableId={tableId} nomeDoMestre={table.gmName} /> : <ChamadasDoJogador tableId={tableId} uid={uid} />}
       {!ehMestre && <BingoBook tableId={tableId} uid={uid} personagem={undefined} />}

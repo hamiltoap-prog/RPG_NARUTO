@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Card, SectionTitle } from './ui'
 import { listenLog } from '../lib/store'
+import { disfarcarTexto, type QuemOlha } from '../lib/disfarceDoClone'
 import type { LogEntry } from '../types'
 
 const kindColor: Record<LogEntry['kind'], string> = {
@@ -15,8 +16,21 @@ const kindColor: Record<LogEntry['kind'], string> = {
 /**
  * O registro da mesa. Para o jogador (`soDados`), só as rolagens de dados:
  * compras, pedidos, aprovações e presentes ficam só com o mestre.
+ *
+ * `quem` é quem lê: clone de outro jogador aparece com o nome do original
+ * (ver lib/disfarceDoClone). Sem `quem`, é o mestre lendo.
  */
-export function LogFeed({ tableId, compact = false, soDados = false }: { tableId: string; compact?: boolean; soDados?: boolean }) {
+export function LogFeed({
+  tableId,
+  compact = false,
+  soDados = false,
+  quem = { mestre: true },
+}: {
+  tableId: string
+  compact?: boolean
+  soDados?: boolean
+  quem?: QuemOlha
+}) {
   const [entries, setEntries] = useState<LogEntry[]>([])
 
   useEffect(() => listenLog(tableId, setEntries, 150, soDados), [tableId, soDados])
@@ -31,8 +45,8 @@ export function LogFeed({ tableId, compact = false, soDados = false }: { tableId
         {entries.map((e) => (
           <div key={e.id} data-registro={e.kind} className="animate-roll-in rounded-lg border border-orange-900/20 bg-black/20 px-2.5 py-1.5 text-xs">
             <span className="text-orange-400/60">{new Date(e.ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>{' '}
-            <span className="font-semibold text-orange-100">{e.actorName}</span>{' '}
-            <span className={kindColor[e.kind]}>{e.summary}</span>
+            <span className="font-semibold text-orange-100">{disfarcarTexto(e.actorName, quem)}</span>{' '}
+            <span className={kindColor[e.kind]}>{disfarcarTexto(e.summary, quem)}</span>
           </div>
         ))}
       </div>
