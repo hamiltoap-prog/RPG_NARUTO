@@ -853,6 +853,13 @@ export function ScenePage() {
     return characters.find((x) => x.id === c.ownerCharacterId) ?? { ...c, name: c.ownerName }
   }
 
+  /** A ficha do original, quando a peça é de um clone. */
+  function donoDoClone(t: SceneToken): string | undefined {
+    if (t.refType !== 'companion') return undefined
+    const c = companions.find((x) => x.id === t.refId)
+    return c?.kind === 'clone' ? c.ownerCharacterId : undefined
+  }
+
   /** A peça guarda o nome de quando foi criada; se a ficha foi renomeada
    * depois, quem manda é o nome de agora. */
   function rotuloDe(t: SceneToken) {
@@ -1361,7 +1368,10 @@ export function ScenePage() {
               // Enxame (insetos invocados): nuvem e pontinhos em volta da peça.
               const enxame = Boolean(ref && 'enxame' in ref && ref.enxame)
               // Call de voz: a peça de quem está falando ganha um anel que pulsa.
-              const falandoAgora = t.refType === 'character' && Boolean(t.refId && voz.personagensFalando.has(t.refId))
+              // Os clones pulsam junto com o original — se só ele brilhasse,
+              // bastava alguém falar para a mesa achar quem é o de verdade.
+              const quemFala = t.refType === 'character' ? t.refId : donoDoClone(t)
+              const falandoAgora = Boolean(quemFala && voz.personagensFalando.has(quemFala))
               // Janela de combate escolhendo: anel azul em quem vai lutar (ou já luta).
               const clicavelNoCombate = isGM && combateAberto && escolhendoCombate && Boolean(combatRef)
               const escolhidoNoCombate =

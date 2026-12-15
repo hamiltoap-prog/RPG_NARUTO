@@ -68,7 +68,10 @@ Naruto 1, 2, 3...". Para **todo o resto da mesa**, o clone é o Naruto:
   "Naruto" na lista, em ordem alfabética, e a posição não entrega qual é o de
   verdade. Os números que aparecem ao escolher (CA, PR, PV) são os do original;
 - no **registro da mesa** e na animação dos dados, "Clone de Naruto 2 atinge
-  Sakura" aparece como "Naruto atinge Sakura".
+  Sakura" aparece como "Naruto atinge Sakura";
+- na **call de voz**, quando o Naruto fala, o anel verde pulsa na peça dele e
+  em **todos os clones** — se só o original brilhasse, bastava ele falar para
+  a mesa descobrir quem é quem.
 
 A peça do clone usa sempre a arte **de agora** do original — retrato, PNG de
 peça e o **vídeo do retrato**: se o original tem vídeo, os clones também
