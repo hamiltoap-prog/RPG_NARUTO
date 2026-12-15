@@ -161,6 +161,9 @@ const EMPTY_SCENE: Scene = {
   showGrid: true,
 }
 
+/** Quem pediu ao sistema para reduzir movimento vê a foto, não o vídeo do retrato. */
+const semMovimento = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+
 export function ScenePage() {
   const { code = '' } = useParams()
   const tableId = code.toUpperCase()
@@ -1409,7 +1412,23 @@ export function ScenePage() {
                       }`}
                       style={{ boxShadow: '0 4px 12px rgba(0,0,0,0.6)' }}
                     >
-                      {arte.url ? (
+                      {arte.video && !semMovimento ? (
+                        // Retrato em vídeo (ficha do personagem): loop, mudo,
+                        // com a foto de capa enquanto carrega.
+                        <video
+                          src={arte.video}
+                          poster={arte.url}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          draggable={false}
+                          aria-label={rotuloDe(t)}
+                          className="pointer-events-none h-full w-full object-cover"
+                          style={{ transform: arte.giro ? `rotate(${arte.giro}deg)` : undefined }}
+                          data-peca-video
+                        />
+                      ) : arte.url ? (
                         <img
                           src={arte.url}
                           alt={rotuloDe(t)}

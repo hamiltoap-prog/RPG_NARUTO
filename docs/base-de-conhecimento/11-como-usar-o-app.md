@@ -802,9 +802,13 @@ O retrato do personagem pode ser um vídeo curto, que toca em loop, sem som, no 
 - **A foto continua valendo:**
   - é a capa enquanto o vídeo carrega;
   - volta se o vídeo falhar;
-  - é a imagem da peça no mapa, porque vídeo em cada peça pesaria a tela de jogo;
   - quem pediu ao sistema para reduzir movimento vê só a foto.
-- **Onde o vídeo aparece:** na ficha, no grupo, na lista de personagens do mestre, na ficha flutuante e no controle.
+- **Onde o vídeo aparece:**
+  - na ficha;
+  - na **peça redonda da tela de jogo**, para o mestre e para os jogadores;
+  - no grupo, na lista de personagens do mestre, na ficha flutuante e no controle.
+- **PNG de peça:** com o PNG de peça ligado pelo mestre, a peça do mapa usa o PNG, e o vídeo fica só no retrato.
+- **Onde não aparece:** Bingo Book e outros lugares continuam com a foto.
 - **Formato:** prefira MP4 (H.264), que toca em todos os aparelhos, inclusive no iPhone.
 
 ## Itens: o jogador só usa

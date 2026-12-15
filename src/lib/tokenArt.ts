@@ -21,6 +21,11 @@ export interface ArteDaPeca {
   recortado: boolean
   /** Quanto girar a imagem na tela (graus). Com imagem própria da direção, só a sobra até ela. */
   giro: number
+  /**
+   * Vídeo do retrato (ficha de personagem): toca em loop na peça redonda, com
+   * a foto como capa. Não vale com o PNG de peça ligado — aí manda o PNG.
+   */
+  video?: string
 }
 
 export type Direcao = 'cima' | keyof TokenVistas
@@ -75,7 +80,7 @@ export function vistaMaisProxima(vistas: TokenVistas | undefined, rotation: numb
 }
 
 /** Ficha que pode virar peça: tem retrato e, talvez, PNG de peça. */
-type ComArte = TokenArt & { imageUrl?: string }
+type ComArte = TokenArt & { imageUrl?: string; videoUrl?: string }
 
 /**
  * Decide a arte da peça: o PNG quando o mestre ligou e ele existe; senão o
@@ -95,7 +100,8 @@ export function arteDaPeca(ficha: ComArte | undefined, token?: Pick<SceneToken, 
     return { url: normalizeImageUrl(ficha.tokenUrl), recortado: true, giro }
   }
   const retrato = ficha?.imageUrl || token?.imageUrl
-  return { url: normalizeImageUrl(retrato), recortado: false, giro }
+  const video = ficha?.videoUrl?.trim()
+  return { url: normalizeImageUrl(retrato), recortado: false, giro, ...(video ? { video } : {}) }
 }
 
 /** O modo que vale hoje, com o padrão explícito. */
