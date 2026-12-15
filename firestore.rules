@@ -165,6 +165,17 @@ service cloud.firestore {
         allow update, delete: if isGM(tableId);
       }
 
+      // Efeito avulso no mapa (item usado: bomba de fumaça, selo explosivo).
+      // Quem usa grava; todo mundo vê; o mestre faz a faxina.
+      match /efeitosNoMapa/{efeitoId} {
+        allow read: if signedIn();
+        allow create: if signedIn() &&
+          request.resource.data.keys().hasOnly(['id', 'efeito', 'ref', 'at']) &&
+          request.resource.data.efeito is string && request.resource.data.efeito.size() <= 20 &&
+          request.resource.data.ref is string && request.resource.data.ref.size() <= 80;
+        allow update, delete: if isGM(tableId);
+      }
+
       // Clãs da casa: o jogador precisa lê-los para escolher na criação, mas
       // só o mestre cadastra.
       match /clans/{clanId} {

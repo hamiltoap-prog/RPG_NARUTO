@@ -48,10 +48,12 @@ import {
 } from '../lib/equipment'
 import { rollDice } from '../lib/dice'
 import { comoUsar, danoNoPv, usarItemNoServidor } from '../lib/usarItem'
+import { efeitoDoItem } from '../lib/efeitosDosJutsus'
 import { submitCharacterChange } from '../lib/changeRequest'
 import { NotasDoPersonagem } from '../components/notas/NotasDoPersonagem'
 import {
   listenCharacter,
+  tocarEfeitoNoMapa,
   listenCharacters,
   listenCompanions,
   listenCustomClans,
@@ -914,6 +916,9 @@ function InventoryCard({
         ...(usando.alvoId && usando.alvoId !== character.id ? { alvoId: usando.alvoId } : {}),
       })
       setResultadoDoUso({ texto: r.resumo })
+      // Explosivo usado: o efeito aparece no mapa, embaixo de quem usou.
+      const efeito = efeitoDoItem((character.equipment ?? []).find((i) => i.id === usando.itemId)?.name)
+      if (efeito) void tocarEfeitoNoMapa(tableId, { efeito, ref: `character:${character.id}` }).catch(() => undefined)
       setUsando(null)
     } catch (e) {
       setResultadoDoUso({ texto: e instanceof Error ? e.message : 'Não deu para usar o item agora.', erro: true })

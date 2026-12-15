@@ -965,6 +965,40 @@ export async function cleanupOldPings(tableId: string, olderThanMs: number) {
   await Promise.all(snap.docs.filter((d) => ((d.data() as ScenePing).at ?? 0) < cutoff).map((d) => deleteDoc(d.ref)))
 }
 
+/**
+ * Efeito avulso no mapa (item da mochila: bomba de fumaça, selo explosivo):
+ * quem usa grava, todo mundo com o mapa aberto vê embaixo da peça dele. O
+ * jutsu não passa por aqui — o efeito dele sai do próprio lançamento.
+ */
+function efeitosNoMapaCol(tableId: string) {
+  return collection(requireDb(), 'tables', tableId, 'efeitosNoMapa')
+}
+
+export interface EfeitoNoMapa {
+  id: string
+  efeito: string
+  /** "character:<id>", "npc:<id>" ou "companion:<id>": embaixo de quem. */
+  ref: string
+  at: number
+}
+
+export async function tocarEfeitoNoMapa(tableId: string, e: { efeito: string; ref: string }) {
+  const id = newId()
+  await setDoc(doc(efeitosNoMapaCol(tableId), id), { id, efeito: e.efeito, ref: e.ref, at: Date.now() })
+}
+
+export function listenEfeitosNoMapa(tableId: string, cb: (lista: EfeitoNoMapa[]) => void) {
+  const q = query(efeitosNoMapaCol(tableId), orderBy('at', 'desc'), limit(5))
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as EfeitoNoMapa)), defaultOnError('efeitos no mapa'))
+}
+
+/** Faxina do mestre: efeito que já tocou não serve para mais nada. */
+export async function limparEfeitosVelhos(tableId: string, olderThanMs: number) {
+  const cutoff = Date.now() - olderThanMs
+  const snap = await getDocs(efeitosNoMapaCol(tableId))
+  await Promise.all(snap.docs.filter((d) => ((d.data() as EfeitoNoMapa).at ?? 0) < cutoff).map((d) => deleteDoc(d.ref)))
+}
+
 export function sceneLibraryCol(tableId: string) {
   return collection(requireDb(), 'tables', tableId, 'sceneLibrary')
 }

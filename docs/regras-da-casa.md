@@ -1471,19 +1471,33 @@ a mesa). Uma versão antiga não grava a marca, então não consegue apagar.
 
 Quando um jutsu sai (lançado e liberado), aparece uma animação circular, em área,
 embaixo da peça de quem lançou. Todo mundo que está com o mapa aberto vê. As
-animações ficam em `public/efeitos/` (tiras de 9 quadros), e a escolha do efeito
-fica em `src/lib/efeitosDosJutsus.ts`:
+animações ficam em `public/efeitos/` (tiras de 9 quadros, 16 efeitos), e a escolha
+do efeito fica em `src/lib/efeitosDosJutsus.ts`. A primeira regra que bater vale:
 
 | Jutsu | Efeito |
 | --- | --- |
-| Estilo Água / Fogo / Vento / Terra / Relâmpago (e Magnetismo → Terra) | o elemento |
-| Jutsu de clã e Ninjutsu cujo nome diz o elemento (Bola de Chamas Uchiha → Fogo, Grito Trovejante → Raio) | o elemento |
-| Ninjutsu comum, Genjutsu, Fuinjutsu, médicos, clone, substituição, invocação | fumaça |
-| Taijutsu e Bukijutsu | vento (o deslocamento de ar do golpe) |
+| Estilo Água / Fogo / Vento / Terra / Relâmpago (Magnetismo → Terra; gelo no nome → Gelo) | o elemento. **Vento é só para os de vento** |
+| Insetos no nome, ou clã Aburame | insetos |
+| Veneno, ácido, enfermidade | fumaça roxa venenosa |
+| Sono, sonho, penas, aves (e Genjutsu que faz dormir) | penas |
+| Flores, pétalas, cerejeira | pétalas |
+| Clone, substituição, invocação, transformação | fumaça branca |
+| Fuga, invisibilidade, camuflagem, escuridão, sombras (clã Nara) | bomba de fumaça escura |
+| Elemento no nome (Bola de Chamas Uchiha → Fogo, Grito Trovejante → Raio) | o elemento |
+| Genjutsu (ilusão) | pétalas |
+| Movimento: salto, cintilação, Hiraishin, catapulta, dança; clãs Inuzuka e Fūma | rastro de movimento |
+| Selos, cura, sensores, barreiras, proteção (Fuinjutsu, Médico, Sensorial; clã Uzumaki) | pulso de chakra (anéis azuis) |
+| Chakra moldado: Rasengan, palmas Hyūga, bisturi, agulhas | redemoinho de chakra azul |
+| Golpe: Taijutsu, Bukijutsu, Akimichi, Uchiha fora do Sharingan, selos explosivos | impacto |
+| Ninjutsu sem outro tema | redemoinho de chakra azul |
 | Ataque com arma, sem jutsu | nenhum |
 
-Exceções: o Deus Voador do Trovão (Hiraishin) e o Raio de Enfermidade não são de
-relâmpago e ficam com fumaça.
+**Itens da mochila (explosivos):** quando alguém usa, o efeito aparece embaixo da
+peça de quem usou: Bomba de Fumaça e Bomba de Pimenta → bomba de fumaça escura;
+Selo de Gás Venenoso → fumaça roxa; Selos Explosivos e Selo de Rompimento →
+impacto; Bomba de Fogo → fogo; Bomba de Gelo → gelo; Bomba de Choque → raio; Selo
+de Luz → pulso. O registro desses efeitos fica em `efeitosNoMapa`, e o mestre faz
+a limpeza depois de um minuto.
 
 **Clones:** quando a peça de um clone ou de uma invocação entra no mapa, primeiro
 aparece a fumaça, e a peça surge no meio dela.

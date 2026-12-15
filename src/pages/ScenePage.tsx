@@ -85,6 +85,7 @@ import {
   cleanupOldPings,
   createNPC,
   encerrarBichosDoEncontro,
+  limparEfeitosVelhos,
   updateSceneLibraryItem,
   listenCharacters,
   listenCompanions,
@@ -325,7 +326,10 @@ export function ScenePage() {
   // Faxina das marcações velhas fica com o mestre, que já tem permissão.
   useEffect(() => {
     if (!isGM) return
-    const t = setInterval(() => cleanupOldPings(tableId, 60_000).catch(() => {}), 60_000)
+    const t = setInterval(() => {
+      cleanupOldPings(tableId, 60_000).catch(() => {})
+      limparEfeitosVelhos(tableId, 60_000).catch(() => {})
+    }, 60_000)
     return () => clearInterval(t)
   }, [tableId, isGM])
 

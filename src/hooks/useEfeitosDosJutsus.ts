@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { findCatalogEntry } from '../lib/jutsuCast'
 import { DURACAO_DO_EFEITO_MS, EFEITOS, efeitoDoJutsu, urlDoEfeito } from '../lib/efeitosDosJutsus'
 import type { EfeitoDeJutsu } from '../lib/efeitosDosJutsus'
-import { listenJutsusQueSairam } from '../lib/store'
+import { listenEfeitosNoMapa, listenJutsusQueSairam } from '../lib/store'
 import type { SceneToken } from '../types'
 
 export interface EfeitoTocando {
@@ -36,9 +36,16 @@ export function useEfeitosDosJutsus(tableId: string, tokens: readonly SceneToken
   const timers = useRef<number[]>([])
 
   useEffect(() => {
-    for (const e of EFEITOS) new Image().src = urlDoEfeito(e)
+    // Pré-carrega as tiras depois que o mapa abriu, para o primeiro efeito
+    // não piscar vazio enquanto a imagem chega.
+    const pre = window.setTimeout(() => {
+      for (const e of EFEITOS) new Image().src = urlDoEfeito(e)
+    }, 2000)
     const lista = timers.current
-    return () => lista.forEach((t) => window.clearTimeout(t))
+    return () => {
+      window.clearTimeout(pre)
+      lista.forEach((t) => window.clearTimeout(t))
+    }
   }, [])
 
   function tocar(fx: EfeitoTocando, surge?: string) {
@@ -71,6 +78,21 @@ export function useEfeitosDosJutsus(tableId: string, tokens: readonly SceneToken
         if (primeira || c.status !== 'resolved') continue
         const efeito = efeitoDoJutsu(findCatalogEntry(c.jutsuName))
         if (efeito) tocarRef.current({ id: `jutsu:${c.id}`, efeito, ref: `${c.casterKind ?? 'character'}:${c.casterId}` })
+      }
+      primeira = false
+    })
+  }, [tableId])
+
+  // Efeitos avulsos (item usado)
+  useEffect(() => {
+    let primeira = true
+    const vistos = new Set<string>()
+    return listenEfeitosNoMapa(tableId, (lista) => {
+      for (const e of lista) {
+        if (vistos.has(e.id)) continue
+        vistos.add(e.id)
+        if (primeira || !(EFEITOS as readonly string[]).includes(e.efeito)) continue
+        tocarRef.current({ id: `item:${e.id}`, efeito: e.efeito as EfeitoDeJutsu, ref: e.ref })
       }
       primeira = false
     })
