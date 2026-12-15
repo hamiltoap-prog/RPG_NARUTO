@@ -215,6 +215,9 @@ A única automação além da queda é o caminho de volta óbvio: curar alguém 
 para acima de 0 tira o caído junto. Antes disso, um personagem curado ficava
 marcado como caído para sempre, e ninguém entendia por quê.
 
+**No mapa**, a peça de quem caiu fica apagada (cinza) com a etiqueta
+**caído** — personagem marcado como caído, ou NPC a 0 PV. Para todo mundo.
+
 Na lista de combate, o selo de caído de um **personagem** segue o status, não o
 PV: se o mestre pôs alguém de pé com 0 PV, a linha não pode continuar dizendo
 que ele está caído. NPC e ficha temporária não têm status, então ali vale o PV.

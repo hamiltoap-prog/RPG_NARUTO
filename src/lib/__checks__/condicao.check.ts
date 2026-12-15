@@ -1,6 +1,6 @@
 import { JUTSU_CATALOG } from '../../data/jutsus'
 import { CONDITIONS } from '../../data/conditions'
-import { readArea, readConditions, readJutsu } from '../jutsuCast'
+import { findCatalogEntry, readArea, readConditions, readJutsu } from '../jutsuCast'
 import { condicoesDe, mesclarCondicoes, refDaFicha, selo, tirarCondicao } from '../conditions'
 import type { ActiveCondition, Character, Companion, GameTable, NPC } from '../../types'
 
@@ -30,6 +30,15 @@ const ok = (c: boolean, m: string) => {
 // --- O texto que TIRA a condição não pode virar condição imposta
 {
   ok(readConditions('O alvo fica Cego até o fim do próximo turno.').includes('Cego'), 'impor Cego é condição')
+  ok(readConditions('O alvo deve passar num teste de Destreza ou fica Contido.').includes('Restrito'), 'Contido é a condição Restrito')
+  ok(readConditions('ficando Contidas em falha').includes('Restrito'), 'Contidas (plural) também')
+  ok(readConditions('ela fica Imobilizada enquanto estiver presa').includes('Restrito'), 'fica Imobilizada é Restrito')
+  ok(!readConditions('conjura uma prisão cúbica imobilizada de chakra').includes('Restrito'), 'prisão imobilizada não é condição do alvo')
+  ok(!readConditions('A Lesma é imune às condições Agarrado e Contido.').includes('Restrito'), 'imune a Contido não impõe')
+  for (const nome of ['ABRAÇO ACORRENTADO', 'ARMADILHA DE FIOS', 'LÂMINAS TRIPLAS DE MOINHO DE VENTO']) {
+    const e = findCatalogEntry(nome)
+    ok(Boolean(e) && readJutsu(e!).conditions.includes('Restrito'), `${nome}: o alvo fica Contido = Restrito`)
+  }
   ok(!readConditions('Remove a condição Cego do aliado.').includes('Cego'), 'remover Cego não impõe Cego')
   ok(!readConditions('O alvo fica imune a Paralisado por 1 minuto.').includes('Paralisado'), 'imunidade não impõe')
   ok(!readConditions('Ganha resistência a Envenenado.').includes('Envenenado'), 'resistência não impõe')

@@ -582,20 +582,7 @@ pecaGuardada?: SceneToken    // a peça, guardada enquanto a cena não está no 
 - O **retrato da cena** salvo na biblioteca **não leva as peças de encontro**, porque elas moram nas fichas. Senão elas duplicariam ao voltar.
 - O botão **"+ Nova cena"** cria uma cena vazia (mapa em branco, sem peças), com nome, e já a coloca no mapa.
 - `encerrarBichosDoEncontro(tableId, ids)`: apaga a ficha temporária e tira a peça do mapa (de `current` e de `ocultas`).
-- Hook `useFaxinaDosEncontros`, que roda só no mestre:
-
-```ts
-useEffect(() => {
-  if (!isGM) return
-  const mortos = npcs.filter(n => n.encontro && n.hp.current <= 0 && !emAndamento.current.has(n.id)).map(n => n.id)
-  if (!mortos.length) return
-  mortos.forEach(id => emAndamento.current.add(id))
-  encerrarBichosDoEncontro(tableId, mortos).catch(() => mortos.forEach(id => emAndamento.current.delete(id)))
-}, [tableId, isGM, npcs])
-```
-
-**Armadilha**
-- A faxina precisa **esperar a lista de NPCs chegar** do banco. Se rodar com a lista vazia ou incompleta no primeiro render, pode apagar o que não devia.
+- **A 0 PV o bicho NÃO some sozinho** (pedido do mestre: dá para saquear, interrogar, narrar). A peça fica no mapa **apagada, com a etiqueta "caído"**, e só o mestre vê um **✕** no canto dela: clicar chama `encerrarBichosDoEncontro(tableId, [id])`. Antes havia uma faxina automática (`useFaxinaDosEncontros`) que apagava a ficha e a peça assim que o PV zerava — foi retirada.
 
 ### Item 18: controle do mestre (terceira tela: tablet ou celular)
 

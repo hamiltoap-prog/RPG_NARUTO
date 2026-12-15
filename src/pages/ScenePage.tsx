@@ -38,7 +38,6 @@ import { CombateFlutuante } from '../components/CombateFlutuante'
 import { PedidosEmPopup } from '../components/PedidosEmPopup'
 import { FichaFlutuante } from '../components/FichaFlutuante'
 import { entrarNoCombate, rolarIniciativa } from '../components/CombatTracker'
-import { useFaxinaDosEncontros } from '../hooks/useFaxinaDosEncontros'
 import { gerarCriatura } from '../lib/criaturaRapida'
 import type { EncontroSorteado } from '../lib/encontros'
 import { ficaPertoDaVila, gerarPessoa, pastaDaGente } from '../lib/genteComum'
@@ -85,6 +84,7 @@ import {
   mudarCenaDosEncontros,
   cleanupOldPings,
   createNPC,
+  encerrarBichosDoEncontro,
   updateSceneLibraryItem,
   listenCharacters,
   listenCompanions,
@@ -883,8 +883,8 @@ export function ScenePage() {
     void saveScene(tableId, { ...sceneState, tokens: (sceneState.tokens ?? []).filter((t) => !sobrando.includes(t)) })
   }, [isGM, companions, companionsProntos, sceneState, tableId])
 
-  // Bicho de encontro: ficha que chega a 0 PV some junto com a peça.
-  useFaxinaDosEncontros(tableId, isGM, npcs)
+  // Bicho de encontro a 0 PV NÃO some sozinho: fica caído no mapa (dá para
+  // saquear, interrogar, narrar), e o mestre tira com um clique na peça.
   // Peça de encontro cuja ficha foi apagada por fora (aba NPCs) também sai.
   useEffect(() => {
     if (!isGM || !sceneState || !npcsProntos) return
@@ -1354,6 +1354,13 @@ export function ScenePage() {
               const disfarce = disfarceDe(t)
               const ref = disfarce ?? fichaDaPeca(t)
               const tracejada = Boolean(t.temporary) && !disfarce
+              // Caído: personagem marcado como caído, ou NPC a 0 PV. A peça
+              // fica no mapa, apagada; a do encontro o mestre tira no ✕.
+              const caido =
+                t.refType === 'character'
+                  ? Boolean(ref && 'isAlive' in ref && ref.isAlive === false)
+                  : t.refType === 'npc' && Boolean(ref?.hp && ref.hp.max > 0 && ref.hp.current <= 0)
+              const encontroCaido = isGM && caido && t.refType === 'npc' && Boolean(t.encontro || npcs.find((n) => n.id === t.refId)?.encontro)
               const hp = ref?.hp
               const combatRef = t.refType && t.refId ? `${t.refType}:${t.refId}` : undefined
               const isActive = Boolean(activeCombatant && combatRef && activeCombatant === combatRef)
@@ -1389,6 +1396,7 @@ export function ScenePage() {
                   title={rotuloDe(t)}
                   data-peca={rotuloDe(t)}
                   data-peca-tracejada={tracejada || undefined}
+                  data-peca-caida={caido || undefined}
                   data-falando={falandoAgora ? 'sim' : undefined}
                   data-peca-enxame={enxame || undefined}
                   data-escolhido-combate={escolhidoNoCombate ? 'sim' : undefined}
@@ -1398,6 +1406,33 @@ export function ScenePage() {
                   )}
                   {enxame && <EnxameAtras url={arte.recortado ? undefined : arte.url} />}
                   {falandoAgora && <span className="voz-falando-anel pointer-events-none absolute left-0 top-0 z-[1] aspect-square w-full rounded-full" />}
+                  {caido && (
+                    <span
+                      className={`pointer-events-none absolute left-1/2 z-[2] -translate-x-1/2 whitespace-nowrap rounded-sm bg-black/90 px-1 text-[9px] uppercase tracking-wide text-red-300 ${
+                        t.oculta ? '-bottom-7' : '-bottom-3'
+                      }`}
+                      data-etiqueta-caido
+                    >
+                      caído
+                    </span>
+                  )}
+                  {encontroCaido && (
+                    <button
+                      type="button"
+                      title="Tirar do mapa (apaga a ficha do encontro)"
+                      aria-label={`Tirar ${rotuloDe(t)} do mapa`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        const n = npcs.find((x) => x.id === t.refId)
+                        void encerrarBichosDoEncontro(tableId, [t.refId!], n?.ficaNaMesa && n.hp.current > 0 ? { [n.id]: n.ficaNaMesa } : {})
+                      }}
+                      className="absolute -right-1 -top-1 z-[4] flex h-5 w-5 items-center justify-center rounded-full border border-red-300 bg-red-700 text-[11px] font-bold leading-none text-white shadow-[0_0_6px_rgba(0,0,0,0.9)] hover:bg-red-600"
+                      data-tirar-caido
+                    >
+                      ✕
+                    </button>
+                  )}
                   {/* Só o mestre recebe peças ocultas: a etiqueta é para ele. */}
                   {t.oculta && (
                     <span className="pointer-events-none absolute -bottom-3 left-1/2 z-[2] -translate-x-1/2 whitespace-nowrap rounded-sm bg-black/90 px-1 text-[9px] uppercase tracking-wide text-sky-300" data-peca-oculta>
@@ -1415,7 +1450,7 @@ export function ScenePage() {
                     <div
                       className={`relative aspect-square ${
                         isActive ? 'animate-ember rounded-full ring-2 ring-[color:var(--orange)]' : ''
-                      } ${t.kind === 'boss' || naLuta?.boss ? 'rounded-full ring-2 ring-red-500/80' : ''}`}
+                      } ${t.kind === 'boss' || naLuta?.boss ? 'rounded-full ring-2 ring-red-500/80' : ''} ${caido ? 'opacity-60 grayscale' : ''}`}
                     >
                       <img
                         src={arte.url}
@@ -1437,7 +1472,7 @@ export function ScenePage() {
                         tracejada ? 'border-2 border-dashed' : 'border-2'
                       } ${isActive ? 'animate-ember border-[color:var(--orange)]' : 'border-[#ffffff]/70'} ${
                         t.kind === 'boss' || naLuta?.boss ? 'ring-2 ring-red-500/80' : ''
-                      }`}
+                      } ${caido ? 'opacity-60 grayscale' : ''}`}
                       style={{ boxShadow: '0 4px 12px rgba(0,0,0,0.6)' }}
                     >
                       {arte.video && !semMovimento ? (

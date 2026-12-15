@@ -33,9 +33,14 @@ export function TableRoute() {
   }, [tableId])
 
   const isGM = Boolean(uid && table && table.gmUid === uid)
+  // Só a existência da mesa importa para achar o personagem. Antes o efeito
+  // dependia do objeto `table`, que é novo a cada mudança da mesa (turno do
+  // combate, jutsu resolvido...): a ficha era desmontada e montada de novo, e
+  // o resultado que estava aberto nela sumia na cara do jogador.
+  const temMesa = Boolean(table)
 
   useEffect(() => {
-    if (!uid || !table || isGM || !name) return
+    if (!uid || !temMesa || isGM || !name) return
     let cancelled = false
     setMyCharacter(undefined)
     async function resolve() {
@@ -60,7 +65,7 @@ export function TableRoute() {
     return () => {
       cancelled = true
     }
-  }, [uid, table, tableId, isGM, name])
+  }, [uid, temMesa, tableId, isGM, name])
 
   useEffect(() => {
     if (table && name) {

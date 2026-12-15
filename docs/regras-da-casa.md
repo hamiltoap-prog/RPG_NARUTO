@@ -489,6 +489,9 @@ A única automação além da queda é o caminho de volta óbvio: curar alguém 
 para acima de 0 tira o caído junto. Antes disso, um personagem curado ficava
 marcado como caído para sempre, e ninguém entendia por quê.
 
+**No mapa**, a peça de quem caiu fica apagada (cinza) com a etiqueta
+**caído** — personagem marcado como caído, ou NPC a 0 PV. Para todo mundo.
+
 Na lista de combate, o selo de caído de um **personagem** segue o status, não o
 PV: se o mestre pôs alguém de pé com 0 PV, a linha não pode continuar dizendo
 que ele está caído. NPC e ficha temporária não têm status, então ali vale o PV.
@@ -1130,7 +1133,7 @@ Na tela de jogo, o mestre tem a aba **Encontro**.
 - **Onde jogar com eles:** o bloco **Encontro em andamento** aparece na aba Encontro da tela de jogo e na aba **Encontros** da página das fichas. Tem uma aba por bicho, com PV, e a ficha jogável aberta. Os bichos do encontro não entram na aba NPCs (nem na lista, nem nas pastas, nem na contagem).
 - **Aba Encontros (página das fichas):** em cima, o encontro da cena aberta na tela de jogo, com o nome dela. Embaixo, **Encontros guardados em outras cenas**, um bloco por cena, com quem está lá; "ver fichas" abre as fichas jogáveis e "dispensar" encerra aquele encontro. Ver *Encontros por cena*, na Biblioteca de cenas.
 - **Revelar:** "revelar este" e "revelar todos", na tela de jogo, mostram a peça e a ficha ao grupo de uma vez.
-- **Fichas temporárias:** o bicho que chega a 0 PV some junto com a peça. **Dispensar encontro** tira os que sobraram.
+- **Fichas temporárias:** o bicho que chega a 0 PV **não some sozinho**: a peça fica no mapa apagada, com a etiqueta **caído** (dá para saquear, interrogar, narrar). O mestre vê um **✕** vermelho no canto da peça; clicar tira a peça e apaga a ficha do encontro. **Dispensar encontro** tira todos de uma vez.
 
 ## Ficha jogável da criatura
 
@@ -1159,7 +1162,7 @@ Assim como o Bestiário é dos bichos, o painel do mestre tem a aba **Gente comu
 - **Nos encontros:** o sorteio escolhe um grupo que combina com a região (bando de salteadores na estrada, piratas no mar, patrulha da guarda na cidade, monges no País do Fogo, samurais no País do Ferro). O líder vem no nível do perigo e os outros um pouco abaixo; ninguém sai do nível que o tipo permite. Antes de pôr no mapa, o mestre sobe ou desce o nível de cada um, tira ou põe mais um. Gente hostil entra no mapa como adversário; amigável e neutra, como NPC.
 - **Que gente:** no sorteio, **Todos**, **Só inimigos** (os hostis) ou **Só gente de paz** (amigáveis e neutros: comerciante, caravana, monges, barqueiro, colhedores de ervas, romaria, patrulha...). A cena lembra a escolha. Comerciante também aparece na floresta e na montanha, não só na estrada.
 - **Rosto sem repetir:** cada pessoa do encontro sai com um rosto diferente, e diferente de quem já está no mapa. Quando acabam as imagens do tipo naquele país, o rosto vem de um tipo parecido do mesmo país (um brutamontes ou gatuno passa por salteador; patrulha e genin se emprestam); depois, das neutras. Se o sexo sorteado não tem rosto livre, a pessoa vira do outro sexo (o nome acompanha). Só repete quando não sobra nenhum. Vale também na criação rápida de várias fichas.
-- **Fichas temporárias:** como os bichos, a gente do encontro some a 0 PV e some ao **dispensar o encontro**.
+- **Fichas temporárias:** como os bichos, a gente do encontro fica **caída** a 0 PV até o mestre clicar no ✕ da peça, e some ao **dispensar o encontro**.
 - **Quem mora ali fica:** marcando **Perto de uma vila**, quem mora no lugar (comerciante, ferreiro, estalajadeiro, guarda, monge...) e não chegou hostil fica na mesa quando o encontro acaba, na pasta Gente comum do país. No encontro em andamento, o botão de cada pessoa troca entre "fica na mesa quando acabar" e "vai embora quando acabar". Ladrão, bandido e criminoso nunca ficam.
 - **Imagens:** moram no próprio site, em `public/gente/`, num círculo com o fundo do país. Os países principais têm imagens próprias de cada tipo, com o jeito de lá (5 por tipo no comércio, 3 nos guardas e autoridades e em todos os outros grupos, um homem e uma mulher nos ofícios e serviços); os outros usam as **neutras** ("Regiões diversas"). Cada imagem tem o sexo marcado, e o gerador combina a imagem com o nome sorteado. Fundo próprio só para Fogo, Vento, Terra, Água e Relâmpago; os demais usam o fundo neutro. Tipo sem imagem mostra as iniciais até a arte chegar. A convenção de nomes está no arquivo 13.
 
@@ -1418,3 +1421,30 @@ Uma invocação com nome (Gamabunta, Pakkun, a doninha Kamatari) é uma criatura
 - **Na aba Invocação da ficha:** as invocações com nome aparecem primeiro, como botões ("Gamakichi · Rank C"). Escolhida uma, entra em campo **a ficha dela do bestiário** (atributos, ataques, características, jutsus e tamanho), pelo custo de chakra do rank dela. "Outra da tribo" volta à invocação genérica, em que as tribos do contrato aparecem no topo ("Seus contratos") e as tribos criadas na mesa ganham grupo próprio.
 - **Rank:** só se invoca até o rank máximo de jutsu do nível. Acima disso, o botão mostra o cadeado e o jogador não consegue pedir; o mestre pode pôr em campo mesmo assim.
 - **Pedido do jogador:** passa pela fila de aprovação do mestre, como qualquer invocação.
+
+---
+
+## Caixa dos dados
+
+A caixa que mostra a rolagem para a mesa inteira fica o tempo de ler: depois
+que os dados param, o resultado fica **pelo menos 6 segundos**, mais um pouco
+quando a frase é longa (até 14 s). Com o mouse em cima, ela **espera**; o
+"fechar" tira na hora. Várias rolagens seguidas entram em fila, uma de cada vez.
+
+Duas coisas faziam a caixa sumir ou nem aparecer:
+
+- **Relógio do celular.** A caixa ignorava rolagens "velhas" comparando a hora
+  gravada com o relógio de quem olha; um aparelho com o relógio uns segundos
+  fora de hora tinha a rolagem tratada como velha, e ela não aparecia. Agora o
+  que já estava no registro é decidido pela primeira leitura, não pelo relógio.
+- **Ficha recarregando.** A cada mudança na mesa (turno do combate, jutsu
+  resolvido), a ficha do jogador era desmontada e montada de novo — o resultado
+  que estava aberto nela sumia. Não acontece mais.
+
+## Condição "Contido"
+
+Os jutsus chamam de **Contido** (e às vezes "fica Imobilizado") o que a lista
+de condições do manual chama de **Restrito**: velocidade 0, ataques contra com
+vantagem, os dele com desvantagem. O app agora lê "Contido" como **Restrito** e
+põe a condição no alvo quando o golpe pega — antes a palavra passava batida e
+nada era aplicado.

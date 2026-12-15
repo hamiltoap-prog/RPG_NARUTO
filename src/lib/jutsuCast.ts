@@ -148,7 +148,10 @@ const MARCAS_DE_CONDICAO: [string, RegExp][] = [
   ['Paralisado', /\bparalisad\w+|\bparalisia\b/],
   ['Petrificado', /\bpetrificad\w+/],
   ['Caído', /\bcaid[oa]s?\b|\bderrubad\w+|\bderruba\b|\bao chao\b/],
-  ['Restrito', /\brestrit[oa]s?\b|\brestringid\w+/],
+  // "Contido" é como os jutsus chamam a condição Restrito do manual (velocidade
+  // 0, ataques contra com vantagem). "Imobilizado" também — mas só quando é
+  // alguém que fica assim: "prisão imobilizada" é a prisão, não o alvo.
+  ['Restrito', /\brestrit[oa]s?\b|\brestringid\w+|\bcontid[oa]s?\b|\b(?:fica|ficam|ficando|ficara)\s+imobilizad[oa]s?\b/],
   ['Choque', /\bem choque\b|\bchocad\w+/],
   ['Lento', /\blent[oa]s?\b/],
   ['Estupefato', /\bestupefat\w+/],

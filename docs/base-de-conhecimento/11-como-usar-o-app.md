@@ -944,3 +944,30 @@ Uma invocação com nome (Gamabunta, Pakkun, a doninha Kamatari) é uma criatura
 - **Na aba Invocação da ficha:** as invocações com nome aparecem primeiro, como botões ("Gamakichi · Rank C"). Escolhida uma, entra em campo **a ficha dela do bestiário** (atributos, ataques, características, jutsus e tamanho), pelo custo de chakra do rank dela. "Outra da tribo" volta à invocação genérica, em que as tribos do contrato aparecem no topo ("Seus contratos") e as tribos criadas na mesa ganham grupo próprio.
 - **Rank:** só se invoca até o rank máximo de jutsu do nível. Acima disso, o botão mostra o cadeado e o jogador não consegue pedir; o mestre pode pôr em campo mesmo assim.
 - **Pedido do jogador:** passa pela fila de aprovação do mestre, como qualquer invocação.
+
+---
+
+## Caixa dos dados
+
+A caixa que mostra a rolagem para a mesa inteira fica o tempo de ler: depois
+que os dados param, o resultado fica **pelo menos 6 segundos**, mais um pouco
+quando a frase é longa (até 14 s). Com o mouse em cima, ela **espera**; o
+"fechar" tira na hora. Várias rolagens seguidas entram em fila, uma de cada vez.
+
+Duas coisas faziam a caixa sumir ou nem aparecer:
+
+- **Relógio do celular.** A caixa ignorava rolagens "velhas" comparando a hora
+  gravada com o relógio de quem olha; um aparelho com o relógio uns segundos
+  fora de hora tinha a rolagem tratada como velha, e ela não aparecia. Agora o
+  que já estava no registro é decidido pela primeira leitura, não pelo relógio.
+- **Ficha recarregando.** A cada mudança na mesa (turno do combate, jutsu
+  resolvido), a ficha do jogador era desmontada e montada de novo — o resultado
+  que estava aberto nela sumia. Não acontece mais.
+
+## Condição "Contido"
+
+Os jutsus chamam de **Contido** (e às vezes "fica Imobilizado") o que a lista
+de condições do manual chama de **Restrito**: velocidade 0, ataques contra com
+vantagem, os dele com desvantagem. O app agora lê "Contido" como **Restrito** e
+põe a condição no alvo quando o golpe pega — antes a palavra passava batida e
+nada era aplicado.
