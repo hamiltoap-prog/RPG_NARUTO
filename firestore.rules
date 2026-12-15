@@ -339,7 +339,15 @@ service cloud.firestore {
 
       match /npcs/{npcId} {
         allow read: if signedIn();
-        allow write: if isGM(tableId);
+        allow create, update: if isGM(tableId);
+        // Bicho de encontro caído (0 PV) só sai com a marca `tirar`, que o
+        // app grava um instante antes de apagar (o ✕ na peça, dispensar o
+        // encontro). Versão antiga do app, esquecida aberta noutra aba ou
+        // aparelho, apagava sozinha o bicho que caía — sem a marca, não apaga.
+        allow delete: if isGM(tableId) && !(
+          resource.data.get('encontro', false) == true &&
+          resource.data.get('hp', {}).get('current', 1) <= 0 &&
+          resource.data.get('tirar', false) != true);
       }
 
       // Fichas temporárias (clones e invocações). Diferente de NPC de

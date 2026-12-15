@@ -1459,3 +1459,10 @@ Agora cada aba confere, a cada minuto (e ao voltar para ela), se saiu versão
 nova. Se saiu, aparece uma faixa embaixo: **"Saiu uma versão nova do app"**,
 com o botão **Atualizar**. Ela não recarrega sozinha, para ninguém perder o que
 estava escrevendo no meio da sessão.
+
+**Trava no banco (encontro caído).** Mesmo depois de recarregar, o bicho a 0 PV
+ainda sumia: uma tela com o app antigo, aberta em outro aparelho ou aba, continuava
+apagando. Agora o próprio banco recusa apagar uma ficha de encontro caída, a menos
+que ela traga a marca `tirar`. O app atual grava essa marca um instante antes de
+apagar (no ✕ da peça, ao dispensar o encontro, ao remover pela aba NPCs ou ao apagar
+a mesa). Uma versão antiga não grava a marca, então não consegue apagar.

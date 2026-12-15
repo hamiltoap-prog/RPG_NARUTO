@@ -225,6 +225,7 @@ export async function deleteTableCompletely(tableId: string): Promise<void> {
         await Promise.all(notas.docs.map((d) => deleteDoc(d.ref)))
       }
     }
+    if (sub === 'npcs') await marcarParaTirar(tableId, snap.docs.map((d) => d.id))
     await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)))
   }
   await deleteDoc(doc(database, 'tables', tableId))
@@ -632,7 +633,23 @@ export async function marcarFicaNaMesa(tableId: string, npcId: string, pasta: st
 }
 
 export async function deleteNPC(tableId: string, npcId: string) {
+  await marcarParaTirar(tableId, [npcId])
   await deleteDoc(doc(npcsCol(tableId), npcId))
+}
+
+/**
+ * Bicho de encontro caído só pode ser apagado com a marca `tirar` (ver
+ * firestore.rules): uma versão antiga do app, aberta noutro aparelho, apagava
+ * sozinha quem chegava a 0 PV. O app de agora marca e logo depois apaga.
+ * Só marca fichas que existem — `update` em ficha apagada derrubaria o lote.
+ */
+async function marcarParaTirar(tableId: string, npcIds: readonly string[]) {
+  const fichas = await Promise.all(npcIds.map((id) => getDoc(doc(npcsCol(tableId), id))))
+  const caidas = fichas.filter((f) => f.exists() && f.data().encontro && (f.data().hp?.current ?? 1) <= 0)
+  if (caidas.length === 0) return
+  const lote = writeBatch(requireDb())
+  for (const f of caidas) lote.update(f.ref, { tirar: true })
+  await lote.commit()
 }
 
 export function listenNPCs(tableId: string, cb: (npcs: NPC[]) => void) {
@@ -873,6 +890,7 @@ export async function encerrarBichosDoEncontro(
 ) {
   if (npcIds.length === 0) return
   const ids = new Set(npcIds)
+  await marcarParaTirar(tableId, [...ids].filter((id) => !ficam[id]))
   const [atual, ocultas] = await Promise.all([getDoc(sceneDoc(tableId)), getDoc(sceneOcultasDoc(tableId))])
   const lote = writeBatch(requireDb())
   for (const id of ids) {

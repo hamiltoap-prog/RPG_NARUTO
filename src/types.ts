@@ -416,6 +416,8 @@ export interface NPC {
   /** A peça do encontro, guardada quando o mestre troca de cena: volta igual
    * (lugar, oculta ou revelada) quando a cena é aberta de novo. */
   pecaGuardada?: SceneToken
+  /** Marca gravada um instante antes de apagar um bicho de encontro caído (ver firestore.rules). */
+  tirar?: boolean
   /** Gente do encontro: como chegou (amigável, neutra ou hostil). */
   postura?: 'amigavel' | 'neutro' | 'hostil'
   /** Gente do encontro que mora ali (perto de uma vila): quando o encontro
