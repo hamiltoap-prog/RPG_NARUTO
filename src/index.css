@@ -987,7 +987,7 @@ input[type='range'] {
 .efeito-jutsu {
   background-size: 900% 100%;
   background-repeat: no-repeat;
-  animation: efeito-quadros 1600ms steps(9, jump-none) forwards;
+  animation: efeito-quadros 1300ms steps(9, jump-none) forwards;
 }
 @keyframes efeito-quadros {
   from { background-position: 0% 0; }
@@ -995,7 +995,7 @@ input[type='range'] {
 }
 /* Clone surgindo: a peça aparece no meio da fumaça, não antes dela. */
 .peca-surgindo {
-  animation: peca-surge 1600ms ease-out both;
+  animation: peca-surge 1300ms ease-out both;
 }
 @keyframes peca-surge {
   0%, 33% { opacity: 0; }

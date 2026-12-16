@@ -83,8 +83,8 @@ export const NOME_DO_EFEITO: Record<EfeitoDeJutsu, string> = {
 
 /** Quadros de cada tira e quanto a animação dura inteira. */
 export const QUADROS_DO_EFEITO = 9
-/** 1,6 s: cada um dos 9 quadros fica uns 180 ms na tela (o mesmo valor está em index.css). */
-export const DURACAO_DO_EFEITO_MS = 1600
+/** 1,3 s: cada um dos 9 quadros fica uns 145 ms na tela (o mesmo valor está em index.css). */
+export const DURACAO_DO_EFEITO_MS = 1300
 
 export function urlDoEfeito(e: EfeitoDeJutsu): string {
   return `/efeitos/${e}.webp`

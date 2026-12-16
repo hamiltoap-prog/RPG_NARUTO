@@ -1025,7 +1025,7 @@ a limpeza depois de um minuto.
 **Clones:** quando a peça de um clone ou de uma invocação entra no mapa, primeiro
 aparece a fumaça, e a peça surge no meio dela.
 
-**Tempo na tela:** cada efeito dura 1,6 segundo, uns 180 ms por quadro, para dar
+**Tempo na tela:** cada efeito dura 1,3 segundo, uns 145 ms por quadro, para dar
 para ver a sequência inteira. As 16 imagens começam a baixar assim que o mapa abre,
 e o efeito só começa depois que a imagem dele chegou. Assim a animação não pisca
 nem pula o começo num celular lento. A peça do clone fica escondida até a fumaça
