@@ -1,7 +1,7 @@
 # Criaturas, bestiário e encontros
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Bichos, tribos de invocação, ranks de criatura e como o app cria e sorteia encontros.
-> Gerado em 14/12/2026 a partir de: docs/regras-da-casa.md, src/data/faunaDaCasa.ts, src/data/progressaoDasTribos.ts.
+> Gerado em 16/12/2026 a partir de: docs/regras-da-casa.md, src/data/faunaDaCasa.ts, src/data/progressaoDasTribos.ts.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 # Regras da casa sobre criaturas
@@ -92,7 +92,7 @@ Na tela de jogo, o mestre tem a aba **Encontro**.
 - **Onde jogar com eles:** o bloco **Encontro em andamento** aparece na aba Encontro da tela de jogo e na aba **Encontros** da página das fichas. Tem uma aba por bicho, com PV, e a ficha jogável aberta. Os bichos do encontro não entram na aba NPCs (nem na lista, nem nas pastas, nem na contagem).
 - **Aba Encontros (página das fichas):** em cima, o encontro da cena aberta na tela de jogo, com o nome dela. Embaixo, **Encontros guardados em outras cenas**, um bloco por cena, com quem está lá; "ver fichas" abre as fichas jogáveis e "dispensar" encerra aquele encontro. Ver *Encontros por cena*, na Biblioteca de cenas.
 - **Revelar:** "revelar este" e "revelar todos", na tela de jogo, mostram a peça e a ficha ao grupo de uma vez.
-- **Fichas temporárias:** o bicho que chega a 0 PV some junto com a peça. **Dispensar encontro** tira os que sobraram.
+- **Fichas temporárias:** o bicho que chega a 0 PV **não some sozinho**: a peça fica no mapa apagada, com a etiqueta **caído** (dá para saquear, interrogar, narrar). O mestre vê um **✕** vermelho no canto da peça; clicar tira a peça e apaga a ficha do encontro. **Dispensar encontro** tira todos de uma vez.
 
 ## Ficha jogável da criatura
 

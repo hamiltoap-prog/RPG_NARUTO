@@ -1,7 +1,7 @@
 # Como usar o app (Mesa Ninja)
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Onde fica cada coisa e como funciona, para o mestre e para os jogadores.
-> Gerado em 15/12/2026 a partir de: docs/regras-da-casa.md.
+> Gerado em 16/12/2026 a partir de: docs/regras-da-casa.md.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 ## Visão geral
@@ -1024,6 +1024,12 @@ a limpeza depois de um minuto.
 
 **Clones:** quando a peça de um clone ou de uma invocação entra no mapa, primeiro
 aparece a fumaça, e a peça surge no meio dela.
+
+**Tempo na tela:** cada efeito dura 1,6 segundo, uns 180 ms por quadro, para dar
+para ver a sequência inteira. As 16 imagens começam a baixar assim que o mapa abre,
+e o efeito só começa depois que a imagem dele chegou. Assim a animação não pisca
+nem pula o começo num celular lento. A peça do clone fica escondida até a fumaça
+dela começar. Se a imagem demorar mais de 4 segundos, o efeito toca assim mesmo.
 
 O que já tinha acontecido antes de a tela abrir não toca de novo, e recarregar a
 página também não repete nada. Quem deixa o aparelho com "reduzir movimento" ligado

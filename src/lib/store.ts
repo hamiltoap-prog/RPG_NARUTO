@@ -987,9 +987,9 @@ export async function tocarEfeitoNoMapa(tableId: string, e: { efeito: string; re
   await setDoc(doc(efeitosNoMapaCol(tableId), id), { id, efeito: e.efeito, ref: e.ref, at: Date.now() })
 }
 
-export function listenEfeitosNoMapa(tableId: string, cb: (lista: EfeitoNoMapa[]) => void) {
+export function listenEfeitosNoMapa(tableId: string, cb: (lista: EfeitoNoMapa[], doCache: boolean) => void) {
   const q = query(efeitosNoMapaCol(tableId), orderBy('at', 'desc'), limit(5))
-  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as EfeitoNoMapa)), defaultOnError('efeitos no mapa'))
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as EfeitoNoMapa), snap.metadata.fromCache), defaultOnError('efeitos no mapa'))
 }
 
 /** Faxina do mestre: efeito que já tocou não serve para mais nada. */
@@ -1536,9 +1536,9 @@ export function listenPendingJutsuCasts(tableId: string, cb: (casts: JutsuCast[]
 }
 
 /** Os últimos jutsus que saíram (para o efeito na tela de jogo de todo mundo). */
-export function listenJutsusQueSairam(tableId: string, cb: (casts: JutsuCast[]) => void) {
+export function listenJutsusQueSairam(tableId: string, cb: (casts: JutsuCast[], doCache: boolean) => void) {
   const q = query(jutsuCastsCol(tableId), orderBy('resolvedAt', 'desc'), limit(8))
-  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as JutsuCast)), defaultOnError('efeitos dos jutsus'))
+  return onSnapshot(q, (snap) => cb(snap.docs.map((d) => d.data() as JutsuCast), snap.metadata.fromCache), defaultOnError('efeitos dos jutsus'))
 }
 
 export function listenMyJutsuCasts(tableId: string, casterId: string, cb: (casts: JutsuCast[]) => void) {

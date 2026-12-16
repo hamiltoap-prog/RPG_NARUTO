@@ -18,50 +18,63 @@ const semMovimento = typeof window !== 'undefined' && Boolean(window.matchMedia?
 
 /** Peças que chegam logo depois de abrir a tela (as ocultas do mestre) já estavam lá. */
 const CHEGADA_DA_TELA_MS = 1500
+/** Se a imagem não chegar nesse tempo (rede muito lenta), toca assim mesmo. */
+const ESPERA_MAXIMA_DA_IMAGEM_MS = 4000
 
 /**
- * Os efeitos tocando agora no mapa:
- *
- * - jutsu que saiu (lançado e resolvido): o efeito do jutsu embaixo da peça
- *   de quem lançou, na tela de todo mundo;
- * - peça de clone ou invocação que acabou de entrar: fumaça, e a peça só
- *   aparece no meio dela (`surgindo`).
- *
- * O que já existia ao abrir a tela não toca — a primeira leitura só marca
- * o que já foi visto (sem depender do relógio de cada aparelho).
+ * A tira do efeito precisa estar baixada e decodificada ANTES de a animação
+ * começar: senão os primeiros quadros passam com a imagem ainda chegando e só
+ * se vê o fim — o "pisca e some". As imagens ficam guardadas aqui para o
+ * navegador não descartá-las entre um jutsu e outro.
  */
+const prontas = new Map<EfeitoDeJutsu, Promise<void>>()
+const guardadas: HTMLImageElement[] = []
+function imagemPronta(e: EfeitoDeJutsu): Promise<void> {
+  let p = prontas.get(e)
+  if (!p) {
+    const img = new Image()
+    img.src = urlDoEfeito(e)
+    guardadas.push(img)
+    p = (img.decode ? img.decode() : new Promise<void>((ok) => (img.onload = () => ok()))).catch(() => undefined)
+    prontas.set(e, p)
+  }
+  return Promise.race([p, new Promise<void>((ok) => window.setTimeout(ok, ESPERA_MAXIMA_DA_IMAGEM_MS))])
+}
+
 export function useEfeitosDosJutsus(tableId: string, tokens: readonly SceneToken[] | null) {
   const [tocando, setTocando] = useState<EfeitoTocando[]>([])
-  const [surgindo, setSurgindo] = useState<ReadonlySet<string>>(new Set())
+  /** Peça de clone entrando: 'espera' (escondida, a fumaça ainda não começou) → 'surge'. */
+  const [surgindo, setSurgindo] = useState<ReadonlyMap<string, 'espera' | 'surge'>>(new Map())
   const timers = useRef<number[]>([])
 
   useEffect(() => {
-    // Pré-carrega as tiras depois que o mapa abriu, para o primeiro efeito
-    // não piscar vazio enquanto a imagem chega.
-    const pre = window.setTimeout(() => {
-      for (const e of EFEITOS) new Image().src = urlDoEfeito(e)
-    }, 2000)
+    // Já começa a baixar todas as tiras ao abrir o mapa.
+    for (const e of EFEITOS) void imagemPronta(e)
     const lista = timers.current
-    return () => {
-      window.clearTimeout(pre)
-      lista.forEach((t) => window.clearTimeout(t))
-    }
+    return () => lista.forEach((t) => window.clearTimeout(t))
   }, [])
 
-  function tocar(fx: EfeitoTocando, surge?: string) {
+  function marcarSurgindo(id: string, estado: 'espera' | 'surge' | null) {
+    setSurgindo((s) => {
+      const n = new Map(s)
+      if (estado) n.set(id, estado)
+      else n.delete(id)
+      return n
+    })
+  }
+
+  async function tocar(fx: EfeitoTocando, surge?: string) {
     if (semMovimento) return
+    // A peça do clone fica escondida enquanto a fumaça não começa.
+    if (surge) marcarSurgindo(surge, 'espera')
+    await imagemPronta(fx.efeito)
     setTocando((l) => [...l.filter((x) => x.id !== fx.id), fx])
-    if (surge) setSurgindo((s) => new Set(s).add(surge))
+    if (surge) marcarSurgindo(surge, 'surge')
     timers.current.push(
       window.setTimeout(() => {
         setTocando((l) => l.filter((x) => x.id !== fx.id))
-        if (surge)
-          setSurgindo((s) => {
-            const n = new Set(s)
-            n.delete(surge)
-            return n
-          })
-      }, DURACAO_DO_EFEITO_MS + 150),
+        if (surge) marcarSurgindo(surge, null)
+      }, DURACAO_DO_EFEITO_MS + 200),
     )
   }
   const tocarRef = useRef(tocar)
@@ -71,15 +84,15 @@ export function useEfeitosDosJutsus(tableId: string, tokens: readonly SceneToken
   useEffect(() => {
     let primeira = true
     const vistos = new Set<string>()
-    return listenJutsusQueSairam(tableId, (casts) => {
+    return listenJutsusQueSairam(tableId, (casts, doCache) => {
       for (const c of casts) {
         if (vistos.has(c.id)) continue
         vistos.add(c.id)
         if (primeira || c.status !== 'resolved') continue
         const efeito = efeitoDoJutsu(findCatalogEntry(c.jutsuName))
-        if (efeito) tocarRef.current({ id: `jutsu:${c.id}`, efeito, ref: `${c.casterKind ?? 'character'}:${c.casterId}` })
+        if (efeito) void tocarRef.current({ id: `jutsu:${c.id}`, efeito, ref: `${c.casterKind ?? 'character'}:${c.casterId}` })
       }
-      primeira = false
+      if (!doCache) primeira = false
     })
   }, [tableId])
 
@@ -87,14 +100,14 @@ export function useEfeitosDosJutsus(tableId: string, tokens: readonly SceneToken
   useEffect(() => {
     let primeira = true
     const vistos = new Set<string>()
-    return listenEfeitosNoMapa(tableId, (lista) => {
+    return listenEfeitosNoMapa(tableId, (lista, doCache) => {
       for (const e of lista) {
         if (vistos.has(e.id)) continue
         vistos.add(e.id)
         if (primeira || !(EFEITOS as readonly string[]).includes(e.efeito)) continue
-        tocarRef.current({ id: `item:${e.id}`, efeito: e.efeito as EfeitoDeJutsu, ref: e.ref })
+        void tocarRef.current({ id: `item:${e.id}`, efeito: e.efeito as EfeitoDeJutsu, ref: e.ref })
       }
-      primeira = false
+      if (!doCache) primeira = false
     })
   }, [tableId])
 
@@ -113,7 +126,7 @@ export function useEfeitosDosJutsus(tableId: string, tokens: readonly SceneToken
       if (conhecidas.current.has(t.id)) continue
       conhecidas.current.add(t.id)
       if (recemAberta || t.refType !== 'companion' || !t.temporary) continue
-      tocarRef.current({ id: `peca:${t.id}`, efeito: 'fumaca', tokenId: t.id }, t.id)
+      void tocarRef.current({ id: `peca:${t.id}`, efeito: 'fumaca', tokenId: t.id }, t.id)
     }
   }, [tokens])
 

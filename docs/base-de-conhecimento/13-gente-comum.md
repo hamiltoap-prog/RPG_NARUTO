@@ -1,7 +1,7 @@
 # Gente comum
 
 > Base de conhecimento do RPG de Naruto da mesa (app Mesa Ninja). Pessoas comuns do mundo: tipos, níveis, o jeito de cada país, grupos de encontro e imagens.
-> Gerado em 14/12/2026 a partir de: docs/regras-da-casa.md, src/data/genteComum.ts, src/lib/genteComum.ts.
+> Gerado em 16/12/2026 a partir de: docs/regras-da-casa.md, src/data/genteComum.ts, src/lib/genteComum.ts.
 > Em conflito entre arquivos, vale a ordem do arquivo 00 (decisão do mestre > regras da casa > manual).
 
 # Regras da casa sobre gente comum
@@ -20,7 +20,7 @@ Assim como o Bestiário é dos bichos, o painel do mestre tem a aba **Gente comu
 - **Nos encontros:** o sorteio escolhe um grupo que combina com a região (bando de salteadores na estrada, piratas no mar, patrulha da guarda na cidade, monges no País do Fogo, samurais no País do Ferro). O líder vem no nível do perigo e os outros um pouco abaixo; ninguém sai do nível que o tipo permite. Antes de pôr no mapa, o mestre sobe ou desce o nível de cada um, tira ou põe mais um. Gente hostil entra no mapa como adversário; amigável e neutra, como NPC.
 - **Que gente:** no sorteio, **Todos**, **Só inimigos** (os hostis) ou **Só gente de paz** (amigáveis e neutros: comerciante, caravana, monges, barqueiro, colhedores de ervas, romaria, patrulha...). A cena lembra a escolha. Comerciante também aparece na floresta e na montanha, não só na estrada.
 - **Rosto sem repetir:** cada pessoa do encontro sai com um rosto diferente, e diferente de quem já está no mapa. Quando acabam as imagens do tipo naquele país, o rosto vem de um tipo parecido do mesmo país (um brutamontes ou gatuno passa por salteador; patrulha e genin se emprestam); depois, das neutras. Se o sexo sorteado não tem rosto livre, a pessoa vira do outro sexo (o nome acompanha). Só repete quando não sobra nenhum. Vale também na criação rápida de várias fichas.
-- **Fichas temporárias:** como os bichos, a gente do encontro some a 0 PV e some ao **dispensar o encontro**.
+- **Fichas temporárias:** como os bichos, a gente do encontro fica **caída** a 0 PV até o mestre clicar no ✕ da peça, e some ao **dispensar o encontro**.
 - **Quem mora ali fica:** marcando **Perto de uma vila**, quem mora no lugar (comerciante, ferreiro, estalajadeiro, guarda, monge...) e não chegou hostil fica na mesa quando o encontro acaba, na pasta Gente comum do país. No encontro em andamento, o botão de cada pessoa troca entre "fica na mesa quando acabar" e "vai embora quando acabar". Ladrão, bandido e criminoso nunca ficam.
 - **Imagens:** moram no próprio site, em `public/gente/`, num círculo com o fundo do país. Os países principais têm imagens próprias de cada tipo, com o jeito de lá (5 por tipo no comércio, 3 nos guardas e autoridades e em todos os outros grupos, um homem e uma mulher nos ofícios e serviços); os outros usam as **neutras** ("Regiões diversas"). Cada imagem tem o sexo marcado, e o gerador combina a imagem com o nome sorteado. Fundo próprio só para Fogo, Vento, Terra, Água e Relâmpago; os demais usam o fundo neutro. Tipo sem imagem mostra as iniciais até a arte chegar. A convenção de nomes está no arquivo 13.
 

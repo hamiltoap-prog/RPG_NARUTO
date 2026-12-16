@@ -1422,8 +1422,14 @@ export function ScenePage() {
                     clicavelNoCombate ? 'cursor-pointer' : canDrag(t) ? 'cursor-grab active:cursor-grabbing' : ''
                   } ${
                     t.oculta ? 'opacity-45' : ''
-                  } ${efeitos.surgindo.has(t.id) ? 'peca-surgindo' : ''}`}
-                  style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, width: `${width * 100}%` }}
+                  } ${efeitos.surgindo.get(t.id) === 'surge' ? 'peca-surgindo' : ''}`}
+                  style={{
+                    left: `${t.x * 100}%`,
+                    top: `${t.y * 100}%`,
+                    width: `${width * 100}%`,
+                    // Clone chegando: some até a fumaça dele começar.
+                    opacity: efeitos.surgindo.get(t.id) === 'espera' ? 0 : undefined,
+                  }}
                   title={rotuloDe(t)}
                   data-peca={rotuloDe(t)}
                   data-peca-tracejada={tracejada || undefined}
